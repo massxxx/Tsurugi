@@ -135,6 +135,10 @@ body.foot #tIndL,body.foot #tIndR,body.foot #tHaz,body.foot #tLt,body.foot #tWip
 .accerr{min-height:1.2em;margin:0;font-size:13px;color:var(--amber)}.acclinks{display:flex;flex-wrap:wrap;gap:4px 14px;padding-top:12px}.acclinks button{background:none;border:0;padding:6px 0;color:var(--amber);font-size:13px;cursor:pointer;text-decoration:underline}
 .accpicks{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}.accpick{display:flex;flex-direction:column;gap:3px;text-align:left;background:var(--raise);border:1px solid var(--line);border-radius:6px;padding:12px;cursor:pointer;font-size:12px;color:var(--mute)}.accpick:hover,.accpick:focus-visible{border-color:var(--amber)}.accpick .t{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--amber)}.accpick b{font-family:var(--f-num);font-size:22px;color:var(--fg)}
 .lblist ol{margin:8px 0 0;padding:0;list-style:none;counter-reset:lb}.lblist li{counter-increment:lb;display:grid;grid-template-columns:2em minmax(0,1fr) minmax(0,1fr) auto;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px;align-items:baseline}.lblist li::before{content:counter(lb)'°';color:var(--mute)}.lblist li.me{color:var(--amber)}.lblist .car{color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lblist b{font-family:var(--f-num);font-variant-numeric:tabular-nums}
+#mpChip{font-family:var(--f-num);letter-spacing:.06em;color:var(--amber)}
+#mpFeed{position:fixed;left:12px;bottom:calc(200px + env(safe-area-inset-bottom,0px));z-index:3;display:flex;flex-direction:column;gap:4px;max-width:min(60vw,420px);pointer-events:none}#mpFeed div{background:rgba(12,16,21,.82);border-left:3px solid var(--mute);padding:5px 10px;border-radius:4px;font-size:13px;transition:opacity .5s}#mpFeed div.c{border-left-color:var(--amber)}#mpFeed div.out{opacity:0}
+.mplist{display:flex;flex-direction:column;gap:6px;padding:10px 0;border-bottom:1px solid var(--line)}.mpp{display:flex;align-items:center;gap:10px;font-size:13px}.mpp i{width:12px;height:12px;border-radius:50%;flex:none}.mpp span{flex:1}.mpp small{color:var(--mute)}
+.mpchat{display:flex;flex-direction:column;gap:3px;padding:8px 0;font-size:13px;max-height:180px;overflow:auto}.mpchat b{color:var(--amber);font-weight:600}
 #lbSel{background:var(--raise);border:1px solid var(--line);border-radius:4px;color:var(--fg);padding:8px;font-size:14px;max-width:50%}
 #toast .t1{font-family:var(--f-num);font-weight:700;font-size:30px;letter-spacing:.04em;text-shadow:0 2px 12px rgba(0,0,0,.6)}
 #toast .t2{font-size:13px;color:var(--fg);opacity:.85;text-shadow:0 1px 8px rgba(0,0,0,.7)}
@@ -439,6 +443,7 @@ body.photomode .hud,body.photomode #touch,body.photomode #toast{display:none!imp
   <div class="chip" id="clockChip">16:30 · Sereno</div>
   <div class="chip" id="moneyChip">¥ 0</div>
   <div class="chip" id="cloudChip" hidden></div>
+  <div class="chip" id="mpChip" hidden></div>
   <div class="chip" id="camChip">Inseguimento</div>
   <div class="chip" id="fpsChip" hidden>– fps</div>
   <div class="chip" id="benchChip" hidden>Prova prestazioni</div>
@@ -2084,12 +2089,13 @@ buildCity3D();
 /* ============================ TIME OF DAY & WEATHER ============================ */
 const WEATHERS={sereno:{cloud:0,rain:0,fog:0,snow:0,name:'Sereno'},nuvoloso:{cloud:0.75,rain:0,fog:0.1,snow:0,name:'Nuvoloso'},pioggia:{cloud:0.92,rain:1,fog:0.3,snow:0,name:'Pioggia'},nebbia:{cloud:0.55,rain:0,fog:1,snow:0,name:'Nebbia'},neve:{cloud:0.85,rain:0,fog:0.35,snow:1,name:'Neve'}};
 const world={time:16.5,cur:'sereno',timer:240,cloud:0,rain:0,fog:0,snow:0,wet:0,cover:0,day:1,night:0,sigT:0,crossT:0};
-function weatherKey(){ return S.weather==='variabile'?world.cur:S.weather; }
+function weatherKey(){ try{ const w=mpWeather(); if(w) return w; }catch(e){} return S.weather==='variabile'?world.cur:S.weather; }
 function snapWeather(){ const w=WEATHERS[weatherKey()]; world.cloud=w.cloud; world.rain=w.rain; world.fog=w.fog; world.snow=w.snow; world.wet=w.rain?1:0; world.cover=w.snow?1:0; }
 function pickWeather(){ const opts=[['sereno',35],['nuvoloso',25],['pioggia',20],['nebbia',10],['neve',10]]; let t=Math.random()*100; for(const [k,w] of opts){ if((t-=w)<=0) return k; } return 'sereno'; }
 function updateWorld(dt){
   if(S.timeMode==='ciclo') world.time=(world.time+dt*24/((parseFloat(S.dayLen)||24)*60))%24;
   else world.time=S.hour;
+  try{ const mt=mpHour(); if(mt!=null) world.time=mt; }catch(e){}
   if(S.weather==='variabile'){ world.timer-=dt; if(world.timer<=0){ const prev=world.cur; world.cur=pickWeather(); world.timer=150+Math.random()*240; if(world.cur!==prev) toast('Il tempo cambia',WEATHERS[world.cur].name); } }
   const tg=WEATHERS[weatherKey()], k=cheatOn('instant')?1:Math.min(1,dt/25);
   if(cheatOn('instant')){ world.wet=tg.rain?1:Math.min(world.wet,tg.rain); world.cover=tg.snow?1:0; }
@@ -2721,7 +2727,7 @@ function updateTraffic(dt){
   // gridlock breaker: if stalled cars block each other in a loop, let them drive through one another for a moment
   for(const a of AI){ if(a.mode==='chase'||!(a.stillT>5)||!a.blk) continue; let o=a, n=0; while(o&&o.blk&&n<12){ o=o.blk; n++; if(o===a){ let q=a, m=0; do{ q.ghost=3; q.stillT=0; q=q.blk; m++; }while(q&&q!==a&&m<12); break; } if(!(o.stillT>2)) break; } }
   for(const p of PEDS) pedStep(p,dt);
-  aiCollide();
+  aiCollide(); try{ mpCollide(); }catch(e){}
   updatePolice(dt);
 }
 const _m=new THREE.Matrix4(), _q=new THREE.Quaternion(), _p=new THREE.Vector3(), _s=new THREE.Vector3(1,1,1), _up=new THREE.Vector3(0,1,0), _e=new THREE.Euler(), _c=new THREE.Color();
@@ -3056,7 +3062,7 @@ function navFor(){ const w=S.wp; NAV.for=w; if(!w) return; const r=navSolve(w.x,
 function mapMarks(){ const m=[]; if(GASZ) m.push({x:GASZ.x,y:GASZ.y,c:'#3fa3ff',l:'B'}); if(DEPOT) m.push({x:DEPOT.x,y:DEPOT.y,c:'#46c98b',l:'D'}); if(GZ) m.push({x:(GZ.zone.x0+GZ.zone.x1)/2,y:(GZ.zone.y0+GZ.zone.y1)/2,c:'#f08c3a',l:'G'});
   if(job&&job.type==='corriere'&&job.phase==='consegna') for(const p of job.parcels) if(!p.done) m.push({x:p.x,y:p.y,c:'#ffb30f',l:'',small:true});
   lifeMarks(m); raceMarks(m); stationMarks(m); const t=jobTarget(); if(t) m.push({x:t.x,y:t.y,c:'#ffb30f',l:'',main:true}); if(S.wp) m.push({x:S.wp.x,y:S.wp.y,c:'#e04cff',l:'P',wp:true}); return m; }
-function drawMarks(x,toPx,big){ for(const k of mapMarks()){ let [px,py]=toPx(k.x,k.y); let edge=false;
+function drawMarks(x,toPx,big){ try{ mpMarks(x,toPx,big); }catch(e){} for(const k of mapMarks()){ let [px,py]=toPx(k.x,k.y); let edge=false;
     if(!big){ const cx=150,cy=150, dx=px-cx, dy=py-cy, lim=140; const s=Math.max(Math.abs(dx),Math.abs(dy))/lim; if(s>1){ if(!k.main&&!k.wp) continue; px=cx+dx/s; py=cy+dy/s; edge=true; } }
     const r=big?(k.l?13:k.main?11:7):(k.l?11:k.main?10:6);
     x.beginPath(); x.arc(px,py,r,0,TAU); x.fillStyle=k.c; x.globalAlpha=edge?0.7:1; x.fill(); x.lineWidth=3; x.strokeStyle='#0e1216'; x.stroke(); x.globalAlpha=1;
@@ -3443,7 +3449,7 @@ function finishRace(why){ if(!race||race.phase==='done') return; const d=race.de
       if(d.type==='drag' && race.react!=null) rows.push(['Tempo di reazione',race.react.toFixed(3)+' s']); if(d.type==='drag') rows.push(['Velocità all’arrivo',Math.round(Math.hypot(car.vx,car.vy)*3.6)+' km/h']); }
     try{ onRaceDone(d,d.type==='drift'?Math.round(race.score):tm); }catch(e){}
     prize=Math.round(prize*repMult()*yukiMult()); if(prize) earn(prize); if(why==='done'||why==='finish') trophyRecord(d.id,pos); S.stats.races=(S.stats.races||0)+1; if(pos===1||pos==='oro') S.stats.wins=(S.stats.wins||0)+1; saveSettings(); }
-  race.result={why,pos,prize,rows,rec}; storyEvent('race',{id:d.id,type:d.type,pos,why,medal:d.type==='drift'?(pos?['bronzo','argento','oro'].indexOf(pos)+1:0):0,diff:S.raceDiff||'normale'}); showResults();
+  race.result={why,pos,prize,rows,rec}; try{ mpRaceDone(); }catch(e){} storyEvent('race',{id:d.id,type:d.type,pos,why,medal:d.type==='drift'?(pos?['bronzo','argento','oro'].indexOf(pos)+1:0):0,diff:S.raceDiff||'normale'}); showResults();
 }
 function endRace(){ if(!race) return; const restore=race.restore; AI=AI.filter(a=>a.mode!=='race'); race=null; if(restore) initTraffic(); else buildAIMeshes(); $('#race').hidden=true; $('#cd').hidden=true; try{ speechSynthesis.cancel(); }catch(e){} }
 function showResults(){ openShop('results'); }
@@ -3453,6 +3459,7 @@ function resultsHTML(){ const r=race.result, d=race.def; let h='';
   else if(r.why==='quit') h+='<p class="gnote">Gara abbandonata.</p>';
   else h+=`<p class="gnote">${d.type==='drift'?(r.pos?'Medaglia di '+r.pos:'Nessuna medaglia'):'Sei arrivato '+r.pos+'°'}${r.prize?' · premio '+yenf(r.prize):''}${d.type==='clandestina'&&r.pos!==1&&race.bet?' · puntata persa ('+yenf(race.bet)+')':''}${r.rec?' · <b>'+r.rec+'</b>':''}</p>`;
   h+='<div class="fines">'+r.rows.map(([a,b])=>`<div class="fine" style="grid-template-columns:1fr auto"><span>${a}</span><b>${b}</b></div>`).join('')+'</div>';
+  try{ h+=mpResultsHTML(); }catch(e){}
   h+=`<div class="btns"><button class="btn pri" type="button" data-race="again">Riprova${d.fee?' · '+yenf(d.fee):''}</button><button class="btn" type="button" data-race="close">Esci</button></div>`; return h; }
 function quitRace(){ if(!race) return; if(race.phase==='done'){ endRace(); return; } race.phase='done'; race.result={why:'quit',rows:[],prize:0}; endRace(); toast('Gara abbandonata',''); }
 
@@ -6493,6 +6500,7 @@ function frame(now){
   renderJobs();
   renderPlayer();
   renderChars(dt);
+  try{ mpTick(dt); }catch(e){ if(!window.__mpErr){ window.__mpErr=1; console.warn('mp',e); } }
   updateKiriLOD();
   wsUpdate(dt); lwTick(dt); lwTraffic();
   updateCamera(dt);
@@ -6950,7 +6958,7 @@ const fontsReady = (document.fonts && document.fonts.load) ? Promise.race([Promi
 fontsReady.then(()=>{ buildSigns(); buildCitySigns(); collectEnvMats(); if(CAR.id==='rally'||CAR.id==='formula'||CAR.id==='furgone') buildCarVisual(); else if(NEWCARS[CAR.id]){ for(const k in NC_TEX){ NC_TEX[k].dispose(); delete NC_TEX[k]; } buildCarVisual(); } },()=>{ buildSigns(); buildCitySigns(); });
 requestAnimationFrame(frame);
 /* ============================ ONLINE (Firebase: account, salvataggio, classifiche, foto) ============================ */
-const FB_CFG={apiKey:'AIzaSyBeq8V7PG60HQ4mGX_CUCwPtYo7ApzU0Ig',authDomain:'tsurugi-41435.firebaseapp.com',projectId:'tsurugi-41435',storageBucket:'tsurugi-41435.firebasestorage.app',messagingSenderId:'761575154780',appId:'1:761575154780:web:de7c0ab801fed86b2ab299'};
+const FB_CFG={apiKey:'AIzaSyBeq8V7PG60HQ4mGX_CUCwPtYo7ApzU0Ig',authDomain:'tsurugi-41435.firebaseapp.com',projectId:'tsurugi-41435',storageBucket:'tsurugi-41435.firebasestorage.app',messagingSenderId:'761575154780',appId:'1:761575154780:web:de7c0ab801fed86b2ab299',databaseURL:'https://tsurugi-41435-default-rtdb.europe-west1.firebasedatabase.app'};
 const ON_SITE='https://massxxx.github.io/Tsurugi/';
 const ON={ok:location.protocol==='file:'||/\.github\.io$/i.test(location.hostname)||/[?&]fbtest\b/.test(location.search),
   ready:false,user:null,auth:null,db:null,state:'off',busy:false,conflict:null,lbCache:{},lbSel:null,photos:[],meta:{},dev:'x',lastTry:0,lastUp:0,err:''};
@@ -6969,7 +6977,7 @@ function withTimeout(p,ms){ return Promise.race([p,new Promise((_,rej)=>setTimeo
 function fmtWhen(ms){ if(!ms) return '—'; const d=new Date(ms); const p=n=>(n<10?'0':'')+n; return p(d.getDate())+'/'+p(d.getMonth()+1)+' '+p(d.getHours())+':'+p(d.getMinutes()); }
 
 function onLoadSdk(){ return new Promise((res,rej)=>{ if(window.firebase&&window.firebase.firestore) return res();
-  const files=/[?&]fbmock\b/.test(location.search)?['lib/fb-mock.js']:['lib/firebase-app-compat.js','lib/firebase-auth-compat.js','lib/firebase-firestore-compat.js'];
+  const files=/[?&]fbmock\b/.test(location.search)?['lib/fb-mock.js']:['lib/firebase-app-compat.js','lib/firebase-auth-compat.js','lib/firebase-firestore-compat.js','lib/firebase-database-compat.js'];
   let i=0; const next=()=>{ if(i>=files.length) return res(); const s=document.createElement('script'); s.src=files[i++]; s.onload=next; s.onerror=()=>rej(new Error('sdk '+s.src)); document.head.appendChild(s); }; next(); }); }
 
 async function onInit(){ onChip(); renderAccBox(); if(!ON.ok) return;
@@ -6980,7 +6988,7 @@ async function onInit(){ onChip(); renderAccBox(); if(!ON.ok) return;
   onChip(); renderAccBox(); }
 
 async function onUser(u){ ON.user=u||null; ON.conflict=null;
-  if(!u){ ON.state='out'; ON.photos=[]; onChip(); renderAccBox(); onRefreshPane(); return; }
+  if(!u){ try{ mpLeave(true); }catch(e){} ON.state='out'; ON.photos=[]; onChip(); renderAccBox(); onRefreshPane(); return; }
   ON.state='sync'; onChip(); renderAccBox();
   let doc=null;
   try{ const snap=await withTimeout(ON.db.collection('saves').doc(u.uid).get(),15000); doc=snap.exists?snap.data():null; }
@@ -7060,6 +7068,7 @@ async function onAct(a,b){
   if(a==='pickCloud'){ const d=ON.conflict; accClose(); if(d) onApply(d); return; }
   if(a==='loadCloud'){ if(!ON.user) return; try{ const s=await withTimeout(ON.db.collection('saves').doc(ON.user.uid).get(),15000); if(s.exists) onChooser(s.data(),'conflict'); else toast('Nessuna partita online',''); }catch(e){ toast('Niente connessione',''); } return; }
   if(a==='lbReload'){ delete ON.lbCache[ON.lbSel]; onLbFill(); return; }
+  if(a.startsWith('mp')){ try{ mpAct(a,b); }catch(err){ console.warn('mp',err); } return; }
 }
 document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-on]'); if(!b) return; e.preventDefault(); onAct(b.dataset.on,b); });
 document.addEventListener('change',e=>{ if(e.target&&e.target.id==='lbSel'){ ON.lbSel=e.target.value; onLbFill(); } });
@@ -7086,6 +7095,7 @@ function onlineHTML(){ let h='<div class="sect">Account</div>';
     h+=`<div class="opt"><div class="txt"><div class="t">${esc(ON.user.email||'')}</div><div class="d">Nome in classifica: ${esc(S.player.name)} (si cambia in Personaggio)</div></div></div>
       <div class="opt"><div class="txt"><div class="t">${M[ON.state]||''}</div><div class="d">Salva da sola ogni 2 minuti di gioco, quando chiudi e dopo le gare. Ultimo invio da qui: ${fmtWhen(ON.meta.ms)}. Comandi, grafica e volume restano di ogni dispositivo.</div></div></div>
       <div class="btns"><button type="button" class="btn pri" data-on="saveNow">Salva ora</button><button type="button" class="btn" data-on="loadCloud">Riprendi la partita online</button><button type="button" class="btn" data-on="logout">Esci</button></div>`; }
+  if(ON.ready&&ON.user){ try{ h+=mpHTML(); }catch(e){ console.warn('mp ui',e); } }
   if(ON.ready){ const L=LB_RACES(); if(!ON.lbSel||!L.find(r=>r.id===ON.lbSel)) ON.lbSel=L[0]&&L[0].id;
     h+=`<div class="sect">Classifiche online</div><div class="opt"><div class="txt"><div class="t">Gara</div><div class="d">I 20 migliori di tutti i giocatori, un tempo per giocatore. ⚙ = con i trucchi attivi. Sprint e clandestine non ci sono perché il percorso cambia ogni volta.</div></div><select id="lbSel" aria-label="Gara">${L.map(r=>`<option value="${r.id}" ${r.id===ON.lbSel?'selected':''}>${esc(r.name)}</option>`).join('')}</select></div><div id="lbList" class="lblist"></div>`; }
   return h; }
@@ -7115,6 +7125,225 @@ function mergeCloud(out){ try{ if(!ON.user||!ON.photos.length) return out; const
 function cloudBlob(id){ try{ const p=ON.photos.find(x=>x.id===id); return p?dataUrlBlob(p.mid):null; }catch(e){ return null; } }
 
 onInit();
+/* ============================ MULTIPLAYER (fase 12: stanze, giro libero, gare, messaggi) ============================ */
+const MP_MAX=4, MP_HZ=8, MP_COL=['#ffb30f','#46c98b','#5aa8ff','#ff6fb1'];
+const MP={code:null,me:null,meta:null,players:{},rem:{},chat:[],raceR:null,res:{},offs:0,sendT:0,infoT:0,infoSig:'',hostT:0,refs:[],feed:[],started:0,lastRaceAt:0};
+const MP_QUICK=['Andiamo al Kiri?','Gara?','Aspettami','Arrivo!','GG'];
+function mpDb(){ return firebase.database(); }
+function mpNow(){ return Date.now()+MP.offs; }
+function mpRef(p){ return mpDb().ref('rooms/'+MP.code+(p?'/'+p:'')); }
+function mpIn(){ return !!(MP.code&&ON.user); }
+function mpIsHost(){ return !!(MP.meta&&ON.user&&MP.meta.host===ON.user.uid); }
+function mpOrder(){ return Object.keys(MP.players).sort((a,b)=>(MP.players[a].j||0)-(MP.players[b].j||0)||(a<b?-1:1)); }
+function mpSlot(uid){ const o=mpOrder(); const i=o.indexOf(uid); return i<0?0:i; }
+function mpCheat(){ return Object.values(S.cheats||{}).some(Boolean); }
+function mpMe(){ const P=S.player||{}; const t=tuneOf(CAR.id);
+  return {name:String(P.name||'Giocatore').slice(0,20),car:CAR.id,paint:S.paint[CAR.id]||0,cos:t.cos||{},dents:(car.dents||[]).slice(-30).map(d=>d.map(v=>Math.round(v*100)/100)),
+    look:{build:P.build,skin:P.skin,hair:P.hair,hairCol:P.hairCol,top:P.top,topCol:P.topCol,pants:P.pants,shoes:P.shoes,hat:P.hat},cheat:mpCheat()}; }
+function mpCode(){ const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s=''; for(let i=0;i<5;i++) s+=A[Math.floor(Math.random()*A.length)]; return s; }
+
+async function mpCreate(){ if(!ON.user){ toast('Serve l’account','Entra in Opzioni → Online'); return; } if(MP.code) await mpLeave();
+  for(let k=0;k<5;k++){ const code=mpCode(); const ref=mpDb().ref('rooms/'+code+'/meta');
+    try{ const s=await withTimeout(ref.get(),10000); if(s.exists()) continue;
+      await ref.set({host:ON.user.uid,t:firebase.database.ServerValue.TIMESTAMP,collide:true,ai:true,hour:world.time,w:weatherKey(),dl:S.dayLen||'24',tm:S.timeMode,hk:Date.now()});
+      return mpJoin(code); }catch(e){ console.warn('mp create',e); toast('Stanza non creata','Controlla la connessione'); return; } }
+  toast('Stanza non creata','Riprova'); }
+
+async function mpJoin(code){ code=String(code||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,5); if(code.length!==5){ toast('Codice non valido','Sono 5 lettere o numeri'); return; }
+  if(!ON.user){ toast('Serve l’account','Entra in Opzioni → Online'); return; } if(MP.code&&MP.code!==code) await mpLeave();
+  const root=mpDb().ref('rooms/'+code);
+  try{ const [m,p]=await Promise.all([withTimeout(root.child('meta').get(),10000),withTimeout(root.child('players').get(),10000)]);
+    if(!m.exists()){ toast('Stanza non trovata',code); return; }
+    const pl=p.val()||{}; if(!pl[ON.user.uid]&&Object.keys(pl).length>=MP_MAX){ toast('Stanza piena','Al massimo '+MP_MAX+' giocatori'); return; } }
+  catch(e){ console.warn('mp join',e); toast('Non riesco a entrare','Controlla la connessione'); return; }
+  MP.code=code; MP.me=ON.user.uid; MP.players={}; MP.chat=[]; MP.res={}; MP.raceR=null; MP.started=Date.now(); MP.infoSig='';
+  const me=Object.assign(mpMe(),{j:firebase.database.ServerValue.TIMESTAMP});
+  const pr=mpRef('players/'+MP.me), sr=mpRef('st/'+MP.me);
+  try{ await pr.onDisconnect().remove(); await sr.onDisconnect().remove(); await pr.set(me); }catch(e){ console.warn('mp set',e); MP.code=null; toast('Non riesco a entrare',''); return; }
+  const on=(ref,ev,fn)=>{ ref.on(ev,fn,err=>console.warn('mp listen',err)); MP.refs.push([ref,ev,fn]); };
+  on(mpDb().ref('.info/serverTimeOffset'),'value',s=>{ MP.offs=s.val()||0; });
+  on(mpRef('meta'),'value',s=>{ MP.meta=s.val(); if(!MP.meta){ toast('Stanza chiusa',''); mpLeave(true); return; } mpCheckHost(); mpUI(); });
+  on(mpRef('players'),'value',s=>{ const prev=MP.players; MP.players=s.val()||{}; for(const u in MP.players) if(!prev[u]&&u!==MP.me&&Date.now()-MP.started>2500) mpFeed(MP.players[u].name+' è entrato'); for(const u in prev) if(!MP.players[u]&&u!==MP.me) mpFeed(prev[u].name+' è uscito'); mpCheckHost(); mpSyncRemotes(); mpUI(); });
+  on(mpRef('st'),'value',s=>{ const v=s.val()||{}; for(const u in v){ if(u===MP.me) continue; const R=mpRem(u); const q=v[u]; if(!q||q.k==null) continue; const lastK=R.buf.length?R.buf[R.buf.length-1].k:-1; if(q.k>lastK){ R.buf.push(q); if(R.buf.length>12) R.buf.shift(); } } });
+  on(mpRef('chat').orderByChild('t').limitToLast(20),'child_added',s=>{ const m=s.val(); if(!m) return; MP.chat.push(m); if(MP.chat.length>20) MP.chat.shift(); if((m.t||0)>MP.started-2000||m.t==null) mpFeed((m.uid===MP.me?'Tu':m.name)+': '+m.text,true); mpUI(); });
+  on(mpRef('race'),'value',s=>{ MP.raceR=s.val(); mpRaceCheck(); mpUI(); });
+  on(mpRef('res'),'value',s=>{ MP.res=s.val()||{}; mpUI(); if(race&&race.mp&&race.result){ try{ openShop('results'); }catch(e){} } });
+  toast('Stanza '+code,'Dillo agli amici: Opzioni → Online → Entra'); mpUI(); }
+
+async function mpLeave(quiet){ if(!MP.code) return; const code=MP.code, me=MP.me;
+  for(const [ref,ev,fn] of MP.refs){ try{ ref.off(ev,fn); }catch(e){} } MP.refs=[];
+  try{ const root=mpDb().ref('rooms/'+code); await Promise.all([root.child('players/'+me).remove(),root.child('st/'+me).remove(),root.child('res/'+me).remove()]);
+    const p=await withTimeout(root.child('players').get(),8000); if(!p.exists()) await root.remove(); }catch(e){ console.warn('mp leave',e); }
+  for(const u in MP.rem) mpDropRemote(u); MP.code=null; MP.meta=null; MP.players={}; MP.raceR=null; MP.res={}; MP.chat=[];
+  if(!quiet) toast('Sei uscito dalla stanza',''); mpUI(); }
+
+function mpCheckHost(){ if(!MP.code||!MP.meta||!ON.user) return; if(MP.players[MP.meta.host]) return; const o=mpOrder(); if(o[0]===MP.me) mpRef('meta').update({host:MP.me}).catch(e=>console.warn('mp host',e)); }
+
+/* ---------- send my state ---------- */
+function mpSend(){ const f=(input.brake>0.15?1:0)|(ltHeadI()>0.2?2:0)|(LT.high?4:0)|((IND.l||IND.haz)?8:0)|((IND.r||IND.haz)?16:0)|(onFoot?32:0)|(race&&race.mp?64:0)|(mpCheat()?128:0);
+  const r2=v=>Math.round(v*100)/100;
+  const st={k:Math.round(mpNow()),f,x:r2(onFoot?player.x:car.x),y:r2(onFoot?player.y:car.y),h:Math.round((onFoot?player.h:car.h)*1000)/1000,v:r2(onFoot?player.v:Math.hypot(car.vx,car.vy)*Math.sign(car.vx*Math.cos(car.h)+car.vy*Math.sin(car.h)||1)),s:Math.round((car.steer||0)*100)/100};
+  if(onFoot){ st.cx=r2(car.x); st.cy=r2(car.y); st.ch=Math.round(car.h*1000)/1000; }
+  if(race&&race.mp) st.p=Math.round(race.pS*10)/10;
+  mpRef('st/'+MP.me).set(st).catch(()=>{}); }
+function mpInfoSync(){ const me=mpMe(); const sig=JSON.stringify([me.name,me.car,me.paint,me.cos,me.dents.length,me.look,me.cheat]); if(sig===MP.infoSig) return; MP.infoSig=sig; mpRef('players/'+MP.me).update(me).catch(()=>{}); }
+
+/* ---------- remote players ---------- */
+function mpRem(u){ return MP.rem[u]||(MP.rem[u]={uid:u,buf:[],vis:null,sig:'',label:null,lsig:'',person:null,psig:'',x:0,y:0,h:0,v:0,f:0,spin:0,seen:0,blink:0}); }
+function mpDropRemote(u){ const R=MP.rem[u]; if(!R) return; for(const k of ['vis','label','person']) if(R[k]){ scene.remove(R[k]); disposeTree(R[k]); R[k]=null; } delete MP.rem[u]; }
+function mpSyncRemotes(){ for(const u in MP.rem) if(!MP.players[u]) mpDropRemote(u); }
+let mpBuildBusy=false;
+function mpBuildVisual(info){
+  const id=MODELS[info.car]?info.car:'hayate';
+  const keep=carGroup.children.slice(); for(const c of keep) carGroup.remove(c);
+  const snap=o=>{ const r={}; for(const k in o) r[k]=Array.isArray(o[k])?{arr:o[k],copy:o[k].slice()}:{v:o[k]}; return r; };
+  const unsnap=(o,r)=>{ for(const k in o) if(!(k in r)) delete o[k]; for(const k in r){ const e=r[k]; if(e.arr){ e.arr.length=0; for(const x of e.copy) e.arr.push(x); o[k]=e.arr; } else o[k]=e.v; } };
+  const sv={CAR,bodyGroup,deformables,hideInCockpit,steerWheel,wheelVis,paintM,headM,tailM,discM,blob,wheels:car.wheels,dents:car.dents,paint:S.paint[id],tune:S.tune&&S.tune[id],LT:snap(LT),WIP:snap(WIP),WIN:snap(WIN),INT:snap(INT),hold:SAVE_HOLD};
+  const out=new THREE.Group(); let ud={};
+  try{ SAVE_HOLD=true; CAR=MODELS[id];
+    car.wheels=[mkWheel(CAR.a,CAR.tw/2,true),mkWheel(CAR.a,-CAR.tw/2,true),mkWheel(-CAR.b,CAR.tw/2,false),mkWheel(-CAR.b,-CAR.tw/2,false)];
+    car.dents=(info.dents||[]).slice(); S.paint[id]=info.paint||0; S.tune=S.tune||{}; S.tune[id]={parts:(sv.tune&&sv.tune.parts)||{},cos:info.cos||{}};
+    buildCarVisual();
+    ud={body:bodyGroup,wheels:wheelVis,head:headM,tail:tailM,ind:LT.indMat,bx:CAR.bodyX||0,drop:CAR.drop||0,R:CAR.R||0.33,half:CAR.half,mass:CAR.mass,glb:!!(CAR.glb&&GLB.state==='ready'),wy:CAR.wheelY};
+    while(carGroup.children.length){ const c=carGroup.children[0]; carGroup.remove(c); out.add(c); } }
+  catch(e){ console.warn('mp vis',e); while(carGroup.children.length){ const c=carGroup.children[0]; carGroup.remove(c); try{ disposeTree(c); }catch(_){} } }
+  finally{ CAR=sv.CAR; bodyGroup=sv.bodyGroup; deformables=sv.deformables; hideInCockpit=sv.hideInCockpit; steerWheel=sv.steerWheel; wheelVis=sv.wheelVis; paintM=sv.paintM; headM=sv.headM; tailM=sv.tailM; discM=sv.discM; blob=sv.blob; car.wheels=sv.wheels; car.dents=sv.dents;
+    if(sv.paint==null) delete S.paint[id]; else S.paint[id]=sv.paint; if(sv.tune) S.tune[id]=sv.tune; else if(S.tune) delete S.tune[id];
+    unsnap(LT,sv.LT); unsnap(WIP,sv.WIP); unsnap(WIN,sv.WIN); unsnap(INT,sv.INT);
+    for(const c of keep) carGroup.add(c); SAVE_HOLD=sv.hold;
+    if(CAR.glb&&GLB.state==='ready'&&paintM){ try{ GLB.u.uPaint.value=paintM.color; GLB.u.uMet.value=paintM.metalness; GLB.u.uRough.value=paintM.roughness*0.55; }catch(e){} } }
+  out.userData=ud; scene.add(out); return out; }
+function mpBuildPerson(look){ const sv={pMesh,pParts,onFoot,P:S.player,m3:S.model3d}; let g=null,parts=null;
+  try{ pMesh=null; onFoot=true; S.player=Object.assign({},sv.P,look||{}); S.model3d=false; buildPlayer(); g=pMesh; parts=pParts; }
+  catch(e){ console.warn('mp person',e); }
+  finally{ pMesh=sv.pMesh; pParts=sv.pParts; onFoot=sv.onFoot; S.player=sv.P; S.model3d=sv.m3; }
+  if(g) g.userData.parts=parts; return g; }
+function mpLabel(text,col){ const cv=document.createElement('canvas'); cv.width=320; cv.height=72; const x=cv.getContext('2d');
+  x.font='700 36px "Saira Semi Condensed",sans-serif'; const w=Math.min(316,x.measureText(text).width+36);
+  x.fillStyle='rgba(12,16,21,.78)'; const r=14, x0=(320-w)/2; x.beginPath(); x.moveTo(x0+r,4); x.arcTo(x0+w,4,x0+w,68,r); x.arcTo(x0+w,68,x0,68,r); x.arcTo(x0,68,x0,4,r); x.arcTo(x0,4,x0+w,4,r); x.fill();
+  x.fillStyle=col; x.fillRect(x0+10,26,8,20); x.fillStyle='#eef1f4'; x.textAlign='center'; x.textBaseline='middle'; x.fillText(text,170,37);
+  const t=new THREE.CanvasTexture(cv); const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthTest:false,transparent:true})); s.scale.set(3.2,0.72,1); s.renderOrder=999; scene.add(s); return s; }
+function mpAngLerp(a,b,t){ let d=b-a; while(d>Math.PI) d-=TAU; while(d<-Math.PI) d+=TAU; return a+d*t; }
+function mpSample(R,tr){ const B=R.buf; if(!B.length) return null; if(tr<=B[0].k) return B[0];
+  for(let i=B.length-1;i>0;i--){ const a=B[i-1], b=B[i]; if(tr>=a.k&&tr<=b.k){ const t=(tr-a.k)/Math.max(1,b.k-a.k); return Object.assign({},b,{x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,h:mpAngLerp(a.h,b.h,t),v:a.v+(b.v-a.v)*t,s:a.s+(b.s-a.s)*t}); } }
+  const L=B[B.length-1], dt=Math.min(0.4,(tr-L.k)/1000); if(L.f&32) return L; return Object.assign({},L,{x:L.x+Math.cos(L.h)*L.v*dt,y:L.y+Math.sin(L.h)*L.v*dt}); }
+function mpPlace(g,x,y,h){ const hy=hAt(x,y), ch=Math.cos(h), sh=Math.sin(h); g.position.set(x,hy,-y); g.rotation.order='YZX'; g.rotation.y=h;
+  g.rotation.z=Math.atan((hAt(x+ch*1.4,y+sh*1.4)-hAt(x-ch*1.4,y-sh*1.4))/2.8); g.rotation.x=Math.atan((hAt(x-sh*0.8,y+ch*0.8)-hAt(x+sh*0.8,y-ch*0.8))/1.6); }
+function mpRender(dt){ const tr=mpNow()-160;
+  for(const u in MP.players){ if(u===MP.me) continue; const info=MP.players[u], R=mpRem(u), slot=mpSlot(u);
+    const vsig=JSON.stringify([info.car,info.paint,info.cos,(info.dents||[]).length]);
+    if(vsig!==R.sig&&!mpBuildBusy){ mpBuildBusy=true; if(R.vis){ scene.remove(R.vis); disposeTree(R.vis); } R.vis=mpBuildVisual(info); R.sig=vsig; mpBuildBusy=false; }
+    const lsig=(info.name||'')+(info.cheat?' ⚙':'')+slot; if(lsig!==R.lsig){ if(R.label){ scene.remove(R.label); disposeTree(R.label); } R.label=mpLabel((info.name||'?')+(info.cheat?' ⚙':''),MP_COL[slot%4]); R.lsig=lsig; }
+    const q=mpSample(R,tr); const fresh=R.buf.length&&mpNow()-R.buf[R.buf.length-1].k<6000;
+    if(!q||!fresh){ if(R.vis) R.vis.visible=false; if(R.label) R.label.visible=false; if(R.person) R.person.visible=false; continue; }
+    R.x=q.x; R.y=q.y; R.h=q.h; R.v=q.v; R.f=q.f; R.p=q.p; const foot=!!(q.f&32);
+    const cx=foot?(q.cx??q.x):q.x, cy=foot?(q.cy??q.y):q.y, chh=foot?(q.ch??q.h):q.h; R.cx=cx; R.cy=cy; R.chh=chh;
+    const far=Math.hypot(cx-car.x,cy-car.y)>420;
+    if(R.vis){ R.vis.visible=!far; mpPlace(R.vis,cx,cy,chh); const U=R.vis.userData;
+      if(U.body){ U.body.position.x=U.bx; U.body.position.y=-U.drop; }
+      if(U.wheels&&U.wheels.length){ R.spin+=(foot?0:q.v)*dt/(U.R||0.33); U.wheels.forEach((w,k)=>{ if(!w||!w.pivot) return; w.pivot.rotation.y=(k<2&&!foot)?(q.s||0):0; if(w.spin) w.spin.rotation.z=-R.spin; }); }
+      if(U.tail) U.tail.emissiveIntensity=((q.f&2)?0.5:0.12)+((q.f&1)&&!foot?3.5:0);
+      if(U.head) U.head.emissiveIntensity=(q.f&2)&&!foot?((q.f&4)?1.6:0.9):0.05;
+      R.blink=(R.blink+dt)%0.72; const on=R.blink<0.36; if(U.ind&&U.ind.length===2){ U.ind[0].emissiveIntensity=(q.f&8)&&on?2.2:0; U.ind[1].emissiveIntensity=(q.f&16)&&on?2.2:0; } }
+    if(foot){ if(!R.person||R.psig!==JSON.stringify(info.look)){ if(R.person){ scene.remove(R.person); disposeTree(R.person); } R.person=mpBuildPerson(info.look); R.psig=JSON.stringify(info.look); R.phase=0; }
+      if(R.person){ R.person.visible=true; R.person.position.set(q.x,hAt(q.x,q.y),-q.y); R.person.rotation.set(0,q.h,0); R.phase=(R.phase||0)+Math.abs(q.v)*dt*2.4; const P=R.person.userData.parts; if(P){ const sw=Math.sin(R.phase)*Math.min(0.75,Math.abs(q.v)*0.32); P.legs[0].rotation.z=sw; P.legs[1].rotation.z=-sw; P.arms[0].rotation.z=-sw*0.8; P.arms[1].rotation.z=sw*0.8; } } }
+    else if(R.person) R.person.visible=false;
+    if(R.label){ R.label.visible=!far; R.label.position.set(q.x,hAt(q.x,q.y)+(foot?2.25:2.1),-q.y); } } }
+
+/* ---------- solid cars: my car bounces off the friends' cars ---------- */
+function mpCollide(){ if(!mpIn()||!MP.meta||!MP.meta.collide||onFoot) return; const ch=Math.cos(car.h), sh=Math.sin(car.h), [hl,hw]=CAR.half;
+  for(const u in MP.rem){ const R=MP.rem[u]; if(!R.vis||!R.vis.visible||(R.f&32)||!R.vis.userData.half) continue;
+    const AL=R.vis.userData.half[0], AW=R.vis.userData.half[1], ax=R.x, ay=R.y, ah=R.h; const dx0=car.x-ax, dy0=car.y-ay; if(dx0*dx0+dy0*dy0>(AL+hl+1)**2) continue;
+    const ca=Math.cos(ah), sa=Math.sin(ah); let best=null;
+    for(const k of CORNERS){ const px=car.x+k[0]*ch-k[1]*sh, py=car.y+k[0]*sh+k[1]*ch; const lx=(px-ax)*ca+(py-ay)*sa, ly=-(px-ax)*sa+(py-ay)*ca;
+      if(Math.abs(lx)<AL&&Math.abs(ly)<AW){ const dX=AL-Math.abs(lx), dY=AW-Math.abs(ly); let nlx=0,nly=0,d; if(dX<dY){ nlx=Math.sign(lx); d=dX; } else { nly=Math.sign(ly); d=dY; } const nx=nlx*ca-nly*sa, ny=nlx*sa+nly*ca; if(!best||d>best.d) best={d,px,py,nx,ny,k}; } }
+    for(const sx of [1,-1]) for(const sy of [1,-1]){ const px=ax+sx*AL*ca-sy*AW*sa, py=ay+sx*AL*sa+sy*AW*ca; const lx=(px-car.x)*ch+(py-car.y)*sh, ly=-(px-car.x)*sh+(py-car.y)*ch;
+      if(Math.abs(lx)<hl&&Math.abs(ly)<hw){ const dX=hl-Math.abs(lx), dY=hw-Math.abs(ly); let nlx=0,nly=0,d; if(dX<dY){ nlx=Math.sign(lx); d=dX; } else { nly=Math.sign(ly); d=dY; } const nx=-(nlx*ch-nly*sh), ny=-(nlx*sh+nly*ch); if(!best||d>best.d) best={d,px,py,nx,ny,k:[lx,ly]}; } }
+    if(!best) continue;
+    car.x+=best.nx*best.d*0.6; car.y+=best.ny*best.d*0.6;
+    const rx=best.px-car.x, ry=best.py-car.y, vcx=car.vx-car.r*ry, vcy=car.vy+car.r*rx, avx=Math.cos(ah)*R.v, avy=Math.sin(ah)*R.v;
+    const vn=-((vcx-avx)*best.nx+(vcy-avy)*best.ny); if(vn<=0) continue;
+    const m=CAR.mass, I=CAR.izz, ma=R.vis.userData.mass||1300, rn=rx*best.ny-ry*best.nx, J=1.2*vn/(1/m+rn*rn/I+1/ma);
+    car.vx+=J*best.nx/m; car.vy+=J*best.ny/m; car.r+=rn*J/I; if(vn>2) impact(vn,best.k[0],best.k[1],-best.nx,-best.ny); } }
+
+/* ---------- time and weather of the room leader ---------- */
+function mpHour(){ if(!mpIn()||!MP.meta||mpIsHost()||MP.meta.hour==null) return null; if(MP.meta.tm!=='ciclo') return MP.meta.hour;
+  const el=(mpNow()-(MP.meta.hk||mpNow()))/1000; return (MP.meta.hour+el*24/((parseFloat(MP.meta.dl)||24)*60)+24)%24; }
+function mpWeather(){ if(!mpIn()||!MP.meta||mpIsHost()) return null; return WEATHERS[MP.meta.w]?MP.meta.w:null; }
+
+/* ---------- races together ---------- */
+async function mpRaceStart(id){ if(!mpIsHost()) return; const o=mpOrder(); if(!LB_RACES().find(r=>r.id===id)) return;
+  await mpRef('race').set({id,at:Math.round(mpNow()+9000),ai:!!(MP.meta&&MP.meta.ai),order:o}).catch(e=>{ console.warn('mp race',e); toast('Gara non partita',''); });
+  Promise.all(o.map(u=>mpRef('res/'+u).remove().catch(()=>{}))).catch(()=>{}); }
+function mpRaceCheck(){ const R=MP.raceR; if(!R||!R.order||R.at===MP.lastRaceAt) return; if(R.order.indexOf(MP.me)<0) return;
+  const wait=R.at-4000-mpNow(); if(wait<-6000) return; MP.lastRaceAt=R.at;
+  const d=RACES.find(r=>r.id===R.id); mpFeed('Gara insieme: '+(d?d.name:R.id)+' · si parte tra '+Math.max(1,Math.round((R.at-mpNow())/1000))+' s',true);
+  clearTimeout(MP.raceTimer); MP.raceTimer=setTimeout(()=>mpRaceBegin(R),Math.max(0,wait)); }
+function mpRaceBegin(R){ const idx=R.order.indexOf(MP.me); if(idx<0) return;
+  if(race){ if(race.mp&&race.mp.at===R.at) return; toast('Sei già in gara','Gara insieme saltata'); return; }
+  if(inGarage){ try{ closeGarage(); }catch(e){} } if(telOpen){ try{ $('#telClose').click(); }catch(e){} } if(mapOpen){ try{ toggleMap(false); }catch(e){} }
+  startRace(R.id,0); if(!race) return;
+  race.mp={at:R.at,n:R.order.length}; const P=race.path, rs=race.racers.slice(), n=R.order.length;
+  if(idx>0){ const a=rs[idx-1];
+    if(a&&a.x!=null){ setPose(a.x,a.y,a.h); race.pS=a.s+(P&&P.track?(a.lap||0)*P.L:0); race.pOff=a.off||0; if(P) race.pIdx=pathIdx(P,a.s); }
+    else { const k=idx-rs.length, ch=Math.cos(car.h), sh=Math.sin(car.h), side=(idx%2?2.2:-2.2), back=7*Math.ceil(k/2); setPose(car.x-ch*back-sh*side,car.y-sh*back+ch*side,car.h); race.pS-=back; } }
+  const drop=new Set(R.ai?rs.slice(0,n-1):rs); if(drop.size){ AI=AI.filter(a=>!drop.has(a)); race.racers=race.racers.filter(a=>!drop.has(a)); try{ buildAIMeshes(); }catch(e){} }
+  if(!R.ai&&race.rivals) race.rivals=[];
+  race.t=Math.min(-0.5,(mpNow()-R.at)/1000); race.lastBeep=Math.min(5,Math.ceil(-race.t)+1); }
+function mpRaceDone(){ if(!race||!race.mp||!MP.code) return; const r=race.result||{}, drift=race.def.type==='drift';
+  const v=r.why==='done'?(drift?Math.round(race.score):Math.round(race.time*1000)/1000):null;
+  mpRef('res/'+MP.me).set({at:race.mp.at,why:r.why||'',v,name:String(S.player.name||'').slice(0,20),car:CAR.name,cheat:mpCheat()}).catch(e=>console.warn('mp res',e)); }
+function mpResultsRows(at,type){ const drift=type==='drift', rows=[];
+  for(const u of (MP.raceR&&MP.raceR.at===at?MP.raceR.order:[])){ const r=MP.res[u]; const nm=(MP.players[u]||{}).name||(r&&r.name)||'?';
+    rows.push({u,name:nm+((r&&r.cheat)?' ⚙':''),car:(r&&r.car)||'',v:r&&r.at===at?r.v:undefined,why:r&&r.at===at?r.why:null}); }
+  rows.sort((a,b)=>{ const A=a.v!=null, B=b.v!=null; if(A&&B) return drift?b.v-a.v:a.v-b.v; return A?-1:B?1:0; }); return rows; }
+function mpResultsHTML(){ if(!race||!race.mp) return ''; const t=race.def.type, rows=mpResultsRows(race.mp.at,t);
+  return '<div class="sect">Classifica della stanza</div><div class="fines">'+rows.map((r,i)=>`<div class="fine" style="grid-template-columns:1fr auto"><span>${r.v!=null?(i+1)+'° ':''}${esc(r.name)}${r.u===MP.me?' (tu)':''} <span style="color:var(--mute)">${esc(r.car)}</span></span><b>${r.v!=null?(t==='drift'?r.v.toLocaleString('it-IT')+' punti':fmt(r.v)):r.why==='out'?'fuori pista':r.why==='false'?'falsa partenza':r.why?'ritirato':'in corsa…'}</b></div>`).join('')+'</div><div class="btns"><button class="btn" type="button" data-on="mpResRefresh">Aggiorna</button></div>'; }
+function mpRacePos(){ if(!race||!race.mp||race.phase!=='run') return ''; let pos=1, n=1; for(const u in MP.rem){ const R=MP.rem[u]; if(!(R.f&64)||R.p==null) continue; n++; if(R.p>race.pS) pos++; } return n>1?' · amici '+pos+'° di '+n:''; }
+
+/* ---------- messages ---------- */
+function mpSay(text){ text=String(text||'').trim().slice(0,120); if(!text||!MP.code) return; mpRef('chat').push({uid:MP.me,name:String(S.player.name||'').slice(0,20),text,t:firebase.database.ServerValue.TIMESTAMP}).catch(e=>console.warn('mp chat',e)); }
+function mpFeed(text,chat){ let el=$('#mpFeed'); if(!el){ el=document.createElement('div'); el.id='mpFeed'; el.className='hud'; document.body.appendChild(el); }
+  const d=document.createElement('div'); d.className=chat?'c':''; d.textContent=text; el.appendChild(d); while(el.children.length>5) el.firstChild.remove(); setTimeout(()=>{ d.classList.add('out'); setTimeout(()=>d.remove(),600); },9000); }
+
+/* ---------- per-frame ---------- */
+function mpTick(dt){ if(!MP.code) return;
+  const now=performance.now();
+  if(started&&ON.user){ if(now>=MP.sendT){ MP.sendT=now+1000/MP_HZ; mpSend(); }
+    if(now>=MP.infoT){ MP.infoT=now+2000; mpInfoSync(); }
+    if(mpIsHost()&&now>=MP.hostT){ MP.hostT=now+15000; mpRef('meta').update({hour:world.time,w:weatherKey(),dl:S.dayLen||'24',tm:S.timeMode,hk:Math.round(mpNow())}).catch(()=>{}); } }
+  mpRender(dt);
+  const c=$('#mpChip'); if(c){ c.hidden=false; c.textContent='👥 '+MP.code+' · '+Object.keys(MP.players).length+mpRacePos(); } }
+function mpMarks(x,toPx,big){ if(!MP.code) return; for(const u in MP.rem){ const R=MP.rem[u], info=MP.players[u]; if(!info||!R.buf.length) continue; const [px,py]=toPx(R.x,R.y); const col=MP_COL[mpSlot(u)%4];
+  x.beginPath(); x.arc(px,py,big?9:7,0,TAU); x.fillStyle=col; x.fill(); x.lineWidth=2; x.strokeStyle='#0e1216'; x.stroke(); x.fillStyle='#0e1216'; x.font='700 '+(big?11:9)+'px sans-serif'; x.textAlign='center'; x.textBaseline='middle'; x.fillText((info.name||'?')[0].toUpperCase(),px,py+0.5); } }
+
+/* ---------- Opzioni → Online: Gioca con gli amici ---------- */
+function mpHTML(){ let h='<div class="sect">Gioca con gli amici</div>';
+  if(!MP.code) return h+`<div class="opt"><div class="txt"><div class="t">Stanza</div><div class="d">Crea una stanza e dai il codice agli amici (fino a ${MP_MAX} giocatori), oppure scrivi il codice di un amico. Si vedono le auto degli altri, si gareggia insieme e ci si scrive.</div></div></div>
+    <div class="btns"><button type="button" class="btn pri" data-on="mpCreate">Crea stanza</button></div><form id="mpJoinForm" class="cheatform"><input name="code" maxlength="5" autocomplete="off" autocapitalize="characters" placeholder="Codice, es. KIRI7" aria-label="Codice della stanza"><button class="btn" type="submit">Entra</button></form>`;
+  const host=mpIsHost(), M=MP.meta||{};
+  h+=`<div class="opt"><div class="txt"><div class="t">Stanza <b style="font-family:var(--f-num);font-size:22px;letter-spacing:.12em;color:var(--amber)">${MP.code}</b></div><div class="d">Dai questo codice agli amici: Opzioni → Online → Entra. Ora e meteo sono quelli del capo stanza.</div></div><button type="button" class="btn" data-on="mpLeave">Esci dalla stanza</button></div>`;
+  h+='<div class="mplist">'+mpOrder().map((u,i)=>{ const p=MP.players[u]||{}; const R=MP.rem[u]; const d=u!==MP.me&&R&&R.buf.length?Math.round(Math.hypot(R.x-car.x,R.y-car.y))+' m':''; return `<div class="mpp"><i style="background:${MP_COL[i%4]}"></i><span><b>${esc(p.name||'?')}</b>${u===M.host?' 👑':''}${p.cheat?' ⚙':''}${u===MP.me?' (tu)':''}<br><small>${esc((MODELS[p.car]||{}).name||p.car||'')}${d?' · '+d:''}</small></span>${u!==MP.me?`<button type="button" class="btn" data-on="mpGoto" data-u="${u}">Portami da lui</button>`:''}</div>`; }).join('')+'</div>';
+  h+=`<div class="opt"><div class="txt"><div class="t">Auto solide</div><div class="d">${M.collide?'Le auto degli amici si urtano.':'Fantasma: ci si passa attraverso.'} ${host?'Lo decidi tu, anche durante il gioco.':'Lo decide il capo stanza.'}</div></div>${host?`<input class="sw" type="checkbox" data-on="mpCollide" ${M.collide?'checked':''} aria-label="Auto solide">`:`<b>${M.collide?'Sì':'No'}</b>`}</div>`;
+  h+=`<div class="opt"><div class="txt"><div class="t">Avversari del computer nelle gare</div><div class="d">${M.ai?'Riempiono la griglia insieme agli amici (ognuno vede i suoi).':'Solo amici.'}</div></div>${host?`<input class="sw" type="checkbox" data-on="mpAI" ${M.ai?'checked':''} aria-label="Avversari del computer">`:`<b>${M.ai?'Sì':'No'}</b>`}</div>`;
+  if(host) h+=`<div class="opt"><div class="txt"><div class="t">Gara insieme</div><div class="d">Tutti vengono portati sulla griglia: si parte dopo 9 secondi, con il conto alla rovescia uguale per tutti.</div></div><select id="mpRaceSel" aria-label="Gara">${LB_RACES().map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join('')}</select></div><div class="btns"><button type="button" class="btn pri" data-on="mpRace">Avvia la gara</button></div>`;
+  const R=MP.raceR; if(R&&R.at){ const d=RACES.find(r=>r.id===R.id); const rows=mpResultsRows(R.at,d&&d.type); h+=`<div class="opt"><div class="txt"><div class="t">Ultima gara: ${esc(d?d.name:R.id)}</div><div class="d">${rows.map((r,i)=>`${r.v!=null?(i+1)+'° ':''}${esc(r.name)} ${r.v!=null?(d&&d.type==='drift'?r.v+' punti':fmt(r.v)):r.why?'—':'in corsa'}`).join(' · ')}</div></div></div>`; }
+  h+='<div class="sect">Messaggi</div><div class="mpchat">'+(MP.chat.length?MP.chat.slice(-8).map(m=>`<div><b>${esc(m.uid===MP.me?'Tu':m.name)}</b> ${esc(m.text)}</div>`).join(''):'<span class="gna">Nessun messaggio.</span>')+'</div>';
+  h+='<div class="btns">'+MP_QUICK.map((q,i)=>`<button type="button" class="btn" data-on="mpQuick" data-i="${i}">${esc(q)}</button>`).join('')+'</div><form id="mpChatForm" class="cheatform"><input name="t" maxlength="120" autocomplete="off" placeholder="Scrivi un messaggio" aria-label="Messaggio"><button class="btn" type="submit">Invia</button></form>';
+  return h; }
+function mpUI(){ try{ if(tab==='online'&&!$('#menu').hidden&&!document.activeElement.closest('#mpChatForm,#mpJoinForm')) renderPane(); }catch(e){} const c=$('#mpChip'); if(c&&!MP.code) c.hidden=true; }
+function mpAct(a,b){
+  if(a==='mpCreate'){ mpCreate(); return; } if(a==='mpLeave'){ mpLeave(); return; }
+  if(a==='mpGoto'){ const R=MP.rem[b.dataset.u]; if(R&&R.buf.length){ setWaypoint(R.x,R.y); toast('Navigatore','Verso '+((MP.players[b.dataset.u]||{}).name||'l’amico')); } else toast('Posizione non ancora arrivata',''); return; }
+  if(a==='mpCollide'){ if(mpIsHost()) mpRef('meta').update({collide:!!b.checked}).catch(()=>{}); return; }
+  if(a==='mpAI'){ if(mpIsHost()) mpRef('meta').update({ai:!!b.checked}).catch(()=>{}); return; }
+  if(a==='mpRace'){ const s=$('#mpRaceSel'); if(s) mpRaceStart(s.value); togglePause(false); return; }
+  if(a==='mpQuick'){ mpSay(MP_QUICK[+b.dataset.i]); return; }
+  if(a==='mpResRefresh'){ try{ openShop('results'); }catch(e){} return; } }
+document.addEventListener('submit',e=>{ const f=e.target; if(!f) return;
+  if(f.id==='mpJoinForm'){ e.preventDefault(); mpJoin(f.code.value); }
+  if(f.id==='mpChatForm'){ e.preventDefault(); mpSay(f.t.value); f.t.value=''; } });
+window.addEventListener('pagehide',()=>{ if(MP.code&&ON.user){ try{ mpRef('players/'+MP.me).remove(); mpRef('st/'+MP.me).remove(); }catch(e){} } });
 })();
 </script>
 
