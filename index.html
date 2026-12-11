@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tsurugi</title>
+<meta name="description" content="Tsurugi: gioco di guida 3D nel browser, ambientato in un Giappone inventato, con carriera, città, gare e vita del giocatore.">
+<link rel="stylesheet" href="lib/fonts.css">
+<style>
+:root{--bg:#0e1216;--fg:#eef1f4;--mute:#93a0ae;--amber:#ffb30f;--red:#ff4b3e;--line:#2a323b}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--fg);font:16px/1.5 'Saira Semi Condensed',system-ui,sans-serif}
+main{min-height:100vh;display:grid;align-content:center;gap:28px;padding:32px 16px;max-width:880px;margin:0 auto}
+.jp{font-weight:900;letter-spacing:.3em;color:var(--red);font-size:15px}
+h1{font-family:'Saira Extra Condensed',sans-serif;font-weight:700;font-size:clamp(64px,16vw,140px);line-height:.85;margin:6px 0 0;text-transform:uppercase;letter-spacing:.02em}
+.road{height:10px;background:linear-gradient(90deg,var(--amber) 0 60%,transparent 60%) 0 0/48px 10px repeat-x;opacity:.9}
+p{margin:0;color:#cfd6dd;max-width:62ch}
+.pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.pick a{display:flex;flex-direction:column;gap:4px;padding:20px;border:1px solid var(--line);border-radius:8px;background:#131920;color:var(--fg);text-decoration:none;min-height:44px}
+.pick a:hover,.pick a:focus-visible{border-color:var(--amber);outline:none}
+.pick a.sug{border-color:var(--amber)}
+.pick b{font-family:'Saira Extra Condensed',sans-serif;font-size:32px;letter-spacing:.04em;text-transform:uppercase}
+.pick span{color:var(--mute);font-size:14px}
+.pick i{font-style:normal;color:var(--amber);font-size:12px;letter-spacing:.14em;text-transform:uppercase;min-height:1.2em}
+.note{font-size:13px;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <div>
+    <div class="jp" lang="ja">剣</div>
+    <h1>Tsurugi</h1>
+  </div>
+  <div class="road" aria-hidden="true"></div>
+  <p>Guida, carriera e vita in un Giappone inventato: la città di Hoshigaoka, il Passo Kiri, il porto di Minato, la campagna e i circuiti. Crea un account all’avvio e la partita ti segue sul PC, sul telefono, sul tablet e nelle app.</p>
+  <div class="pick">
+    <a href="pc.html" id="pc"><i></i><b>Versione PC</b><span>Grafica piena, tastiera, mouse, gamepad o volante.</span></a>
+    <a href="mobile.html" id="mob"><i></i><b>Versione mobile</b><span>Più leggera, con i comandi touch: telefono e tablet.</span></a>
+  </div>
+  <p class="note">Le due versioni usano la stessa partita online. Comandi e grafica restano di ogni dispositivo.</p>
+</main>
+<script>
+{ const touch=matchMedia('(pointer: coarse)').matches; const el=document.getElementById(touch?'mob':'pc'); el.classList.add('sug'); el.querySelector('i').textContent='Consigliata per questo dispositivo'; }
+</script>
+</body>
+</html>
