@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Tsurugi</title>
+<title>Tsurugi</title><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0e1216"><link rel="icon" type="image/png" href="favicon-32.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><script>if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')) addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 <meta name="description" content="Tsurugi: gioco di guida 3D nel browser, ambientato in un Giappone inventato, con carriera, città, gare e vita del giocatore.">
 <link rel="stylesheet" href="lib/fonts.css">
 <style>
@@ -23,6 +23,11 @@ p{margin:0;color:#cfd6dd;max-width:62ch}
 .pick span{color:var(--mute);font-size:14px}
 .pick i{font-style:normal;color:var(--amber);font-size:12px;letter-spacing:.14em;text-transform:uppercase;min-height:1.2em}
 .note{font-size:13px;color:var(--mute)}
+.inst{display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px;padding:16px 18px;border:1px solid var(--line);border-radius:8px;background:#131920}
+.inst b{font-size:17px}.inst p{flex:1 1 320px;font-size:14px;margin:0}
+.inst button{min-height:44px;padding:0 20px;border:0;border-radius:6px;background:var(--amber);color:#0e1216;font:600 16px 'Saira Semi Condensed',sans-serif;cursor:pointer}
+.inst button:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;width:100%}.how div{font-size:13px;color:#cfd6dd;line-height:1.45}.how div b{display:block;font-size:13px;color:var(--amber);letter-spacing:.06em;text-transform:uppercase}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -39,8 +44,22 @@ p{margin:0;color:#cfd6dd;max-width:62ch}
     <a href="mobile.html" id="mob"><i></i><b>Versione mobile</b><span>Più leggera, con i comandi touch: telefono e tablet.</span></a>
   </div>
   <p class="note">Le due versioni usano la stessa partita online. Comandi e grafica restano di ogni dispositivo.</p>
+  <section class="inst" id="inst" aria-label="Installa Tsurugi">
+    <p><b>Installa Tsurugi come app.</b> Icona sul desktop e nel menu Start, finestra tutta sua, funziona anche senza Internet dopo la prima partita, e si aggiorna da sola.</p>
+    <button type="button" id="instBtn" hidden>Installa sul PC</button>
+    <div class="how" id="instHow">
+      <div><b>Windows</b>Apri questa pagina con Edge o Chrome e premi l’icona “Installa” a destra nella barra degli indirizzi (oppure ⋯ → App → Installa Tsurugi).</div>
+      <div><b>Android</b>Chrome → ⋮ → Installa app (o Aggiungi a schermata Home). Oppure le app Tsurugi e Tsurugi Lite.</div>
+      <div><b>iPhone e iPad</b>Safari → Condividi → Aggiungi alla schermata Home.</div>
+    </div>
+  </section>
 </main>
 <script>
+{ let dp=null; const btn=document.getElementById('instBtn'), box=document.getElementById('inst');
+  if(matchMedia('(display-mode: standalone)').matches||navigator.standalone) box.hidden=true;
+  addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); dp=e; btn.hidden=false; btn.textContent=matchMedia('(pointer: coarse)').matches?'Installa sul dispositivo':'Installa sul PC'; });
+  btn.addEventListener('click',async()=>{ if(!dp) return; dp.prompt(); try{ await dp.userChoice; }catch(e){} dp=null; btn.hidden=true; });
+  addEventListener('appinstalled',()=>{ btn.hidden=true; box.querySelector('p').innerHTML='<b>Tsurugi è installato.</b> Lo trovi sul desktop e nel menu Start.'; }); }
 { const touch=matchMedia('(pointer: coarse)').matches; const el=document.getElementById(touch?'mob':'pc'); el.classList.add('sug'); el.querySelector('i').textContent='Consigliata per questo dispositivo'; }
 </script>
 </body>

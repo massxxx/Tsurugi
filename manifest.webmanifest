@@ -1,0 +1,59 @@
+{
+ "name": "Tsurugi",
+ "short_name": "Tsurugi",
+ "lang": "it",
+ "description": "Gioco di guida 3D in un Giappone inventato: città, passo di montagna, gare, carriera e vita del giocatore.",
+ "start_url": "./index.html?app=1",
+ "scope": "./",
+ "id": "./",
+ "display": "standalone",
+ "orientation": "landscape",
+ "background_color": "#0e1216",
+ "theme_color": "#0e1216",
+ "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-maskable-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "maskable"
+  },
+  {
+   "src": "icon-maskable-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ],
+ "shortcuts": [
+  {
+   "name": "Versione PC",
+   "url": "./pc.html",
+   "icons": [
+    {
+     "src": "icon-192.png",
+     "sizes": "192x192"
+    }
+   ]
+  },
+  {
+   "name": "Versione mobile",
+   "url": "./mobile.html",
+   "icons": [
+    {
+     "src": "icon-192.png",
+     "sizes": "192x192"
+    }
+   ]
+  }
+ ]
+}
