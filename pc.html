@@ -5875,8 +5875,8 @@ function readPads(acc){
     if(paused){ if(press(9)) togglePause(); continue; }
     if(S.pad==='wheel'){
       const ax=i=>p.axes[i]||0;
-      const pedal=i=>{ if(i<0||i>=p.axes.length) return 0; const k=p.index+'a'+i; const v=ax(i); if(!axisSeen[k]){ if(Math.abs(v)>0.02) axisSeen[k]=v; return 0; } return clamp(S.wInvert?(1-v)/2:(v+1)/2,0,1); };
-      acc.steer+=ax(S.wSteer); acc.gas=Math.max(acc.gas,pedal(S.wGas)); acc.brake=Math.max(acc.brake,pedal(S.wBrake)); acc.clutch=Math.max(acc.clutch,pedal(S.wClutch)); acc.analog=true;
+      const pedal=(i,nm)=>{ if(i<0||i>=p.axes.length) return 0; const k=p.index+'a'+i; const v=ax(i); if(!axisSeen[k]){ if(Math.abs(v)>0.02) axisSeen[k]=v; return 0; } const cal=S.wCal&&S.wCal[nm]; if(cal&&cal.i===i&&Math.abs(cal.peak-cal.rest)>0.2) return clamp((v-cal.rest)/(cal.peak-cal.rest)*1.04,0,1); return clamp(S.wInvert?(1-v)/2:(v+1)/2,0,1); };
+      acc.steer+=ax(S.wSteer); acc.gas=Math.max(acc.gas,pedal(S.wGas,'gas')); acc.brake=Math.max(acc.brake,pedal(S.wBrake,'brake')); acc.clutch=Math.max(acc.clutch,pedal(S.wClutch,'clutch')); acc.analog=true;
       if(press(S.wUp)) shiftUp(); if(press(S.wDown)) shiftDown();
     } else {
       let s=p.axes[0]||0; const a=Math.abs(s); s = a<0.08?0:Math.sign(s)*Math.pow((a-0.08)/0.92,1.4);
@@ -5886,6 +5886,27 @@ function readPads(acc){
   }
   lastPadInfo=info||'Nessun controller rilevato. Collegalo e premi un pulsante.';
 }
+// wizard: turn the wheel and press each pedal; finds the axis, its resting value and its full-press value
+const WD={on:false};
+function wDetect(){ if(WD.on) return; const steps=[['wake','Prima premi e rilascia una volta tutti i pedali (serve a svegliarli)'],['steer','Gira il volante tutto a destra e tienilo lì'],['gas','Premi a fondo l’acceleratore, poi rilascialo'],['brake','Premi a fondo il freno, poi rilascialo'],['clutch','Premi a fondo la frizione, poi rilasciala (se non ce l’hai: Salta)']];
+  const box=()=>document.getElementById('wDet'), cal={}, used=new Set(); let k=0, phase='base', base=null, t0=performance.now(), found=null;
+  const read=()=>{ const pads=navigator.getGamepads?navigator.getGamepads():[]; let best=null; for(const p of pads){ if(!p||!p.connected) continue; if(!best||p.axes.length>best.axes.length) best=p; } return best; };
+  const show=(msg,sub)=>{ const b=box(); if(b) b.innerHTML=`<div class="t">${msg}</div><div class="d">${sub||''}</div><div class="btns"><button type="button" class="btn" data-act="wdskip">Salta</button><button type="button" class="btn" data-act="wdstop">Annulla</button></div>`; };
+  const finish=(ok)=>{ clearInterval(WD.iv); WD.on=false; const b=box();
+    if(ok){ if(cal.steer) S.wSteer=cal.steer.i; for(const nm of ['gas','brake','clutch']){ const c=cal[nm]; if(c){ S['w'+(nm==='gas'?'Gas':nm==='brake'?'Brake':'Clutch')]=c.i; } } if(!cal.clutch) S.wClutch=-1; S.wCal=Object.assign({},S.wCal||{},cal); saveSettings();
+      if(b) b.innerHTML='<div class="t">Fatto</div><div class="d">Sterzo asse '+S.wSteer+' · acceleratore '+S.wGas+' · freno '+S.wBrake+' · frizione '+(S.wClutch<0?'nessuna':S.wClutch)+'</div>'; setTimeout(()=>{ try{ renderPane(); }catch(e){} },1800); }
+    else if(b) b.innerHTML='<div class="d">Rilevamento annullato</div>'; };
+  WD.skip=()=>{ k++; phase='base'; t0=performance.now(); if(k>=steps.length) finish(true); else show(steps[k][1],'Aspetta un attimo senza toccare niente…'); };
+  WD.stop=()=>finish(false);
+  WD.on=true; show(steps[0][1],'');
+  WD.iv=setInterval(()=>{ const p=read(); if(!p){ show('Nessun volante trovato','Collegalo e premi un pulsante del volante'); return; } const now=performance.now(), A=Array.from(p.axes), nm=steps[k][0]; WD.st=[k,phase,found&&found.i];
+    if(nm==='wake'){ if(phase==='base'){ phase='w'; show(steps[0][1],'Hai 4 secondi…'); } if(now-t0>4000) WD.skip(); return; }
+    if(phase==='base'){ if(now-t0>500){ base=A.slice(); phase='wait'; show(steps[k][1],'Ora!'); } return; }
+    if(phase==='wait'){ let bi=-1,bd=0; A.forEach((v,i)=>{ if(used.has(i)||Math.abs(base[i])>1.05||Math.abs(v)>1.05) return; const d=Math.abs(v-base[i]); if(d>bd){bd=d;bi=i;} });
+      if(bi>=0&&bd>0.45){ found={i:bi,peak:A[bi],t:now}; phase=nm==='steer'?'done':'press'; } if(now-t0>20000) WD.skip(); return; }
+    if(phase==='press'){ const v=A[found.i]; if(Math.abs(v-base[found.i])>Math.abs(found.peak-base[found.i])) found.peak=v; if(Math.abs(v-found.peak)>0.35){ phase='release'; found.t=now; found.last=v; } return; }
+    if(phase==='release'){ const v=A[found.i]; if(Math.abs(v-found.last)>0.02){ found.last=v; found.t=now; } if(now-found.t>350){ cal[nm]={i:found.i,rest:v,peak:found.peak}; used.add(found.i); WD.skip(); } return; }
+    if(phase==='done'){ cal.steer={i:found.i}; used.add(found.i); WD.skip(); } },50); }
 function rumble(k){
   const pads=navigator.getGamepads?navigator.getGamepads():[];
   for(const p of pads){ if(p&&p.vibrationActuator&&p.vibrationActuator.playEffect){ try{p.vibrationActuator.playEffect('dual-rumble',{duration:120+k*200,strongMagnitude:k,weakMagnitude:k*0.6});}catch(e){} } }
@@ -6525,6 +6546,7 @@ function renderPane(){
     h+='<div class="sect">Gamepad e volante</div>';
     h+=optRow({k:'pad',t:'Tipo di controller',d:'Gamepad: grilletti per gas e freno. Volante: assi separati per sterzo e pedali.',type:'select',o:[['standard','Gamepad'],['wheel','Volante con pedali']]});
     if(S.pad==='wheel'){
+      h+='<div class="btns"><button type="button" class="btn pri" data-act="wdetect">Rileva volante e pedali</button></div><div class="opt" id="wDet" style="display:block"><div class="d">Consigliato per Logitech G29, G920, Thrustmaster e altri: trova da solo gli assi e il verso di ogni pedale.</div></div>';
       h+=optRow({k:'wSteer',t:'Asse sterzo',type:'num'});
       h+=optRow({k:'wGas',t:'Asse acceleratore',type:'num'});
       h+=optRow({k:'wBrake',t:'Asse freno',type:'num'});
@@ -6584,6 +6606,7 @@ $('#pane').addEventListener('click',e=>{
   if(b.dataset.plk){ const k=b.dataset.plk; S.player[k]=k==='skin'?+b.dataset.v:b.dataset.v; saveSettings(); renderPane(); buildPlayer(); return; }
   const a=b.dataset.act;
   if(a==='bench'){ benchStart(); return; }
+  if(a==='wdetect'){ wDetect(); return; } if(a==='wdskip'){ WD.skip&&WD.skip(); return; } if(a==='wdstop'){ WD.stop&&WD.stop(); return; }
   if(a==='defkeys'){ S.keys=JSON.parse(JSON.stringify(DEFKEYS)); saveSettings(); renderPane(); renderIntroKeys(); }
   if(a==='repair'){ if(spend(repairCost()+SOCCORSO.repair)){ repairCar(); toast('Auto riparata','Soccorso stradale'); renderPane(); } }
   if(a==='tyres'){ if(spend(tyreCost()+SOCCORSO.tyres)){ car.wheels.forEach(w=>w.wear=0); toast('Gomme nuove','Soccorso stradale'); renderPane(); } }
@@ -7699,7 +7722,7 @@ const ON_SITE='https://massxxx.github.io/Tsurugi/';
 const ON={ok:location.protocol==='file:'||/\.github\.io$/i.test(location.hostname)||/[?&]fbtest\b/.test(location.search),
   ready:false,user:null,auth:null,db:null,state:'off',busy:false,conflict:null,lbCache:{},lbSel:null,photos:[],meta:{},dev:'x',lastTry:0,lastUp:0,err:''};
 /* keys that stay on each device: controls, graphics, audio, cheat unlock */
-const LOCALK=['keys','quality','renderScale','dynRes','qualDone','showFps','volume','mouseSteer','mouseSens','steerSens','pad','wSteer','wGas','wBrake','wClutch','wInvert','wUp','wDown','tSteer','tGas','tBrake','tClutch','cheatOk','cheats','bench','radioVol','radioVoice','extMusic','spUrl'];
+const LOCALK=['keys','quality','renderScale','dynRes','qualDone','showFps','volume','mouseSteer','mouseSens','steerSens','pad','wSteer','wGas','wBrake','wClutch','wInvert','wCal','wUp','wDown','tSteer','tGas','tBrake','tClutch','cheatOk','cheats','bench','radioVol','radioVoice','extMusic','spUrl'];
 try{ ON.meta=JSON.parse(localStorage.getItem('tsurugi-cloud')||'null')||{}; }catch(e){ ON.meta={}; }
 try{ ON.dev=localStorage.getItem('tsurugi-dev'); if(!ON.dev){ ON.dev=BUILD+'-'+Math.random().toString(36).slice(2,10); localStorage.setItem('tsurugi-dev',ON.dev); } }catch(e){ ON.dev=BUILD+'-tmp'; }
 function onMetaSave(){ try{ localStorage.setItem('tsurugi-cloud',JSON.stringify(ON.meta)); }catch(e){} }
