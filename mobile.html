@@ -6516,6 +6516,7 @@ function frame(now){
   try{ mpTick(dt); }catch(e){ if(!window.__mpErr){ window.__mpErr=1; console.warn('mp',e); } }
   try{ radioTick(dt); }catch(e){ if(!window.__rdErr){ window.__rdErr=1; console.warn('radio',e); } }
   try{ intClipTick(); }catch(e){}
+  try{ naviTick(dt); }catch(e){ if(!window.__nvErr){ window.__nvErr=1; console.warn('navi',e); } }
   updateKiriLOD();
   wsUpdate(dt); lwTick(dt); lwTraffic();
   updateCamera(dt);
@@ -7140,6 +7141,42 @@ function mergeCloud(out){ try{ if(!ON.user||!ON.photos.length) return out; const
 function cloudBlob(id){ try{ const p=ON.photos.find(x=>x.id===id); return p?dataUrlBlob(p.mid):null; }catch(e){ return null; } }
 
 onInit();
+/* ============================ NAVIGATORE SUL CRUSCOTTO: mappa vera, posizione, percorso, ora, radio ============================ */
+const NAVI={t:0};
+function naviTemp(){ const w=weatherKey(); const base={sereno:21,nuvoloso:17,pioggia:13,nebbia:11,neve:-2}[w]; const h=world.time; return Math.round((base==null?18:base)+4*Math.sin((h-9)/24*TAU)); }
+function naviTick(dt){ const tex=typeof NC_TEX!=='undefined'&&NC_TEX.screen; if(!tex||!tex.image||!started) return; if(!(inGarage||cam.mode===2)) return;
+  NAVI.t-=dt; if(NAVI.t>0) return; NAVI.t=0.2;
+  const cv=tex.image, x=cv.getContext('2d'), w=cv.width, h=cv.height, top=46, bot=h-54, mh=bot-top;
+  x.save(); x.fillStyle='#0b1626'; x.fillRect(0,0,w,h);
+  // map, turned so that the car always points up
+  const V=MMV[1]||240, K=w/V, [cx,cy]=wmp(car.x,car.y), [hx,hy]=wmp(car.x+Math.cos(car.h)*20,car.y+Math.sin(car.h)*20), r=-Math.atan2(hy-cy,hx-cx)-Math.PI/2;
+  const ox=w/2, oy=top+mh*0.66, cr=Math.cos(r), sr=Math.sin(r);
+  const toPx=(wx,wy)=>{ const q=wmp(wx,wy), dx=(q[0]-cx)*K, dy=(q[1]-cy)*K; return [ox+dx*cr-dy*sr, oy+dx*sr+dy*cr]; };
+  x.beginPath(); x.rect(0,top,w,mh); x.clip();
+  x.save(); x.translate(ox,oy); x.rotate(r); x.scale(K,K); x.translate(-cx,-cy); x.globalAlpha=0.92; x.drawImage(WM.cv,0,0); x.restore();
+  x.fillStyle='rgba(16,36,60,.28)'; x.fillRect(0,top,w,mh);
+  try{ navDrawMap(x,toPx,7); }catch(e){}
+  try{ drawMarks(x,toPx,false); }catch(e){}
+  // the car
+  x.fillStyle='#ffb30f'; x.strokeStyle='#0b1626'; x.lineWidth=3; x.beginPath(); x.moveTo(ox,oy-15); x.lineTo(ox+11,oy+11); x.lineTo(ox,oy+5); x.lineTo(ox-11,oy+11); x.closePath(); x.stroke(); x.fill();
+  // north arrow
+  const nr=r+0; x.save(); x.translate(w-30,top+26); x.rotate(nr); x.fillStyle='rgba(8,12,18,.8)'; x.beginPath(); x.arc(0,0,15,0,TAU); x.fill(); x.fillStyle='#ff5a4e'; x.beginPath(); x.moveTo(0,-11); x.lineTo(5,0); x.lineTo(-5,0); x.fill(); x.fillStyle='#e8eef4'; x.beginPath(); x.moveTo(0,11); x.lineTo(5,0); x.lineTo(-5,0); x.fill(); x.restore();
+  x.restore();
+  // top bar: where you are or how far to the point, time and temperature
+  x.fillStyle='rgba(8,12,18,.92)'; x.fillRect(0,0,w,top); x.fillRect(0,bot,w,h-bot);
+  x.font='600 24px '+NCF; x.textBaseline='middle'; x.textAlign='left'; x.fillStyle='#e8eef4';
+  let tl='NAVI · '+(placeOf(car.x,car.y)[1]||'');
+  if(S.wp&&NAV.ok){ const d=NAV.len||0, km=d<1000?Math.round(d/10)*10+' m':(d/1000).toFixed(1).replace('.',',')+' km'; tl='▶ '+km+' · '+Math.max(1,Math.round((NAV.time||0)/60))+' min'; x.fillStyle='#ffb30f'; }
+  x.fillText(tl.length>26?tl.slice(0,25)+'…':tl,14,24);
+  x.textAlign='right'; x.fillStyle='#e8eef4'; x.fillText(FMT.hour(world.time)+'   '+naviTemp()+'°C',w-14,24);
+  // bottom bar: speed limit, radio
+  const lim=limitAt(car.x,car.y); x.textAlign='left';
+  if(lim){ x.fillStyle='#fff'; x.beginPath(); x.arc(30,bot+27,19,0,TAU); x.fill(); x.lineWidth=5; x.strokeStyle='#d42a24'; x.stroke(); x.fillStyle='#111'; x.font='700 17px '+NCF; x.textAlign='center'; x.fillText(String(lim),30,bot+28); }
+  x.textAlign='left'; x.font='600 21px '+NCF; x.fillStyle='#9fb0c2';
+  let rt='RADIO OFF'; try{ if(RD.gen&&RD.gen.song) rt='📻 '+RD.gen.song.T.freq+' '+RD.gen.song.T.name; else if(S.extMusic) rt='♫ Musica esterna'; else if(typeof SP!=='undefined'&&SP.shown) rt='♫ Spotify'; }catch(e){}
+  x.fillText(rt,62,bot+28);
+  x.textAlign='right'; x.fillStyle='#ffb30f'; x.fillText(Math.round(Math.hypot(car.vx,car.vy)*(S.units==='mph'?2.237:3.6))+(S.units==='mph'?' mph':' km/h'),w-14,bot+28);
+  tex.needsUpdate=true; }
 /* ============================ RADIO (fase 11): stazioni generate, speaker, Musica esterna, Spotify ============================ */
 const RST=[
   {vol:1.35,id:'fm',name:'Tsurugi FM',freq:'82.5',style:'pop',bpm:[106,122],say:'Tsurugi FM, ottantadue e cinque',jingle:[72,76,79,84],
