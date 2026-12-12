@@ -887,6 +887,10 @@ var TERR2=(()=>{ const x0=900,x1=1520,y0=-960,y1=-340,cs=4, nx=Math.ceil((x1-x0)
 function terrain2H(x,y){ const T0=TERR2; if(!T0) return 0; if(x<=T0.x0||x>=T0.x1||y<=T0.y0||y>=T0.y1) return 0; const fx=(x-T0.x0)/T0.cs, fy=(y-T0.y0)/T0.cs, i=Math.floor(fx), j=Math.floor(fy), a=fx-i, b=fy-j, n=T0.nx, H=T0.h;
   return Math.max(0,lerp(lerp(H[j*n+i],H[j*n+i+1],a),lerp(H[(j+1)*n+i],H[(j+1)*n+i+1],a),b)); }
 
+// true when (x,y) lies on the deck of another road at about the same height (used to drop parapets where two expressways split)
+function onOtherDeck(R,x,y,el){ for(const Q of ROUTES){ if(Q===R||Q.town||x<Q.bb.x0||x>Q.bb.x1||y<Q.bb.y0||y>Q.bb.y1) continue; const q=routeQ(Q,x,y,-1); if(q.endOut) continue; if(Math.abs(q.d)<=Q.hwA[q.i]+(Q.walls==='parapet'?1.1:0.2)&&Math.abs(routeElev(Q,q)-el)<1.5) return true; } return false; }
+function akLineVis(R,o,i){ if(R!==AKX) return true; const oo=typeof o==='function'?o(i):o; return !onOtherDeck(R,R.px[i]+R.nx[i]*oo,R.py[i]+R.ny[i]*oo,R.el[i]); }
+
 // the port: a fenced paved area with container stacks, warehouses and quay cranes
 const PORT={x0:-40,x1:500,y0:-905,y1:-688,boxes:[],cranes:[],doors:[]};
 { const cols=['#b33a2a','#2f5f8a','#d98e2b','#3d7a4f','#7a7d82','#e2d6b8','#264653','#9c2f45'];
@@ -3781,15 +3785,15 @@ function buildRoutes3D(){
   // roads, markings, guardrails, parapets
   for(const R of [HWY,HWY2,KIRI,AKX,CAST]){ const N=R.N-1, hw=i=>R.hwA[i];
     { const pv=R.walls==='parapet'?1.2:0; add(rib(R,0,N,i=>-hw(i)-pv,i=>hw(i)+pv,0.03,8),roadMat(R)); }
-    add(rib(R,0,N,i=>-hw(i)+0.15,i=>-hw(i)+0.3,0.045,8),white); add(rib(R,0,N,i=>hw(i)-0.3,i=>hw(i)-0.15,0.045,8),white);
+    add(rib(R,0,N,i=>-hw(i)+0.15,i=>-hw(i)+0.3,0.045,8,i=>akLineVis(R,-hw(i)+0.22,i)),white); add(rib(R,0,N,i=>hw(i)-0.3,i=>hw(i)-0.15,0.045,8,i=>akLineVis(R,hw(i)-0.22,i)),white);
     if(R===KIRI||R===CAST){ add(rib(R,0,N,-0.2,-0.08,0.045,8,i=>R.hwA[i]<5),yellow); add(rib(R,0,N,0.08,0.2,0.045,8,i=>R.hwA[i]<5),yellow);
       for(const sd of [1,-1]){ const o=i=>sd*(hw(i)+1.2); add(wallRibP(R,0,N,o,i=>R.el[i]+0.42,i=>R.el[i]+0.76,i=>!insideOther(R,R.px[i]+R.nx[i]*o(i),R.py[i]+R.ny[i]*o(i))),steel); }
       const pg=new THREE.BoxGeometry(0.12,0.8,0.12); const np=Math.floor(N/2); const posts=new THREE.InstancedMesh(pg,steel,np*2); const m4=new THREE.Matrix4(); let c=0;
       for(let i=0;i<N;i+=2) for(const s of [1,-1]){ const o=s*(hw(i)+1.32); if(insideOther(R,R.px[i]+R.nx[i]*o,R.py[i]+R.ny[i]*o)) continue; m4.makeTranslation(R.px[i]+R.nx[i]*o,R.el[i]+0.4,-(R.py[i]+R.ny[i]*o)); if(c<np*2) posts.setMatrixAt(c++,m4); }
       posts.count=c; det.add(posts);
       const e=R.N-1, ex=R.px[e]+R.tx[e]*2.6, ey=R.py[e]+R.ty[e]*2.6; const endR=new THREE.Mesh(new THREE.BoxGeometry(0.2,0.35,hw(e)*2+2),steel); endR.position.set(ex,R.el[e]+0.6,-ey); endR.rotation.y=Math.atan2(R.ty[e],R.tx[e]); grp.add(endR); }
-    else { for(let o=-R.hw/2;o<=R.hw/2+0.01;o+=R.hw/2) if(Math.abs(o)>0.1||true) add(rib(R,0,N,o-0.08,o+0.08,0.045,8,i=>Math.floor(i*R.ds/6)%2===0),white);
-      for(const sd of [1,-1]){ const o=i=>sd*(hw(i)+1.2); add(wallRibP(R,0,N,o,i=>R.el[i]-0.9,i=>R.el[i]+1.0,i=>!insideOther(R,R.px[i]+R.nx[i]*o(i),R.py[i]+R.ny[i]*o(i))||R.el[i]>2),conc); }
+    else { for(let o=-R.hw/2;o<=R.hw/2+0.01;o+=R.hw/2) if(Math.abs(o)>0.1||true) add(rib(R,0,N,o-0.08,o+0.08,0.045,8,i=>Math.floor(i*R.ds/6)%2===0&&akLineVis(R,o,i)),white);
+      for(const sd of [1,-1]){ const o=i=>sd*(hw(i)+1.2); add(wallRibP(R,0,N,o,i=>R.el[i]-0.9,i=>R.el[i]+1.0,i=>(!insideOther(R,R.px[i]+R.nx[i]*o(i),R.py[i]+R.ny[i]*o(i))||R.el[i]>2)&&!onOtherDeck(R,R.px[i]+R.nx[i]*o(i),R.py[i]+R.ny[i]*o(i),R.el[i])),conc); }
       add(rib(R,0,N,i=>-hw(i)-1.2,i=>hw(i)+1.2,-0.9,8),conc);
       const pil=new THREE.CylinderGeometry(0.9,1.0,1,12); pil.translate(0,0.5,0); const cap=new THREE.BoxGeometry(1.4,0.9,hw(0)*2+1); const pm=new THREE.InstancedMesh(pil,conc,60), cm=new THREE.InstancedMesh(cap,conc,60); let c=0; const m4=new THREE.Matrix4(), q=new THREE.Quaternion(), sc=new THREE.Vector3(), ps=new THREE.Vector3(), up=new THREE.Vector3(0,1,0);
       for(let i=10;i<N;i+=9){ const top=R.el[i]-0.9, g0=terrainH(R.px[i],R.py[i]); if(top-g0<1.5) continue; q.setFromAxisAngle(up,Math.atan2(R.ty[i],R.tx[i])); ps.set(R.px[i],g0,-R.py[i]); sc.set(1,top-g0,1); m4.compose(ps,q,sc); pm.setMatrixAt(c,m4); ps.set(R.px[i],top-0.45,-R.py[i]); sc.set(1,1,1); m4.compose(ps,q,sc); cm.setMatrixAt(c,m4); c++; if(c>=60) break; }
@@ -7278,8 +7282,8 @@ function buildDetails(){
   for(const b of BUILDINGS){ for(const [wx,face] of [[b.x0-0.16,Math.PI],[b.x1+0.16,0]]){ for(let h=3;h<b.h-2.5;h+=3.5){ if(drnd()>0.45*dtDense) continue; const y=drr(b.y0+1,b.y1-1); dtPut('ac',wx,y,h-0.4,face); } } }
   for(const hs of HOUSES){ if(drnd()<0.7*dtDense){ const left=drnd()<0.5; dtPut('ac',left?hs.x0-0.16:hs.x1+0.16,drr(hs.y0+1,hs.y1-1),0.05,left?Math.PI:0); } }
   /* ---------- EXPRESSWAYS ---------- */
-  for(const R of [HWY,HWY2]){ for(let i=2;i<R.N-2;i+=4) for(const s of [1,-1]){ const o=s*(R.hwA[i]+1.2), x=R.px[i]+R.nx[i]*o, y=R.py[i]+R.ny[i]*o; if(insideOther(R,x,y)&&R.el[i]<=2) continue; dtPut('refl',x,y,R.el[i]+1.0,Math.atan2(R.ty[i],R.tx[i])); } }
-  { const R=HWY2, ti=Math.round(R.toll/R.ds); for(let i=Math.round(30/R.ds);i<Math.round(300/R.ds);i+=2){ if(Math.abs(i-ti)<6) continue; const yaw=Math.atan2(R.ty[i],R.tx[i]); for(const s of [1,-1]){ const o=s*(R.hwA[i]+1.2), x=R.px[i]+R.nx[i]*o, y=R.py[i]+R.ny[i]*o; if(R.el[i]<2.5) continue; dtPut('noise',x,y,R.el[i]+1.0,yaw+Math.PI/2); if(i%4===0) dtPut('noisepost',x,y,R.el[i]+1.0,yaw); } } }
+  for(const R of [HWY,HWY2,AKX]){ for(let i=2;i<R.N-2;i+=4) for(const s of [1,-1]){ const o=s*(R.hwA[i]+1.2), x=R.px[i]+R.nx[i]*o, y=R.py[i]+R.ny[i]*o; if((insideOther(R,x,y)&&R.el[i]<=2)||onOtherDeck(R,x,y,R.el[i])) continue; dtPut('refl',x,y,R.el[i]+1.0,Math.atan2(R.ty[i],R.tx[i])); } }
+  { const R=HWY2, ti=Math.round(R.toll/R.ds); for(let i=Math.round(30/R.ds);i<Math.round(300/R.ds);i+=2){ if(Math.abs(i-ti)<6) continue; const yaw=Math.atan2(R.ty[i],R.tx[i]); for(const s of [1,-1]){ const o=s*(R.hwA[i]+1.2), x=R.px[i]+R.nx[i]*o, y=R.py[i]+R.ny[i]*o; if(R.el[i]<2.5||onOtherDeck(R,x,y,R.el[i])) continue; dtPut('noise',x,y,R.el[i]+1.0,yaw+Math.PI/2); if(i%4===0) dtPut('noisepost',x,y,R.el[i]+1.0,yaw); } } }
   /* ---------- PASSO KIRI ---------- */
   { const R=KIRI; for(let i=3;i<R.N-30;i+=5) for(const s of [1,-1]){ const o=s*(R.hwA[i]+0.65), x=R.px[i]+R.nx[i]*o, y=R.py[i]+R.ny[i]*o; if(insideOther(R,x,y)) continue; dtPut('delin',x,y,R.el[i],Math.atan2(R.ty[i],R.tx[i])); }
     // chevrons and mirrors on the tight bends
