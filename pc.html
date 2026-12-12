@@ -112,9 +112,10 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 .assist span{font-size:10px;letter-spacing:.12em;padding:2px 6px;border-radius:3px;border:1px solid var(--line);color:var(--mute)}
 .assist span.off{opacity:.35;text-decoration:line-through}
 .assist span.tt{opacity:.22;border-color:transparent}.assist span.tt.lit{opacity:1}.assist span.ind.lit{color:#3fdc6a;border-color:#3fdc6a}.assist span.lt.lit{color:#5fd18a;border-color:#5fd18a}.assist span.hi.lit{color:#4aa3ff;border-color:#4aa3ff}
-#touch #tIndL,#touch #tIndR,#touch #tHaz,#touch #tLt,#touch #tWip,#touch #tWin{width:36px;height:30px;font-size:13px;letter-spacing:0;bottom:calc(182px + env(safe-area-inset-bottom,0px))}
+#touch #tIndL,#touch #tIndR,#touch #tHaz,#touch #tLt,#touch #tWip,#touch #tWin,#touch #tRad{width:36px;height:30px;font-size:13px;letter-spacing:0;bottom:calc(182px + env(safe-area-inset-bottom,0px))}
 #tIndL{left:calc(14px + env(safe-area-inset-left,0px))}#tHaz{left:calc(54px + env(safe-area-inset-left,0px))}#tIndR{left:calc(94px + env(safe-area-inset-left,0px))}#tLt{left:calc(134px + env(safe-area-inset-left,0px))}#tWip{left:calc(174px + env(safe-area-inset-left,0px))}#tWin{left:calc(214px + env(safe-area-inset-left,0px))}
-body.foot #tIndL,body.foot #tIndR,body.foot #tHaz,body.foot #tLt,body.foot #tWip,body.foot #tWin{display:none!important}
+#tRad{left:calc(254px + env(safe-area-inset-left,0px))}
+body.foot #tIndL,body.foot #tIndR,body.foot #tHaz,body.foot #tLt,body.foot #tWip,body.foot #tWin,body.foot #tRad{display:none!important}
 .assist span.act{background:var(--amber);color:#1a1300;border-color:var(--amber)}
 #rpmTxt{font-family:var(--f-num);font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums}
 
@@ -139,6 +140,8 @@ body.foot #tIndL,body.foot #tIndR,body.foot #tHaz,body.foot #tLt,body.foot #tWip
 #mpFeed{position:fixed;left:12px;bottom:calc(200px + env(safe-area-inset-bottom,0px));z-index:3;display:flex;flex-direction:column;gap:4px;max-width:min(60vw,420px);pointer-events:none}#mpFeed div{background:rgba(12,16,21,.82);border-left:3px solid var(--mute);padding:5px 10px;border-radius:4px;font-size:13px;transition:opacity .5s}#mpFeed div.c{border-left-color:var(--amber)}#mpFeed div.out{opacity:0}
 .mplist{display:flex;flex-direction:column;gap:6px;padding:10px 0;border-bottom:1px solid var(--line)}.mpp{display:flex;align-items:center;gap:10px;font-size:13px}.mpp i{width:12px;height:12px;border-radius:50%;flex:none}.mpp span{flex:1}.mpp small{color:var(--mute)}
 .mpchat{display:flex;flex-direction:column;gap:3px;padding:8px 0;font-size:13px;max-height:180px;overflow:auto}.mpchat b{color:var(--amber);font-weight:600}
+#radioTag{position:fixed;top:calc(64px + env(safe-area-inset-top,0px));left:50%;transform:translate(-50%,-8px);z-index:4;background:rgba(12,16,21,.86);border:1px solid var(--line);border-left:3px solid var(--amber);border-radius:6px;padding:7px 14px;font-size:13px;line-height:1.35;text-align:center;opacity:0;transition:opacity .4s,transform .4s;pointer-events:none;max-width:min(90vw,460px)}#radioTag.show{opacity:1;transform:translate(-50%,0)}#radioTag b{color:var(--amber);font-weight:600}#radioTag span{color:var(--mute);font-family:var(--f-num)}#radioTag i{font-style:normal;color:var(--fg)}
+#spBox{position:fixed;right:calc(12px + env(safe-area-inset-right,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));width:min(340px,70vw);z-index:2;border-radius:12px;overflow:hidden;box-shadow:0 6px 24px rgba(0,0,0,.5)}#spBox iframe{display:block;border:0}#spBox .spx{position:absolute;top:6px;right:6px;z-index:2;width:28px;height:28px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;cursor:pointer}
 #lbSel{background:var(--raise);border:1px solid var(--line);border-radius:4px;color:var(--fg);padding:8px;font-size:14px;max-width:50%}
 #toast .t1{font-family:var(--f-num);font-weight:700;font-size:30px;letter-spacing:.04em;text-shadow:0 2px 12px rgba(0,0,0,.6)}
 #toast .t2{font-size:13px;color:var(--fg);opacity:.85;text-shadow:0 1px 8px rgba(0,0,0,.7)}
@@ -495,7 +498,7 @@ body.photomode .hud,body.photomode #touch,body.photomode #toast{display:none!imp
 <div id="touch" aria-hidden="true">
   <div class="tb" id="tSteer"><div class="rail"></div><div class="knob"></div></div>
   <div class="tb" id="tCam">Visuale</div>
-  <div class="tb" id="tIndL">◀</div><div class="tb" id="tHaz">⚠</div><div class="tb" id="tIndR">▶</div><div class="tb" id="tLt">💡</div><div class="tb" id="tWip">≋</div><div class="tb" id="tWin">◫</div>
+  <div class="tb" id="tIndL">◀</div><div class="tb" id="tHaz">⚠</div><div class="tb" id="tIndR">▶</div><div class="tb" id="tLt">💡</div><div class="tb" id="tWip">≋</div><div class="tb" id="tWin">◫</div><div class="tb" id="tRad">📻</div>
   <div class="tb" id="tRange">Ridotte</div>
   <div class="tb" id="tLeft">◀</div>
   <div class="tb" id="tRight">▶</div>
@@ -606,10 +609,10 @@ const C = hex => new THREE.Color(hex).convertSRGBToLinear();
 /* ============================ SETTINGS ============================ */
 const isTouch = matchMedia('(pointer: coarse)').matches || ('ontouchstart' in window && navigator.maxTouchPoints>0);
 if(isTouch) document.body.classList.add('touch');
-const ACTIONS = [['gas','Acceleratore'],['brake','Freno'],['left','Sterza a sinistra'],['right','Sterza a destra'],['hb','Freno a mano'],['up','Marcia su'],['down','Marcia giù'],['clutch','Frizione'],['cam','Cambia visuale'],['reset','Riporta in pista'],['range','Ridotte (fuoristrada)'],['map','Mappa'],['garage','Interagisci (garage, benzina, pacchi)'],['repair','Ripara tutto (trucco)'],['exit','Scendi / sali in auto'],['phone','Leggi i messaggi'],['tel','Telefono'],['indL','Freccia sinistra'],['indR','Freccia destra'],['haz','Quattro frecce'],['lights','Fari (automatici, spenti, posizione, anabbaglianti)'],['high','Abbaglianti (tieni premuto: lampeggio)'],['fog','Fendinebbia'],['wiper','Tergicristalli'],['winD','Finestrino lato guida'],['winP','Finestrino lato passeggero']];
-const DEFKEYS = {gas:['ArrowUp','KeyW','Mouse0'],brake:['ArrowDown','KeyS','Mouse2'],left:['ArrowLeft','KeyA',''],right:['ArrowRight','KeyD',''],hb:['Space','','Mouse1'],up:['KeyE','','WheelUp'],down:['KeyQ','','WheelDown'],clutch:['ShiftLeft','',''],cam:['KeyC','',''],reset:['KeyR','',''],range:['KeyL','',''],map:['KeyM','',''],garage:['KeyG','',''],repair:['KeyH','',''],exit:['KeyF','',''],phone:['KeyN','',''],tel:['KeyT','',''],indL:['KeyJ','',''],indR:['KeyK','',''],haz:['KeyI','',''],lights:['KeyB','',''],high:['KeyY','',''],fog:['KeyV','',''],wiper:['KeyU','',''],winD:['KeyO','',''],winP:['KeyP','','']};
+const ACTIONS = [['gas','Acceleratore'],['brake','Freno'],['left','Sterza a sinistra'],['right','Sterza a destra'],['hb','Freno a mano'],['up','Marcia su'],['down','Marcia giù'],['clutch','Frizione'],['cam','Cambia visuale'],['reset','Riporta in pista'],['range','Ridotte (fuoristrada)'],['map','Mappa'],['garage','Interagisci (garage, benzina, pacchi)'],['repair','Ripara tutto (trucco)'],['exit','Scendi / sali in auto'],['phone','Leggi i messaggi'],['tel','Telefono'],['indL','Freccia sinistra'],['indR','Freccia destra'],['haz','Quattro frecce'],['lights','Fari (automatici, spenti, posizione, anabbaglianti)'],['high','Abbaglianti (tieni premuto: lampeggio)'],['fog','Fendinebbia'],['wiper','Tergicristalli'],['winD','Finestrino lato guida'],['winP','Finestrino lato passeggero'],['radio','Radio: stazione successiva']];
+const DEFKEYS = {radio:['KeyX','',''],gas:['ArrowUp','KeyW','Mouse0'],brake:['ArrowDown','KeyS','Mouse2'],left:['ArrowLeft','KeyA',''],right:['ArrowRight','KeyD',''],hb:['Space','','Mouse1'],up:['KeyE','','WheelUp'],down:['KeyQ','','WheelDown'],clutch:['ShiftLeft','',''],cam:['KeyC','',''],reset:['KeyR','',''],range:['KeyL','',''],map:['KeyM','',''],garage:['KeyG','',''],repair:['KeyH','',''],exit:['KeyF','',''],phone:['KeyN','',''],tel:['KeyT','',''],indL:['KeyJ','',''],indR:['KeyK','',''],haz:['KeyI','',''],lights:['KeyB','',''],high:['KeyY','',''],fog:['KeyV','',''],wiper:['KeyU','',''],winD:['KeyO','',''],winP:['KeyP','','']};
 const DEF = {gearbox:'auto',clutchPedal:false,abs:true,tc:true,esc:true,steerAssist:true,steerSens:1,
-  dmgBody:true,dmgMech:true,tireWear:true,fuel:true,quality:isTouch?'basso':'medio',units:'kmh',volume:0.7,
+  dmgBody:true,dmgMech:true,tireWear:true,fuel:true,quality:isTouch?'basso':'medio',units:'kmh',volume:0.7,radioVol:0.6,radioVoice:true,extMusic:false,spUrl:'',radioSt:{},
   smoke:true,skids:true,car:'hayate',paint:{},vanLoad:false,mouseSteer:false,mouseSens:1,renderScale:'1',showFps:false,timeMode:'ciclo',hour:16.5,dayLen:'24',weather:'variabile',tune:{},cheatOk:false,cheats:{},traffic:'normale',peds:'normali',police:'normale',speedcams:true,license:{points:20,fines:[]},money:300000,debt:0,economy:'semplificata',owned:{},ownInit:false,suspendT:0,day:0,offToday:false,tSteer:'cursore',tGas:'pulsante',tBrake:'pulsante',tClutch:'cursore',freeMode:false,model3d:true,yukiOn:true,wp:null,navTrail:true,dynRes:true,qualDone:false,raceDiff:'normale',voice:true,
   pad:'standard',wSteer:0,wGas:2,wBrake:3,wClutch:1,wInvert:true,wUp:4,wDown:5,keys:DEFKEYS};
 const S = loadSettings();
@@ -3384,7 +3387,7 @@ function paceNotes(P,s0,s1){ const notes=[]; let s=s0;
       notes.push({s:Math.max(s0,s-75),txt}); s=e+6; } else s+=2; }
   if(P===TPATH) for(let ss=s0+2;ss<s1;ss+=2){ const a=T.surf[pathIdx(P,ss-2)], b=T.surf[pathIdx(P,ss)]; if(a!==b) notes.push({s:ss-60,txt:'Cambio fondo: '+SURF[b].name.toLowerCase()}); }
   notes.sort((a,b)=>a.s-b.s); return notes; }
-function speak(txt){ $('#raceNote').textContent=txt; $('#raceNote').hidden=false; clearTimeout(speak.t); speak.t=setTimeout(()=>$('#raceNote').hidden=true,2200);
+function speak(txt){ try{ radioDuck(2.5); }catch(e){} $('#raceNote').textContent=txt; $('#raceNote').hidden=false; clearTimeout(speak.t); speak.t=setTimeout(()=>$('#raceNote').hidden=true,2200);
   if(S.voice===false) return; try{ const u=new SpeechSynthesisUtterance(txt); u.lang='it-IT'; u.rate=1.15; speechSynthesis.cancel(); speechSynthesis.speak(u); }catch(e){} }
 function beep(f,d){ if(!AC||!au) return; const t=AC.currentTime; const o=AC.createOscillator(); o.type='square'; o.frequency.setValueAtTime(f,t); const g=AC.createGain(); g.gain.setValueAtTime(0.09,t); g.gain.exponentialRampToValueAtTime(0.001,t+d); o.connect(g); g.connect(au.comp); o.start(t); o.stop(t+d+0.02); }
 
@@ -5513,7 +5516,7 @@ function updateAudio(dt){
   const load=Math.max(c.thrUsed, c.revCut>0?0.3:0);
   au.lp.frequency.setTargetAtTime(P.lp[0]+rpm*P.lp[1]+load*P.lp[2]-rough*400+lwOpen()*700,t,0.03);
   const rn=rpm/CAR.redline;
-  au.engGain.gain.setTargetAtTime(running?(0.10+load*0.22+rn*0.08)*P.vol:0,t,0.04);
+  au.engGain.gain.setTargetAtTime(running?(0.10+load*0.22+rn*0.08)*P.vol*(S.extMusic?0.6:1):0,t,0.04);
   au.ng.gain.setTargetAtTime((P.noise*0.5+load*P.noise+rough*0.25),t,0.05);
   au.tb.frequency.setTargetAtTime(1800+c.boost*3800,t,0.05);
   au.tbg.gain.setTargetAtTime(c.boost*c.boost*P.turbo,t,0.05);
@@ -5572,7 +5575,7 @@ function edgeAction(code){
   if(isKey('map',code)) toggleMap();
   if(isKey('garage',code)) doInteract();
   if(isKey('repair',code) && S.cheatOk) repairAll();
-  if(!inGarage) lwEdge(code);
+  if(!inGarage){ lwEdge(code); if(isKey('radio',code)) radioNext(); }
 }
 function assignBind(code){
   const {a,slot}=rebinding; rebinding=null; justBound=performance.now();
@@ -5648,7 +5651,7 @@ bindPedal('#tGas','gas','tGas'); bindPedal('#tBrake','brake','tBrake'); bindPeda
   pad.addEventListener('pointerup',end); pad.addEventListener('pointercancel',end);
 }
 const tap=(id,fn)=>$(id).addEventListener('pointerdown',e=>{ e.preventDefault(); fn(); });
-tap('#tIndL',()=>lwInd('l')); tap('#tIndR',()=>lwInd('r')); tap('#tHaz',()=>lwInd('haz')); tap('#tLt',()=>lwCycleLights()); tap('#tWip',()=>lwWiper()); tap('#tWin',()=>lwWin('d'));
+tap('#tIndL',()=>lwInd('l')); tap('#tIndR',()=>lwInd('r')); tap('#tHaz',()=>lwInd('haz')); tap('#tLt',()=>lwCycleLights()); tap('#tWip',()=>lwWiper()); tap('#tWin',()=>lwWin('d')); tap('#tRad',()=>radioNext());
 tap('#tUp',()=>shiftUp()); tap('#tDown',()=>shiftDown()); tap('#tCam',()=>nextCam()); tap('#tRange',()=>toggleRange());
 
 const padPrev={}, axisSeen={};
@@ -5670,7 +5673,7 @@ function readPads(acc){
     } else {
       let s=p.axes[0]||0; const a=Math.abs(s); s = a<0.08?0:Math.sign(s)*Math.pow((a-0.08)/0.92,1.4);
       acc.steer+=s; acc.gas=Math.max(acc.gas,b(7)); acc.brake=Math.max(acc.brake,b(6)); acc.hb=Math.max(acc.hb,b(0)); acc.clutch=Math.max(acc.clutch,b(4));
-      if(press(1)) shiftUp(); if(press(2)) shiftDown(); if(press(3)) nextCam(); if(started&&!onFoot){ if(press(14)) lwInd('l'); if(press(15)) lwInd('r'); if(press(12)) lwCycleLights(); if(press(13)) lwWiper(); } if(press(9)) togglePause(); if(press(8)) resetCar(true); if(press(10)) toggleRange();
+      if(press(1)) shiftUp(); if(press(2)) shiftDown(); if(press(3)) nextCam(); if(started&&!onFoot){ if(press(14)) lwInd('l'); if(press(15)) lwInd('r'); if(press(12)) lwCycleLights(); if(press(13)) lwWiper(); if(press(5)) radioNext(); } if(press(9)) togglePause(); if(press(8)) resetCar(true); if(press(10)) toggleRange();
     }
   }
   lastPadInfo=info||'Nessun controller rilevato. Collegalo e premi un pulsante.';
@@ -6156,7 +6159,7 @@ function selectCar(id){
 let started=false, paused=false;
 const TABS=[['storia','Storia'],['auto','Auto'],['personaggio','Personaggio'],['lavori','Lavori'],['gare','Gare'],['mondo','Mondo'],['guida','Guida'],['danni','Danni e usura'],['comandi','Comandi'],['grafica','Grafica e audio'],['patente','Patente'],['online','Online'],['trucchi','Trucchi']];
 let tab='storia';
-const FMT={hour:v=>{ const h=Math.floor(v), m=Math.floor((v-h)*60); return (h<10?'0':'')+h+':'+(m<10?'0':'')+m; }, mouseSens:v=>(+v).toFixed(2), steerSens:v=>(+v).toFixed(2), volume:v=>Math.round(v*100)+'%'};
+const FMT={hour:v=>{ const h=Math.floor(v), m=Math.floor((v-h)*60); return (h<10?'0':'')+h+':'+(m<10?'0':'')+m; }, mouseSens:v=>(+v).toFixed(2), steerSens:v=>(+v).toFixed(2), volume:v=>Math.round(v*100)+'%', radioVol:v=>Math.round(v*100)+'%'};
 const OPTS={
   mondo:[
     {k:'timeMode',t:'Ora del giorno',d:'Con il ciclo giorno e notte il tempo scorre da solo. Con l\u2019ora fissa resta sempre la stessa luce.',type:'select',o:[['ciclo','Giorno e notte che scorrono'],['fissa','Ora fissa']]},
@@ -6192,7 +6195,10 @@ const OPTS={
     {k:'smoke',t:'Fumo, polvere e particelle',d:'Fumo delle gomme, polvere dello sterrato e spruzzi di neve. Spegnilo se il gioco rallenta.',type:'toggle'},
     {k:'skids',t:'Segni delle gomme',d:'Le strisciate nere sull’asfalto e i solchi su sterrato e neve.',type:'toggle'},
     {k:'units',t:'Unità di velocità',type:'select',o:[['kmh','km/h'],['mph','mph']]},
-    {k:'volume',t:'Volume',type:'range',min:0,max:1,step:0.05}
+    {k:'volume',t:'Volume',type:'range',min:0,max:1,step:0.05},
+    {k:'radioVol',t:'Volume della radio',d:'La radio dell’auto: stazioni con musica creata dal gioco. Si cambia con X, con il pulsante 📻 o con RB sul gamepad.',type:'range',min:0,max:1,step:0.05},
+    {k:'radioVoice',t:'Voce dello speaker',d:'Tra un brano e l’altro lo speaker dice la stazione, il titolo e l’artista (voce del telefono o del computer).',type:'toggle'},
+    {k:'extMusic',t:'Musica esterna',d:'Per ascoltare Spotify o un’altra app mentre giochi: spegne la radio del gioco e abbassa un po’ il motore. Fai partire la musica nell’altra app, poi torna qui.',type:'toggle'}
   ]
 };
 function keyLabel(code){
@@ -6322,7 +6328,7 @@ function renderPane(){
     if(tab==='danni'){ const fr=freeMoney(), lab=(n)=>fr?'gratis':yenf(n);
       h+=`<div class="sect">Soccorso stradale</div><div class="d" style="font-size:12px;color:var(--mute);padding-top:6px">Arriva dove sei, ma costa di più: al garage G e al distributore B paghi meno.</div>`;
       h+=`<div class="btns"><button type="button" class="btn pri" data-act="repair">Ripara l’auto · ${lab(repairCost()+SOCCORSO.repair)}</button><button type="button" class="btn" data-act="tyres">Gomme nuove · ${lab(tyreCost()+SOCCORSO.tyres)}</button><button type="button" class="btn" data-act="fuel">Tanica di benzina · ${lab(fuelCost()+SOCCORSO.fuel)}</button></div>`; }
-    if(tab==='grafica') h+=benchHTML();
+    if(tab==='grafica') h+=spHTML()+benchHTML();
     if(tab==='guida') h+='<div class="btns"><button type="button" class="btn" data-act="reset">Riporta in strada</button><button type="button" class="btn" data-act="restart">Ricomincia dalla partenza</button></div>';
     if(tab==='mondo') h+='<div class="btns"><button type="button" class="btn pri" data-act="city">Vai in città</button><button type="button" class="btn" data-act="track">Torna alla pista</button><button type="button" class="btn" data-act="garage">Vai al garage</button><button type="button" class="btn" data-act="map">Apri la mappa</button></div>';
     p.innerHTML=h;
@@ -6501,6 +6507,7 @@ function frame(now){
   renderPlayer();
   renderChars(dt);
   try{ mpTick(dt); }catch(e){ if(!window.__mpErr){ window.__mpErr=1; console.warn('mp',e); } }
+  try{ radioTick(dt); }catch(e){ if(!window.__rdErr){ window.__rdErr=1; console.warn('radio',e); } }
   updateKiriLOD();
   wsUpdate(dt); lwTick(dt); lwTraffic();
   updateCamera(dt);
@@ -6628,7 +6635,7 @@ const yukiOn=()=>S.yukiOn!==false;
 function relLevel(r){ let k=0; RELLV.forEach((l,i)=>{ if(r>=l[0]) k=i; }); return k; }
 function relAdd(n,why){ const Y=yk(); const b=relLevel(Y.rel); Y.rel=clamp(Y.rel+n,0,100); Y.seen=S.day||0; const a=relLevel(Y.rel); if(a!==b) setTimeout(()=>toast('Yuki: '+RELLV[a][1],a>b?'Il vostro rapporto migliora':'Il vostro rapporto peggiora'),900); saveSettings(); }
 function yukiMult(){ const r=yukiOn()?yk().rel:0; return r>=82?1.1:r>=50?1.05:1; }
-function ySay(t){ toast('Yuki',t); }
+function ySay(t){ toast('Yuki',t); try{ radioDuck(3); }catch(e){} }
 /* ---------- where she is ---------- */
 const YP={x:0,y:0,h:0,v:0,phase:0};
 function yukiHomeSpot(){ const z=HOMEZ; const fr=z.front==='n'?z.y1-1.6:z.y0+1.6; return {x:z.x-5,y:fr,h:z.front==='n'?-Math.PI/2:Math.PI/2}; }
@@ -6963,7 +6970,7 @@ const ON_SITE='https://massxxx.github.io/Tsurugi/';
 const ON={ok:location.protocol==='file:'||/\.github\.io$/i.test(location.hostname)||/[?&]fbtest\b/.test(location.search),
   ready:false,user:null,auth:null,db:null,state:'off',busy:false,conflict:null,lbCache:{},lbSel:null,photos:[],meta:{},dev:'x',lastTry:0,lastUp:0,err:''};
 /* keys that stay on each device: controls, graphics, audio, cheat unlock */
-const LOCALK=['keys','quality','renderScale','dynRes','qualDone','showFps','volume','mouseSteer','mouseSens','steerSens','pad','wSteer','wGas','wBrake','wClutch','wInvert','wUp','wDown','tSteer','tGas','tBrake','tClutch','cheatOk','cheats','bench'];
+const LOCALK=['keys','quality','renderScale','dynRes','qualDone','showFps','volume','mouseSteer','mouseSens','steerSens','pad','wSteer','wGas','wBrake','wClutch','wInvert','wUp','wDown','tSteer','tGas','tBrake','tClutch','cheatOk','cheats','bench','radioVol','radioVoice','extMusic','spUrl'];
 try{ ON.meta=JSON.parse(localStorage.getItem('tsurugi-cloud')||'null')||{}; }catch(e){ ON.meta={}; }
 try{ ON.dev=localStorage.getItem('tsurugi-dev'); if(!ON.dev){ ON.dev=BUILD+'-'+Math.random().toString(36).slice(2,10); localStorage.setItem('tsurugi-dev',ON.dev); } }catch(e){ ON.dev=BUILD+'-tmp'; }
 function onMetaSave(){ try{ localStorage.setItem('tsurugi-cloud',JSON.stringify(ON.meta)); }catch(e){} }
@@ -7125,6 +7132,160 @@ function mergeCloud(out){ try{ if(!ON.user||!ON.photos.length) return out; const
 function cloudBlob(id){ try{ const p=ON.photos.find(x=>x.id===id); return p?dataUrlBlob(p.mid):null; }catch(e){ return null; } }
 
 onInit();
+/* ============================ RADIO (fase 11): stazioni generate, speaker, Musica esterna, Spotify ============================ */
+const RST=[
+  {vol:1.35,id:'fm',name:'Tsurugi FM',freq:'82.5',style:'pop',bpm:[106,122],say:'Tsurugi FM, ottantadue e cinque',jingle:[72,76,79,84],
+    A:['Midnight','Neon','Summer','Ocean','Silk','Velvet','Starlight','Weekend','Crystal','Sunset'],B:['Drive','Hoshigaoka','Lovers','Highway','Dream','Avenue','Kiss','Mirage','Resort','City'],
+    art:['Mariko Aoi','Hiroshi Kaze','Sunset Club','Aya & The Lights','Kenji Mori Band','Nami Sakura','Pacific Avenue']},
+  {vol:0.72,id:'euro',name:'Kiri Eurobeat',freq:'89.1',style:'euro',bpm:[150,160],say:'Kiri Eurobeat, ottantanove e uno',jingle:[69,72,76,81],
+    A:['Burning','Night','Speed','Fire','Thunder','Crazy','Dangerous','Heart','Gas','Turbo'],B:['Machine','Love','Rider','Lady','Dream','Fever','Kiri','Passion','Corner','Drift'],
+    art:['Dave Hikari','Mega Turbo','Lisa Night','Max Velocity','Domino Girls','Euro Fighters','Kenny Blaze']},
+  {vol:1.0,id:'lofi',name:'Hoshigaoka Lo-Fi',freq:'94.7',style:'lofi',bpm:[72,84],say:'Hoshigaoka Lo-Fi, novantaquattro e sette',jingle:[65,69,72,76],
+    A:['rainy','late','cassette','quiet','neon','tea and','empty','slow','sleepy','blue'],B:['konbini','bus','summer','study','puddles','rain','arcade','train','window','balcony'],
+    art:['sakura beats','yoru.','tsuki tapes','kumo','hoshi lofi','nemuri','ame']},
+  {vol:2.6,id:'jazz',name:'Minato Jazz',freq:'101.3',style:'jazz',bpm:[96,124],say:'Minato Jazz, centouno e tre',jingle:[62,65,69,72,76],
+    A:['Blue','Minato','Smoke and','Last','Port','Autumn','Moonlit','Velvet','Midnight','Harbor'],B:['Harbor','Nights','Rain','Ferry','Lights','Pier','Cranes','Fog','Waltz','Blues'],
+    art:['Takeshi Ono Trio','Harbor Quartet','Yoko Mizuno','Blue Crane Ensemble','Kazu Ito Sextet','Rei Nakamura']},
+  {vol:0.95,id:'rock',name:'Hatake Rock',freq:'106.8',style:'rock',bpm:[128,142],say:'Hatake Rock, centosei e otto',jingle:[64,67,71,76],
+    A:['Dust','Hatake','Gravel','Red','Mud and','Full','Iron','Last','Wild','Broken'],B:['Road','Fire','King','Line','Thunder','Throttle','Field','Stage','Engine','Fence'],
+    art:['Rust Kids','The Gravels','Kaminari','Burnout Boys','Shinobi Riot','Field Noise']}];
+const RQ={M:[0,4,7],m:[0,3,7],M7:[0,4,7,11],m7:[0,3,7,10],'7':[0,4,7,10],m9:[0,3,7,10,14],M9:[0,4,7,11,14],'9':[0,4,7,10,14],'5':[0,7,12],m7b5:[0,3,6,10]};
+const RPROG={
+  pop:[[[0,'M7'],[9,'m7'],[2,'m7'],[7,'7']],[[5,'M7'],[4,'m7'],[9,'m7'],[2,'7']],[[0,'M7'],[5,'M7'],[4,'m7'],[9,'m7']]],
+  euro:[[[0,'m'],[8,'M'],[10,'M'],[0,'m']],[[0,'m'],[5,'m'],[10,'M'],[3,'M']],[[8,'M'],[10,'M'],[0,'m'],[0,'m']]],
+  lofi:[[[2,'m9'],[7,'9'],[0,'M9'],[9,'m9']],[[5,'M9'],[4,'m7'],[2,'m9'],[0,'M9']]],
+  jazz:[[[2,'m7'],[7,'7'],[0,'M7'],[9,'7']],[[4,'m7b5'],[9,'7'],[2,'m7'],[7,'7']],[[0,'M7'],[2,'m7'],[4,'m7'],[5,'M7']]],
+  rock:[[[0,'5'],[7,'5'],[9,'5'],[5,'5']],[[0,'5'],[10,'5'],[8,'5'],[10,'5']],[[9,'5'],[5,'5'],[0,'5'],[7,'5']]]};
+const RSCALE={pop:[0,2,4,5,7,9,11],euro:[0,2,3,5,7,8,10],lofi:[0,2,4,7,9],jazz:[0,2,3,5,7,9,10],rock:[0,3,5,7,10]};
+const RD={st:-2,gen:null,timer:null,bus:null,cab:null,duck:null,out:null,noise:null,n:0,tag:0,duckT:0,ytalkT:90,lastSt:-1};
+function rdRand(seed){ let a=seed>>>0; return ()=>{ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+function rdHz(m){ return 440*Math.pow(2,(m-69)/12); }
+function rdStation(){ const v=(S.radioSt||{})[CAR.id]; return v==null?0:v; }
+function rdSetStation(i){ S.radioSt=S.radioSt||{}; S.radioSt[CAR.id]=i; saveSettings(); }
+function rdWanted(){ return !!(started&&AC&&au&&!onFoot&&!inGarage&&!S.extMusic&&!SP.shown&&!BENCH.on&&rdStation()>=0); }
+function rdEnsureBus(){ if(RD.bus||!AC||!au) return; RD.out=AC.createGain(); RD.out.gain.value=0;
+  RD.duck=AC.createGain(); RD.duck.gain.value=1; const hp=AC.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=85;
+  const pk=AC.createBiquadFilter(); pk.type='peaking'; pk.frequency.value=2600; pk.gain.value=3; pk.Q.value=0.8;
+  RD.cab=AC.createBiquadFilter(); RD.cab.type='lowpass'; RD.cab.frequency.value=9000; RD.cab.Q.value=0.5;
+  RD.bus=AC.createGain(); RD.bus.connect(hp); hp.connect(pk); pk.connect(RD.cab); RD.cab.connect(RD.duck); RD.duck.connect(RD.out); RD.out.connect(au.master);
+  const b=AC.createBuffer(1,AC.sampleRate,AC.sampleRate), d=b.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; RD.noise=b; }
+/* ---- instruments ---- */
+function rdOsc(m,w,dur,o){ const c=AC, osc=c.createOscillator(), g=c.createGain(); osc.type=o.type||'sine'; osc.frequency.value=rdHz(m); if(o.det) osc.detune.value=o.det;
+  let node=osc; if(o.cut){ const f=c.createBiquadFilter(); f.type='lowpass'; f.frequency.setValueAtTime(o.cut,w); if(o.cutEnd) f.frequency.exponentialRampToValueAtTime(o.cutEnd,w+dur); f.Q.value=o.q||0.7; node.connect(f); node=f; }
+  if(o.dist){ const ws=c.createWaveShaper(); ws.curve=rdCurve(o.dist); node.connect(ws); node=ws; }
+  node.connect(g); g.connect(o.dest||RD.gen.mix);
+  const a=o.a||0.008, v=o.vol||0.1; g.gain.setValueAtTime(0.0001,w); g.gain.linearRampToValueAtTime(v,w+a);
+  if(o.sus){ g.gain.setTargetAtTime(v*o.sus,w+a,dur*0.3); g.gain.setTargetAtTime(0.0001,w+dur,o.rel||0.08); } else g.gain.exponentialRampToValueAtTime(0.0008,w+dur);
+  if(o.vib){ const l=c.createOscillator(), lg=c.createGain(); l.frequency.value=5.2; lg.gain.value=o.vib; l.connect(lg); lg.connect(osc.detune); l.start(w+0.15); l.stop(w+dur+0.4); }
+  if(o.slide){ osc.frequency.setValueAtTime(rdHz(m-o.slide),w); osc.frequency.exponentialRampToValueAtTime(rdHz(m),w+0.06); }
+  osc.start(w); osc.stop(w+dur+(o.rel||0.08)*5+0.05); }
+const RCURVE={}; function rdCurve(k){ if(RCURVE[k]) return RCURVE[k]; const a=new Float32Array(1024); for(let i=0;i<1024;i++){ const x=i/512-1; a[i]=Math.tanh(x*k); } return RCURVE[k]=a; }
+function rdNoise(w,dur,o){ const c=AC, s=c.createBufferSource(); s.buffer=RD.noise; const f=c.createBiquadFilter(); f.type=o.ft||'highpass'; f.frequency.value=o.f||7000; f.Q.value=o.q||0.7; const g=c.createGain();
+  g.gain.setValueAtTime(o.vol||0.05,w); g.gain.exponentialRampToValueAtTime(0.0005,w+dur); s.connect(f); f.connect(g); g.connect(o.dest||RD.gen.mix); s.start(w,Math.random()*0.5); s.stop(w+dur+0.02); }
+function rdKick(w,v){ const c=AC, o=c.createOscillator(), g=c.createGain(); o.frequency.setValueAtTime(150,w); o.frequency.exponentialRampToValueAtTime(44,w+0.12); g.gain.setValueAtTime(v,w); g.gain.exponentialRampToValueAtTime(0.0008,w+0.3); o.connect(g); g.connect(RD.gen.mix); o.start(w); o.stop(w+0.32); }
+function rdSnare(w,v){ rdNoise(w,0.16,{ft:'bandpass',f:1900,q:0.8,vol:v}); rdOsc(55,w,0.09,{type:'triangle',vol:v*0.5}); }
+function rdClap(w,v){ for(let k=0;k<3;k++) rdNoise(w+k*0.011,0.09,{ft:'bandpass',f:1300,q:1.2,vol:v}); }
+function rdHat(w,v,open){ rdNoise(w,open?0.22:0.04,{f:7500,vol:v}); }
+function rdRide(w,v){ rdNoise(w,0.5,{ft:'bandpass',f:5200,q:2,vol:v}); rdOsc(98,w,0.5,{type:'sine',vol:v*0.12}); }
+function rdChordNotes(root,q,base){ return RQ[q].map(i=>base+root+i); }
+/* ---- a song: structure, progression and motifs from a seed ---- */
+function rdSong(stI,n){ const T=RST[stI], r=rdRand((stI+1)*7919+n*104729+(S.day||0)*31);
+  const pick=a=>a[Math.floor(r()*a.length)];
+  const bpm=Math.round(T.bpm[0]+r()*(T.bpm[1]-T.bpm[0])), key=Math.floor(r()*7)-2;
+  const progs=RPROG[T.style], A=pick(progs), B=pick(progs), C=pick(progs);
+  const lofi=T.style==='lofi', secs=lofi?[['i',4],['a',8],['b',8],['a',8],['b',8],['o',4]]:[['i',4],['a',8],['b',8],['a',8],['b',8],['c',8],['b',8],['o',4]];
+  const bars=[]; for(const [s,len] of secs){ const P=s==='b'?B:s==='c'?C:A; for(let k=0;k<len;k++) bars.push({s,ch:P[k%4]}); }
+  const motif=()=>{ const sc=RSCALE[T.style], notes=[]; let deg=Math.floor(r()*sc.length); const rhy=pick([[0,2,4,6,8,10,12],[0,3,6,8,11,14],[0,4,6,8,12],[0,2,3,6,8,10,11,14],[0,6,8,10,12]]);
+    for(let b=0;b<2;b++) for(const s of rhy){ if(r()<0.12) continue; deg=Math.max(-2,Math.min(sc.length+3,deg+Math.floor(r()*5)-2)); const oct=Math.floor(deg/sc.length), dd=((deg%sc.length)+sc.length)%sc.length; notes.push({st:b*16+s,m:sc[dd]+12*oct,len:1+Math.floor(r()*3)}); } return notes; };
+  const title=T.style==='lofi'?pick(T.A)+' '+pick(T.B):pick(T.A)+' '+pick(T.B);
+  return {T,bpm,key,bars,mA:motif(),mB:motif(),title,artist:pick(T.art),r}; }
+/* ---- generator: schedules 16th steps ahead of time ---- */
+function rdStart(stI){ rdEnsureBus(); if(!RD.bus) return; rdStop(true);
+  const mix=AC.createGain(); mix.gain.value=0; mix.connect(RD.bus); mix.gain.setTargetAtTime(RST[stI].vol||1,AC.currentTime+0.25,0.25);
+  RD.gen={stI,mix,song:null,bar:0,step:0,t:AC.currentTime+0.35,jingleUntil:0};
+  rdStatic(); rdNewSong(true); RD.timer=setInterval(rdSched,90); rdSched(); rdDash(); }
+function rdStop(fast){ if(RD.timer){ clearInterval(RD.timer); RD.timer=null; } const g=RD.gen; RD.gen=null; if(g){ try{ g.mix.gain.setTargetAtTime(0,AC.currentTime,fast?0.05:0.25); setTimeout(()=>{ try{ g.mix.disconnect(); }catch(e){} },1500); }catch(e){} } rdDash(); }
+function rdStatic(){ if(!RD.bus) return; const s=AC.createBufferSource(); s.buffer=RD.noise; const f=AC.createBiquadFilter(); f.type='bandpass'; f.frequency.value=2500; f.Q.value=0.6; const g=AC.createGain(); const w=AC.currentTime;
+  g.gain.setValueAtTime(0.09,w); g.gain.exponentialRampToValueAtTime(0.001,w+0.35); s.connect(f); f.connect(g); g.connect(RD.bus); s.start(w); s.stop(w+0.4); }
+function rdNewSong(first){ const G=RD.gen; if(!G) return; RD.n++; G.song=rdSong(G.stI,RD.n+Math.floor(Math.random()*1000)); G.bar=0; G.step=0;
+  const T=G.song.T, w=Math.max(G.t,AC.currentTime+0.05), beat=0.16;
+  T.jingle.forEach((m,i)=>rdOsc(m,w+i*beat,0.9,{type:'sine',vol:0.08,dest:G.mix})); T.jingle.forEach((m,i)=>rdOsc(m+12,w+i*beat,0.5,{type:'triangle',vol:0.025,dest:G.mix}));
+  G.t=w+T.jingle.length*beat+0.6; rdTag(); rdVoice(first); }
+function rdSched(){ const G=RD.gen; if(!G||!AC) return; if(G.t<AC.currentTime-0.2) G.t=AC.currentTime+0.05;
+  while(G.t<AC.currentTime+0.5){ const s=G.song; if(!s){ rdNewSong(); continue; } if(G.bar>=s.bars.length){ rdNewSong(); continue; }
+    const sp=60/s.bpm/4, B=s.bars[G.bar], st=G.step; let w=G.t; const swing=(s.T.style==='lofi'||s.T.style==='jazz')&&st%2===1; if(swing) w+=sp*(s.T.style==='jazz'?0.33:0.22);
+    rdStep(s,B,st,w,sp,G.bar); G.step++; G.t+=sp; if(G.step>=16){ G.step=0; G.bar++; } } }
+function rdStep(s,B,st,w,sp,G_BAR){ const T=s.T, sec=B.s, k=s.key, root=B.ch[0], q=B.ch[1], r=s.r, full=sec==='b'||sec==='c', intro=sec==='i'||sec==='o';
+  const barIx=G_BAR, mStep=(barIx%2)*16+st, mot=(sec==='b')?s.mB:s.mA, n=mot.find(x=>x.st===mStep);
+  if(T.style==='pop'){ const cn=rdChordNotes(root+k,q,60);
+    if(!intro||st<8){ if(st%8===0||(full&&st===10)) rdKick(w,0.5); if(st===4||st===12) rdSnare(w,0.11); rdHat(w,st%2?0.022:0.035,st===14); }
+    if(st===0||st===6||st===10) cn.forEach((m,i)=>{ rdOsc(m,w,sp*(st===0?6:3),{type:'sine',vol:0.045,a:0.004}); rdOsc(m+12,w,sp*2,{type:'triangle',vol:0.008}); });
+    if([0,3,6,8,10,14].includes(st)){ const bm=36+((root+k)%12+12)%12+(st===6||st===14?12:0); rdOsc(bm,w,sp*1.6,{type:'square',vol:0.07,cut:900,cutEnd:300,a:0.003}); }
+    if(n&&!intro&&sec!=='i') rdOsc(72+k+n.m,w,sp*n.len*1.1,{type:'square',vol:full?0.035:0.022,cut:2600,sus:0.6,rel:0.06,vib:full?8:0}); }
+  else if(T.style==='euro'){ const cn=rdChordNotes(root+k,q,57);
+    if(!intro||st%8===0){ if(st%4===0) rdKick(w,0.6); if(st%4===2) rdHat(w,0.05,true); if(st===4||st===12) rdClap(w,0.07); }
+    if(st%2===0){ const bm=33+((root+k)%12+12)%12+(st%4===2?12:0); rdOsc(bm,w,sp*1.6,{type:'sawtooth',vol:0.06,cut:1400,cutEnd:350,a:0.002}); }
+    if(st%4===2&&!intro) cn.forEach(m=>[-12,0,12].forEach(d=>rdOsc(m,w,sp*1.5,{type:'sawtooth',det:d,vol:0.011,cut:3200})));
+    if(full){ const arp=cn[st%cn.length]+12; rdOsc(arp,w,sp*0.9,{type:'square',vol:0.02,cut:3500}); }
+    if(n&&!intro) rdOsc(76+k+n.m,w,sp*n.len,{type:'sawtooth',vol:full?0.035:0.02,cut:3000,sus:0.7,det:6}); }
+  else if(T.style==='lofi'){ const cn=rdChordNotes(root+k,q,53);
+    if(st===0) cn.forEach(m=>rdOsc(m,w,sp*14,{type:'triangle',vol:0.03,a:0.03}));
+    if(st===0||st===10) rdOsc(36+((root+k)%12+12)%12,w,sp*5,{type:'sine',vol:0.16}); if(st===0||st===7||st===10) rdKick(w,0.32);
+    if(st===4||st===12) rdNoise(w,0.12,{ft:'bandpass',f:1500,q:0.6,vol:0.06}); if(st%2===0) rdHat(w,0.025);
+    if(st%4===0) rdNoise(w,sp*4,{ft:'bandpass',f:3500,q:0.3,vol:0.006});
+    if(n&&full) rdOsc(72+k+n.m,w,sp*n.len*1.6,{type:'sine',vol:0.04,a:0.02}); }
+  else if(T.style==='jazz'){ const cn=rdChordNotes(root+k,q,55);
+    if(st===0||st===6||st===8||st===14) rdRide(w,st===6||st===14?0.012:0.02); if(st===4||st===12) rdHat(w,0.02);
+    if(st%4===0){ const pool=[0,RQ[q][1],RQ[q][2],RQ[q][1]+12]; const bm=36+((root+k)%12+12)%12+(st===12?pool[Math.floor(r()*4)]-1:pool[st/4]); rdOsc(bm,w,sp*3.6,{type:'triangle',vol:0.12,cut:700}); }
+    if((st===3||st===10||(full&&st===7))&&r()<0.75) cn.forEach(m=>rdOsc(m+12,w,sp*(1+r()*3),{type:'sine',vol:0.028,a:0.01}));
+    if(n&&!intro) rdOsc(67+k+n.m,w,sp*n.len*1.8,{type:'sawtooth',vol:full?0.03:0.022,cut:1700,a:0.04,sus:0.7,rel:0.1,vib:10,slide:full&&n.len>1?1:0}); }
+  else if(T.style==='rock'){ const pc=rdChordNotes(root+k,'5',45);
+    if(!intro||st%8===0){ if(st===0||st===8||(full&&st===6)) rdKick(w,0.55); if(st===4||st===12) rdSnare(w,0.14); rdHat(w,0.03); }
+    if(st%2===0&&!(intro&&st>4)) pc.forEach(m=>rdOsc(m,w,sp*1.8,{type:'sawtooth',vol:0.02,dist:6,cut:2800,a:0.002}));
+    if(st%2===0) rdOsc(33+((root+k)%12+12)%12,w,sp*1.8,{type:'sawtooth',vol:0.06,cut:500});
+    if(n&&full) rdOsc(69+k+n.m,w,sp*n.len*1.2,{type:'square',vol:0.022,dist:4,cut:3200,sus:0.8,vib:14,slide:n.len>1?2:0}); } }
+/* ---- display, voice, ducking ---- */
+function rdTag(){ const G=RD.gen; if(!G||!G.song) return; let el=$('#radioTag'); if(!el){ el=document.createElement('div'); el.id='radioTag'; el.className='hud'; document.body.appendChild(el); }
+  const T=G.song.T; el.innerHTML=`<b>📻 ${esc(T.name)}</b> <span>${esc(T.freq)}</span><br><i>${esc(G.song.title)}</i> · ${esc(G.song.artist)}`; el.classList.add('show'); clearTimeout(RD.tagT); RD.tagT=setTimeout(()=>el.classList.remove('show'),4500); }
+function rdTagOff(){ let el=$('#radioTag'); if(!el){ el=document.createElement('div'); el.id='radioTag'; el.className='hud'; document.body.appendChild(el); } el.innerHTML='<b>📻 Radio spenta</b>'; el.classList.add('show'); clearTimeout(RD.tagT); RD.tagT=setTimeout(()=>el.classList.remove('show'),1800); }
+function rdVoice(first){ if(S.radioVoice===false||!window.speechSynthesis) return; const G=RD.gen; if(!G||!G.song) return; if(race&&race.phase==='count') return;
+  try{ if(speechSynthesis.speaking) return; const T=G.song.T; const txt=(first?T.say+'. ':'')+'Ascoltate '+G.song.title+', di '+G.song.artist+'.'; const u=new SpeechSynthesisUtterance(txt); u.lang='it-IT'; u.rate=1.08; u.pitch=T.style==='lofi'?0.9:1.05; u.volume=Math.min(1,(S.radioVol==null?0.6:S.radioVol)+0.25); radioDuck(4.5); speechSynthesis.speak(u); }catch(e){} }
+function radioDuck(sec){ RD.duckT=Math.max(RD.duckT,sec||3); }
+function rdDash(){ try{ const t=NC_TEX&&NC_TEX.radio; if(!t||!t.image) return; const cv=t.image, x=cv.getContext('2d'), w=cv.width, h=cv.height; x.fillStyle='#b9bdc2'; x.fillRect(0,0,w,h); x.fillStyle='#101214'; x.fillRect(40,10,176,36);
+  const G=RD.gen, on=G&&G.song; x.fillStyle=on?'#ffc86b':'#5a5f66'; x.font='600 15px '+NCF; x.textAlign='center'; x.textBaseline='middle'; x.fillText(on?(G.song.T.freq+' '+G.song.T.name).slice(0,22):'RADIO OFF',128,28);
+  x.fillStyle='#2a2e33'; for(let i=0;i<6;i++){ x.fillRect(46+i*28,56,20,14); } t.needsUpdate=true; }catch(e){} }
+/* ---- control ---- */
+function radioNext(){ if(!started||onFoot) return; if(S.extMusic){ toast('Musica esterna attiva','La radio del gioco è spenta: la trovi in Opzioni → Grafica e audio'); return; }
+  let i=rdStation(); i=i>=RST.length-1?-1:i+1; rdSetStation(i); RD.st=-2; if(i<0){ rdStop(); rdTagOff(); } rdYukiReact(i); }
+function rdYukiReact(i){ try{ if(!yukiPassenger()) return; const Y=yk(); if(Y.radioFav==null) Y.radioFav=Math.floor(Math.random()*RST.length);
+    if(Date.now()-(RD.yReact||0)<45000) return; RD.yReact=Date.now();
+    if(i===Y.radioFav) ySay(['Adoro questa stazione!','Sì, lascia questa!','Questa è la mia preferita.'][Math.floor(Math.random()*3)]);
+    else if(i===1) ySay('Eurobeat? Non farti venire strane idee sulle curve…'); else if(i<0) ySay('Così si sente solo il motore.'); }catch(e){} }
+function radioTick(dt){ if(!AC||!au) return; rdEnsureBus(); const want=rdWanted(), st=rdStation();
+  if(want&&(!RD.gen||RD.gen.stI!==st)) rdStart(st); else if(!want&&RD.gen) rdStop();
+  if(!RD.out) return; const t=AC.currentTime; RD.duckT=Math.max(0,RD.duckT-dt);
+  const inCab=cam.mode===2; RD.cab.frequency.setTargetAtTime(inCab?11000:(lwOpen()>0.3?5000:2300),t,0.2);
+  RD.out.gain.setTargetAtTime(want?(S.radioVol==null?0.6:S.radioVol)*(inCab?0.55:0.32):0,t,0.15); RD.duck.gain.setTargetAtTime(RD.duckT>0?0.35:1,t,0.12);
+  if(want&&RD.gen&&yukiPassenger()){ const Y=yk(); if(Y.radioFav==null) Y.radioFav=Math.floor(Math.random()*RST.length); if(st===Y.radioFav&&Y.date&&Y.date.mood!=null) Y.date.mood=Math.min(100,Y.date.mood+0.25*dt);
+    RD.ytalkT-=dt; if(RD.ytalkT<=0){ RD.ytalkT=160+Math.random()*140; const s=RD.gen.song; if(s) ySay(st===Y.radioFav?['Questa canzone mi piace un sacco!','Alza un po’, dai!','Mi ricorda la nostra prima uscita.'][Math.floor(Math.random()*3)]:['Conosci '+s.artist+'?','Carina questa, ma preferisco la mia stazione.','Non è proprio il mio genere…'][Math.floor(Math.random()*3)]); } } }
+/* ---- Spotify: lettore incorporato ---- */
+const SP={shown:false};
+function spEmbed(u){ const m=String(u||'').match(/(?:open\.spotify\.com\/(?:intl-[a-z]+\/)?|spotify:)(track|album|playlist|artist|episode|show)[\/:]([A-Za-z0-9]{10,})/); return m?'https://open.spotify.com/embed/'+m[1]+'/'+m[2]+'?utm_source=generator&theme=0':null; }
+function spAllowed(){ return typeof ON!=='undefined'&&ON.ok; }
+function spShow(on){ let box=$('#spBox'); if(!on){ if(box) box.remove(); SP.shown=false; return; }
+  const src=spEmbed(S.spUrl); if(!src){ toast('Link Spotify non valido','Copia il link di una playlist, un album o un brano'); return; }
+  if(!box){ box=document.createElement('div'); box.id='spBox'; document.body.appendChild(box); }
+  box.innerHTML=`<button type="button" class="spx" aria-label="Chiudi Spotify" data-sp="close">✕</button><iframe title="Spotify" src="${src}" width="100%" height="152" frameborder="0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>`;
+  SP.shown=true; }
+function spHTML(){ let h='<div class="sect">Radio e musica</div>';
+  h+='<div class="opt"><div class="txt"><div class="t">Stazioni</div><div class="d">'+RST.map(T=>T.freq+' '+T.name).join(' · ')+'. Si cambia con X (o il pulsante 📻, o RB sul gamepad); dopo l’ultima la radio si spegne. Ogni auto ricorda la sua stazione.</div></div></div>';
+  h+='<div class="sect">Spotify</div>';
+  if(!spAllowed()) return h+'<div class="opt"><div class="txt"><div class="t">Non disponibile qui</div><div class="d">Questa pagina non può mostrare lettori di altri siti. Il lettore Spotify c’è sul sito massxxx.github.io/Tsurugi. Ovunque puoi usare “Musica esterna”: fai partire Spotify nella sua app e attiva l’opzione qui sopra.</div></div></div>';
+  return h+`<div class="opt"><div class="txt"><div class="t">Lettore Spotify</div><div class="d">Incolla il link di una tua playlist, un album o un brano (in Spotify: Condividi → Copia link). Brani interi sul computer se nello stesso browser sei entrato in Spotify; altrimenti, e su telefono e app, solo anteprime di 30 secondi: lì conviene “Musica esterna”. Con il lettore aperto la radio del gioco si spegne.</div></div></div>
+    <form id="spForm" class="cheatform"><input name="u" value="${esc(S.spUrl||'')}" autocomplete="off" placeholder="https://open.spotify.com/playlist/…" aria-label="Link Spotify"><button class="btn" type="submit">${SP.shown?'Cambia':'Mostra lettore'}</button></form>
+    ${SP.shown?'<div class="btns"><button type="button" class="btn" data-sp="close">Chiudi lettore</button></div>':''}`; }
+document.addEventListener('submit',e=>{ const f=e.target; if(!f||f.id!=='spForm') return; e.preventDefault(); S.spUrl=f.u.value.trim(); saveSettings(); spShow(true); try{ renderPane(); }catch(_){} });
+document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-sp]'); if(!b) return; e.preventDefault(); spShow(false); try{ if(!$('#menu').hidden) renderPane(); }catch(_){} });
 /* ============================ MULTIPLAYER (fase 12: stanze, giro libero, gare, messaggi) ============================ */
 const MP_MAX=4, MP_HZ=8, MP_COL=['#ffb30f','#46c98b','#5aa8ff','#ff6fb1'];
 const MP={code:null,me:null,meta:null,players:{},rem:{},chat:[],raceR:null,res:{},offs:0,sendT:0,infoT:0,infoSig:'',hostT:0,refs:[],feed:[],started:0,lastRaceAt:0};
