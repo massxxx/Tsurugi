@@ -803,7 +803,7 @@ const TERR=(()=>{ const x0=540,x1=900,y0=-640,y1=-20,cs=4, nx=Math.ceil((x1-x0)/
   for(let cj=0;cj<ny;cj++) for(let ci=0;ci<nx;ci++){ const k=cj*nx+ci; if(strip[k]) continue; const X=x0+ci*cs, Y=y0+cj*cs; const f=Math.min(sstep(0,60,X-x0),sstep(0,60,x1-X),sstep(0,60,Y-y0),sstep(0,60,y1-Y)); h[k]*=f; }
   for(let k=0;k<h.length;k++) if(h[k]<0.6) h[k]-=0.5;
   return {x0,x1,y0,y1,cs,nx,ny,h,dist}; })();
-function terrainH(x,y){ const T0=TERR; if(x<=T0.x0||x>=T0.x1||y<=T0.y0||y>=T0.y1) return 0; const fx=(x-T0.x0)/T0.cs, fy=(y-T0.y0)/T0.cs, i=Math.floor(fx), j=Math.floor(fy), a=fx-i, b=fy-j, n=T0.nx, H=T0.h;
+function terrainH(x,y){ const T0=TERR; if(x<=T0.x0||x>=T0.x1||y<=T0.y0||y>=T0.y1) return terrain2H(x,y); const fx=(x-T0.x0)/T0.cs, fy=(y-T0.y0)/T0.cs, i=Math.floor(fx), j=Math.floor(fy), a=fx-i, b=fy-j, n=T0.nx, H=T0.h;
   const v=lerp(lerp(H[j*n+i],H[j*n+i+1],a),lerp(H[(j+1)*n+i],H[(j+1)*n+i+1],a),b); return Math.max(0,v); }
 function routeSurf(x,y){ const r=routeAt(x,y); if(!r) return null; return Math.abs(r.q.d)<=r.R.hwA[r.q.i]+0.25?(r.R.surfA?r.R.surfA[r.q.i]:'asfalto'):(r.R.shoulder||'sterrato'); }
 function onRoute(x,y){ return !!routeAt(x,y); }
@@ -830,6 +830,63 @@ ROUTES.push(HWY2,COUNTRY,SUZROAD,RALLY,SUZAKU);
 { const T0=TERR, n=T0.nx; for(const R of ROUTES){ if(R.bb.x1<T0.x0||R.bb.x0>T0.x1||R.bb.y1<T0.y0||R.bb.y0>T0.y1) continue; for(let i=0;i<R.N;i++){ const w=R.hwA[i]+(R.walls==='parapet'?1.2:0)+T0.cs*0.75, lim=R.el[i]-0.12;
   const i0=Math.max(0,Math.floor((R.px[i]-w-T0.x0)/T0.cs)), i1=Math.min(T0.nx-1,Math.ceil((R.px[i]+w-T0.x0)/T0.cs)), j0=Math.max(0,Math.floor((R.py[i]-w-T0.y0)/T0.cs)), j1=Math.min(T0.ny-1,Math.ceil((R.py[i]+w-T0.y0)/T0.cs));
   for(let j=j0;j<=j1;j++) for(let ii=i0;ii<=i1;ii++){ const x=T0.x0+ii*T0.cs-R.px[i], y=T0.y0+j*T0.cs-R.py[i]; if(Math.abs(x*R.nx[i]+y*R.ny[i])>w||Math.abs(x*R.tx[i]+y*R.ty[i])>R.ds*0.75) continue; const k=j*n+ii; if(T0.h[k]>lim) T0.h[k]=Math.max(0,lim); } } } }
+/* ============================ AKATSUKI (fase 13): roads, terrain, town layout ============================ */
+const AKX=buildRoute('akx','Autostrada Akatsuki',[[365,-440],[365.4,-470],[367.5,-500],[375,-535],[391,-570],[420,-605],[460,-632],[520,-650],[600,-660],[700,-666],[800,-670],[880,-676],[950,-690],[1000,-700]],7.4,(s,L)=>HWY_H*(1-sstep(250,430,s)));
+const STA=buildRoute('sta','Statale costiera',[[500,-760],[530,-762],[580,-775],[640,-805],[700,-845],[760,-874],[830,-892],[900,-899],[960,-904],[1000,-905]],3.5,()=>0);
+const CAST=buildRoute('cast','Salita del castello',[[1200,-560],[1200,-545],[1196,-530],[1176,-518],[1150,-512],[1137,-498],[1152,-485],[1190,-482],[1240,-484],[1285,-480],[1303,-466],[1289,-451],[1250,-448],[1215,-444],[1200,-432],[1214,-419],[1240,-414]],3.6,(s,L)=>28*clamp(s/(L-32),0,1)**1.05,(s,L)=>7*sstep(L-40,L-26,s));
+AKX.toll=200; AKX.walls='parapet'; AKX.limit=80; STA.limit=50; STA.shoulder='erba'; CAST.walls='guardrail'; CAST.limit=30;
+// two invisible lanes for the town traffic (Shijō and the main avenue); inside the town area they add no walls
+const AKT1=buildRoute('akt1','Viale Shijō',[[1003,-700],[1200,-700],[1397,-700]],7,()=>0), AKT2=buildRoute('akt2','Viale Karasuma',[[1200,-926],[1200,-745],[1200,-563]],7,()=>0);
+AKT1.limit=AKT2.limit=40; AKT1.town=AKT2.town=true;
+ROUTES.push(AKX,STA,CAST,AKT1,AKT2);
+// town grid (Kyoto style): north-south and east-west streets [centre, width]
+const AKA={x0:1000,x1:1400,y0:-930,y1:-560,boxes:[],doors:[],kind:'town',
+  NS:[[1006,8],[1052,6],[1100,6],[1150,6],[1200,14],[1250,6],[1294,7],[1336,7],[1394,8]],
+  EW:[[-566,8],[-620,6],[-660,6],[-700,14],[-745,6],[-790,6],[-835,6],[-870,6],[-905,12]],
+  river:{x0:1298,x1:1332,w0:1301,w1:1329,bridges:[-905,-790,-700,-620]}, blocks:[], special:{}};
+{ const A=AKA, ns=A.NS, ew=A.EW;
+  for(let i=0;i<ns.length-1;i++){ if(ns[i][0]===1294) continue; for(let j=0;j<ew.length-1;j++){ const x0=ns[i][0]+ns[i][1]/2, x1=ns[i+1][0]-ns[i+1][1]/2, y1=ew[j][0]-ew[j][1]/2, y0=ew[j+1][0]+ew[j+1][1]/2; A.blocks.push({x0,x1,y0,y1,c:i,r:j}); } }
+  const blk=(c,r)=>A.blocks.find(b=>b.c===c&&b.r===r);
+  // special blocks: [column, row]  (columns 0..7 west→east, river after column 5; rows 0..7 north→south)
+  A.special={station:blk(0,2),gas:blk(0,7),konbini:blk(3,3),garage:blk(1,5),dealer:blk(4,4),home:blk(5,1),temple:blk(7,0),temple2:blk(7,1),shrine:blk(7,3),park:blk(4,0)};
+  for(const k in A.special) if(A.special[k]) A.special[k].kind=k;
+  const box=(x0,x1,y0,y1,kind,h)=>A.boxes.push({x0,x1,y0,y1,kind:kind||'bld',h:h||0});
+  for(const b of A.blocks){ const k=b.kind;
+    if(k==='gas'){ box(b.x0+1,b.x1-1,b.y0+0.5,b.y0+9,'bld'); for(const px of [b.x0+12,b.x1-12]) box(px-0.6,px+0.6,b.y0+16,b.y0+18,'pump'); continue; }
+    if(k==='dealer'){ box(b.x0+18,b.x1-0.5,b.y0+0.5,b.y1-0.5,'bld'); continue; }
+    if(k==='home'){ box(b.x0+0.5,b.x1-0.5,b.y0+0.5,b.y1-12,'bld'); box(b.x0+0.5,b.x0+14,b.y1-12,b.y1-0.5,'bld'); box(b.x0+26,b.x1-0.5,b.y1-12,b.y1-0.5,'bld'); continue; }
+    if(k==='park'){ box(b.x0+0.5,b.x1-0.5,b.y0+0.5,b.y1-0.5,'wall'); continue; }
+    if(k==='temple'||k==='temple2'||k==='shrine'){ box(b.x0+0.5,b.x1-0.5,b.y0+0.5,b.y1-0.5,'wall'); continue; }
+    box(b.x0+0.5,b.x1-0.5,b.y0+0.5,b.y1-0.5,'bld'); }
+  // river channel (solid), open at the bridges
+  { const R=A.river, br=R.bridges.map(y=>{ const w=A.EW.find(e=>e[0]===y)[1]; return [y-w/2,y+w/2]; }).sort((a,b)=>a[0]-b[0]); let y=A.y0;
+    for(const [b0,b1] of br){ if(b0>y) box(R.x0,R.x1,y,b0,'river'); y=b1; } if(y<A.y1) box(R.x0,R.x1,y,A.y1,'river'); }
+  // sea wall along the south edge
+  box(A.x0,A.x1,A.y0,A.y0+5,'seawall');
+}
+// hills around the town: a ridge crossed by the expressway tunnel, the castle hill and rolling hills to the north
+var TERR2=(()=>{ const x0=900,x1=1520,y0=-960,y1=-340,cs=4, nx=Math.ceil((x1-x0)/cs)+1, ny=Math.ceil((y1-y0)/cs)+1, h=new Float32Array(nx*ny), strip=new Uint8Array(nx*ny), tun=new Uint8Array(nx*ny);
+  const g=(x,y,cx,cy,hh,s)=>hh*Math.exp(-((x-cx)**2+(y-cy)**2)/(2*s*s));
+  const base=(x,y)=>{ let v=32*Math.exp(-((x-945)**2)/(2*22*22))*sstep(-880,-815,y)*(1-sstep(-520,-450,y));
+    v=Math.max(v,g(x,y,1240,-440,30,58),g(x,y,1080,-430,22,46),g(x,y,1385,-425,26,52),g(x,y,985,-480,18,40),g(x,y,1470,-520,20,45),g(x,y,1150,-380,24,50));
+    const A=AKA, m=12, inX=sstep(A.x0-m-20,A.x0-m,x)*(1-sstep(A.x1+m,A.x1+m+20,x)), inY=sstep(A.y0-m-20,A.y0-m,y)*(1-sstep(A.y1+m,A.y1+m+20,y)); v*=1-inX*inY;
+    v*=Math.min(sstep(0,30,x-x0),sstep(0,30,x1-x),sstep(0,30,y-y0),sstep(0,30,y1-y)); return v; };
+  for(let j=0;j<ny;j++) for(let i=0;i<nx;i++) h[j*nx+i]=base(x0+i*cs,y0+j*cs);
+  // castle road: embankments and the carriageway at road height
+  { const R=CAST; for(let i=0;i<R.N;i++){ const e=R.el[i], w=R.hwA[i]+2, r=Math.min(120,w+e/0.62+4);
+      const ci0=Math.max(0,Math.floor((R.px[i]-r-x0)/cs)), ci1=Math.min(nx-1,Math.ceil((R.px[i]+r-x0)/cs)), cj0=Math.max(0,Math.floor((R.py[i]-r-y0)/cs)), cj1=Math.min(ny-1,Math.ceil((R.py[i]+r-y0)/cs));
+      for(let cj=cj0;cj<=cj1;cj++) for(let ci=ci0;ci<=ci1;ci++){ const d=Math.hypot(x0+ci*cs-R.px[i],y0+cj*cs-R.py[i]), k=cj*nx+ci; const v=e-0.62*Math.max(0,d-w); if(v>h[k]) h[k]=v; } } }
+  // carriageway strips (castle road everywhere, expressway only outside the tunnel)
+  const tunnelAt=(R,i)=>R===AKX&&base(R.px[i],R.py[i])>=8;
+  for(const R of [CAST,AKX,STA]){ const stripD=new Float32Array(nx*ny).fill(1e9);
+    for(let i=0;i<R.N;i++){ const w=R.hwA[i]+(R===AKX?3.2:6.2); const ci0=Math.max(0,Math.floor((R.px[i]-w-x0)/cs)), ci1=Math.min(nx-1,Math.ceil((R.px[i]+w-x0)/cs)), cj0=Math.max(0,Math.floor((R.py[i]-w-y0)/cs)), cj1=Math.min(ny-1,Math.ceil((R.py[i]+w-y0)/cs));
+      for(let cj=cj0;cj<=cj1;cj++) for(let ci=ci0;ci<=ci1;ci++){ const X=x0+ci*cs, Y=y0+cj*cs; if(Math.hypot(X-R.px[i],Y-R.py[i])>w) continue; const q=routeQ(R,X,Y,i), k=cj*nx+ci; if(Math.abs(q.d)>w) continue;
+        if(tunnelAt(R,q.i)){ tun[k]=1; continue; } const dd=Math.max(0,Math.abs(q.d)-R.hwA[q.i]); if(dd<stripD[k]){ const e=routeElev(R,q)-0.08-dd*0.35; if(R!==CAST||e<h[k]||Math.abs(q.d)<=R.hwA[q.i]+2.5){ h[k]=Math.max(0,e); strip[k]=1; } stripD[k]=dd; } } } }
+  for(let k=0;k<h.length;k++) if(h[k]<0.6&&!strip[k]) h[k]-=0.5;
+  return {x0,x1,y0,y1,cs,nx,ny,h,tun,base}; })();
+function terrain2H(x,y){ const T0=TERR2; if(!T0) return 0; if(x<=T0.x0||x>=T0.x1||y<=T0.y0||y>=T0.y1) return 0; const fx=(x-T0.x0)/T0.cs, fy=(y-T0.y0)/T0.cs, i=Math.floor(fx), j=Math.floor(fy), a=fx-i, b=fy-j, n=T0.nx, H=T0.h;
+  return Math.max(0,lerp(lerp(H[j*n+i],H[j*n+i+1],a),lerp(H[(j+1)*n+i],H[(j+1)*n+i+1],a),b)); }
+
 // the port: a fenced paved area with container stacks, warehouses and quay cranes
 const PORT={x0:-40,x1:500,y0:-905,y1:-688,boxes:[],cranes:[],doors:[]};
 { const cols=['#b33a2a','#2f5f8a','#d98e2b','#3d7a4f','#7a7d82','#e2d6b8','#264653','#9c2f45'];
@@ -840,7 +897,7 @@ const PORT={x0:-40,x1:500,y0:-905,y1:-688,boxes:[],cranes:[],doors:[]};
   for(const cx of [100,220,340,440]){ PORT.cranes.push(cx); for(const dx of [-9,9]) for(const dy of [-902,-884]) PORT.boxes.push({x0:cx+dx-0.9,x1:cx+dx+0.9,y0:dy-0.9,y1:dy+0.9,kind:'leg',h:0}); }
   PORT.boxes.push({x0:440,x1:470,y0:-700,y1:-690,kind:'office',h:7}); }
 PORT.crane={x0:200,x1:240,y0:-900,y1:-886,x:220,y:-893};
-const AREAS=[PORT];
+const AREAS=[PORT,AKA];
 function inArea(x,y){ for(const A of AREAS) if(x>A.x0&&x<A.x1&&y>A.y0&&y<A.y1) return A; return null; }
 function areaSolidAt(x,y){ const A=inArea(x,y); if(!A) return null; for(const b of A.boxes) if(x>b.x0&&x<b.x1&&y>b.y0&&y<b.y1) return b; return null; }
 function areaSurf(x,y){ return inArea(x,y)?'asfalto':null; }
@@ -1169,6 +1226,46 @@ MODELS.taxi=Object.assign(JSON.parse(JSON.stringify(MODELS.hayate)),{id:'taxi',n
     cam:{chase:[5.9,1.95],hood:[0.5,1.13,0],hoodLook:[12,0.92,0],cock:[-0.58,1.08,0.33],cockLook:[10,0.75,0.33]},
     sound:{cyl:6,mult:[1,0.5,2],g:[0.55,0.35,0.25],lp:[420,0.2,1700],noise:0.2,turbo:0,pops:0.35,whine:0,vol:1.0},
     paints:[['Arancio safari','#d96a1c'],['Bianco','#ebe9e2'],['Argento','#a9aeb3'],['Rosso','#a8181c'],['Blu','#1e3f7a'],['Verde','#2c5a3c']]});
+
+  MODELS.gt2000=Object.assign(cl(MODELS.classic),{id:'gt2000',name:'Kōtetsu 2000GT ’67',cat:'Classica rara',vintage:true,line:'2.0 sei in linea bialbero, trazione posteriore. Bassa e lunga, la gran turismo che fece sognare il Giappone.',
+    specs:[['Massa','1120 kg'],['Potenza','150 CV'],['Coppia','176 N·m'],['Trazione','Posteriore'],['Cambio','5 marce']],
+    mass:1120,izz:1500,a:1.10,b:1.23,bodyX:-0.23,tw:1.32,h:0.43,R:0.30,Iw:1.0,wheelW:[0.18,0.18],
+    brakeF:1900,brakeR:950,hb:2300,steerMax:0.60,
+    gears:[-3.3,0,3.1,1.95,1.42,1.0,0.85],final:4.2,eff:0.9,
+    idle:850,redline:7000,limiter:7300,engI:0.13,clutchMax:360,launch:[2600,4800],
+    torque:[[0,95],[1000,128],[2000,150],[3000,165],[5000,176],[6000,172],[6800,160],[7300,148],[8500,90]],
+    aero:0.34,down:0.02,crr:0.012,susK:24000,fuelMax:60,lsd:25,
+    grip:{asfalto:0.92,bagnato:0.64,sterrato:0.58,neve:0.33,cordolo:0.84,erba:0.45},
+    half:[2.09,0.81],roll:0.009,pitch:0.006,
+    cam:{chase:[5.8,1.8],hood:[0.3,1.0,0],hoodLook:[12,0.85,0],cock:[-0.62,0.98,0.32],cockLook:[10,0.68,0.32]},
+    sound:{cyl:6,mult:[1,0.5,2],g:[0.6,0.3,0.25],lp:[460,0.2,1900],noise:0.16,turbo:0,pops:0.25,whine:0,vol:1.0},
+    paints:[['Bianco Pegaso','#eeece4'],['Rosso solare','#b5221c'],['Argento','#b3b7bb'],['Verde Kōtetsu','#2f5a46'],['Oro','#c49a3a']]});
+  MODELS.s8=Object.assign(cl(MODELS.classic),{id:'s8',name:'Hakuba S8 ’66',cat:'Classica rara',vintage:true,line:'800 cc a quattro carburatori, 9500 giri. Piccola, leggerissima e rumorosa: una moto con quattro ruote.',
+    specs:[['Massa','720 kg'],['Potenza','70 CV'],['Coppia','67 N·m'],['Trazione','Posteriore'],['Cambio','4 marce']],
+    mass:720,izz:780,a:0.96,b:1.04,bodyX:-0.04,tw:1.18,h:0.40,R:0.27,Iw:0.7,wheelW:[0.15,0.15],
+    brakeF:1300,brakeR:650,hb:1700,steerMax:0.64,
+    gears:[-3.6,0,3.6,2.3,1.6,1.15],final:4.9,eff:0.9,
+    idle:1100,redline:9500,limiter:9800,engI:0.07,clutchMax:180,launch:[4000,7500],
+    torque:[[0,28],[1500,40],[3000,52],[5000,60],[7000,67],[8500,64],[9500,56],[9800,50],[11000,20]],
+    aero:0.36,down:0,crr:0.012,susK:17000,fuelMax:35,lsd:0,
+    grip:{asfalto:0.88,bagnato:0.62,sterrato:0.58,neve:0.33,cordolo:0.82,erba:0.45},
+    half:[1.68,0.70],roll:0.010,pitch:0.007,
+    cam:{chase:[5.0,1.7],hood:[0.3,0.98,0],hoodLook:[12,0.85,0],cock:[-0.4,0.95,0.28],cockLook:[10,0.66,0.28]},
+    sound:{cyl:4,mult:[1,0.5,2],g:[0.45,0.35,0.3],lp:[620,0.25,2600],noise:0.22,turbo:0,pops:0.3,whine:0.08,vol:0.9},
+    paints:[['Rosso','#c21f1f'],['Bianco','#ecebe6'],['Giallo','#e8c22a'],['Azzurro','#5d8fb8'],['Verde','#3a6a4a']]});
+  MODELS.gtr72=Object.assign(cl(MODELS.classic),{id:'gtr72',name:'Sakura Hakone GT-R ’73',cat:'Classica rara',vintage:true,line:'2.0 sei in linea, 24 valvole, carburatori triplo corpo. Parafanghi allargati e quattro fanali tondi dietro.',
+    specs:[['Massa','1150 kg'],['Potenza','160 CV'],['Coppia','180 N·m'],['Trazione','Posteriore'],['Cambio','5 marce']],
+    mass:1150,izz:1600,a:1.16,b:1.30,bodyX:-0.22,tw:1.42,h:0.46,R:0.31,Iw:1.05,wheelW:[0.205,0.225],
+    brakeF:2000,brakeR:1000,hb:2400,steerMax:0.60,
+    gears:[-3.3,0,3.0,1.95,1.4,1.0,0.84],final:4.4,eff:0.9,
+    idle:900,redline:7300,limiter:7600,engI:0.13,clutchMax:380,launch:[2800,5200],
+    torque:[[0,95],[1000,128],[2000,152],[3000,166],[4500,178],[5600,180],[6600,170],[7300,156],[8500,90]],
+    aero:0.39,down:0.02,crr:0.013,susK:25000,fuelMax:55,lsd:40,
+    grip:{asfalto:0.93,bagnato:0.65,sterrato:0.60,neve:0.34,cordolo:0.85,erba:0.46},
+    half:[2.13,0.85],roll:0.009,pitch:0.007,
+    cam:{chase:[5.9,1.95],hood:[0.45,1.12,0],hoodLook:[12,0.92,0],cock:[-0.6,1.07,0.33],cockLook:[10,0.75,0.33]},
+    sound:{cyl:6,mult:[1,0.5,2],g:[0.6,0.35,0.25],lp:[440,0.2,1800],noise:0.2,turbo:0,pops:0.4,whine:0,vol:1.05},
+    paints:[['Argento','#a9aeb3'],['Bianco','#ebe9e2'],['Rosso','#a8181c'],['Blu notte','#1c2f55'],['Verde','#2c5a3c']]});
 })();
 (function(){ const cl=o=>JSON.parse(JSON.stringify(o));
   MODELS.gt90=Object.assign(cl(MODELS.hayate),{id:'gt90',name:'Kaze Ryūsei',cat:'Granturismo',line:'3.0 sei in linea biturbo, 6 marce, trazione posteriore. Docile ai bassi, poi entrano le turbine e spinge fino al limitatore.',
@@ -1740,7 +1837,7 @@ let trees=null, trunks=null; const TREE_MAX=1800;
     const pp=geo.attributes.position, cc=[];
     for(let i=0;i<pp.count;i++){ const y=pp.getY(i)/hgt; pp.setX(i,pp.getX(i)*(0.9+Math.random()*0.2)); const c1=y>0.78?C(0xf1f4f8):C(0x4d6352).lerp(C(0x7a8a8c),y); cc.push(c1.r,c1.g,c1.b); }
     geo.setAttribute('color',new THREE.Float32BufferAttribute(cc,3)); geo.computeVertexNormals();
-    const mesh=new THREE.Mesh(geo,mm); mesh.position.set(MC.x+Math.cos(a)*r,0,-(MC.y+Math.sin(a)*r)); mg.add(mesh);
+    let rr2=r; while(Math.hypot(MC.x+Math.cos(a)*rr2-1210,MC.y+Math.sin(a)*rr2+660)<base+560) rr2+=40; const mesh=new THREE.Mesh(geo,mm); mesh.position.set(MC.x+Math.cos(a)*rr2,0,-(MC.y+Math.sin(a)*rr2)); mg.add(mesh);
   }
   const vg=new THREE.ConeGeometry(820,620,24,6,true); vg.translate(0,300,0);
   const vp=vg.attributes.position, vc=[];
@@ -2303,7 +2400,7 @@ function repairAll(){ repairCar(); car.wheels.forEach(w=>w.wear=0); car.fuel=CAR
 /* ---------- garage zone, UI, dyno ---------- */
 const GZ = SPECIAL.find(s=>s.type==='garage');
 let inGarage=false, gTab=0, garageCamT=0;
-function inGarageZone(){ if(!GZ) return false; const z=GZ.zone; return car.x>z.x0&&car.x<z.x1&&car.y>z.y0&&car.y<z.y1; }
+function inGarageZone(){ if(inZone(AKZ.garage.zone)) return true; if(!GZ) return false; const z=GZ.zone; return car.x>z.x0&&car.x<z.x1&&car.y>z.y0&&car.y<z.y1; }
 function goGarage(){ if(!GZ) return; const z=GZ.zone; setPose((z.x0+z.x1)/2,(z.y0+z.y1)/2-1,Math.PI/2); toast('Kaze Tuning','Fermati qui e premi '+keyLabel(S.keys.garage[0])+' per entrare'); }
 let paintIn=null;
 function openGarage(){ if(!GZ||inGarage) return; inGarage=true; paintIn=tuneOf(CAR.id).cos.color||null; car.vx=car.vy=car.r=0; car.wheels.forEach(w=>w.omega=0); $('#garageUI').hidden=false; document.body.classList.add('ingarage'); wsEnter(); gcSet('auto'); { const lb=document.querySelector('#gcamBar [data-gv="lift"]'), rb=document.querySelector('#gcamBar [data-gv="radio"]'); if(lb) lb.setAttribute('aria-pressed','false'); if(rb) rb.setAttribute('aria-pressed',String(S.garageRadio!==false)); } renderGarageUI(); }
@@ -2468,6 +2565,7 @@ function initTraffic(){
   spawnRouteTraffic();
   PEDS=[]; const np=pedCount();
   for(let i=0;i<np && BLOCKS.length;i++){ const b=BLOCKS[Math.floor(Math.random()*BLOCKS.length)]; const L=pedLoop(b); PEDS.push({b,L,t:Math.random()*L.P,dir:Math.random()<0.5?1:-1,sp:1.1+Math.random()*0.5,state:'walk',x:0,y:0,h:0,tm:0,col:new THREE.Color().setHSL(Math.random(),0.35+Math.random()*0.3,0.3+Math.random()*0.35),phase:Math.random()*TAU}); }
+  for(let i=0;i<Math.round(np*0.45);i++){ const bl=AKA.blocks.filter(b=>!b.kind||b.kind==='konbini'||b.kind==='garage'); const b=bl[Math.floor(Math.random()*bl.length)]; const L=pedLoop(b); PEDS.push({b,L,t:Math.random()*L.P,dir:Math.random()<0.5?1:-1,sp:0.9+Math.random()*0.5,state:'walk',x:0,y:0,h:0,tm:0,col:new THREE.Color().setHSL(Math.random(),0.3+Math.random()*0.3,0.3+Math.random()*0.35),phase:Math.random()*TAU}); }
   buildAIMeshes();
 }
 function pedLoop(b){ const x0=b.x0-1.5,x1=b.x1+1.5,y0=b.y0-1.5,y1=b.y1+1.5,w=x1-x0,h=y1-y0; return {x0,x1,y0,y1,w,h,P:2*(w+h)}; }
@@ -2821,11 +2919,20 @@ function curbSpot(minD,maxD,from){
 /* ---------- jobs ---------- */
 let job=null; const econ={prevT:null,g:0,pvx:0,pvy:0};
 const TAXI_OK=['taxi','kei','hayate','rally','fuoristrada','furgone'];
+const AK_NAMES={ns:['Nishi-dōri','Aburakōji','Horikawa','Shinmachi','Karasuma','Takakura','Kawabata','Higashi-kawabata','Higashi-ōji'],ew:['Kita-dōri','Sanjō','Rokkaku','Shijō','Bukkōji','Gojō','Matsubara','Shichijō','Hamakaidō']};
+const inAk=p=>p.x>AKA.x0-60&&p.x<AKA.x1+20&&p.y>AKA.y0-20&&p.y<AKA.y1+20;
+function akCurbSpot(from,minD){ const A=AKA;
+  for(let k=0;k<200;k++){ const vert=Math.random()<0.5, L=vert?A.NS:A.EW, i=Math.floor(Math.random()*L.length), [c,w]=L[i], side=Math.random()<0.5?1:-1, off=side*(w/2-1.1);
+    const a=vert?A.y0+12+Math.random()*(A.y1-A.y0-20):A.x0+8+Math.random()*(A.x1-A.x0-16), x=vert?c+off:a, y=vert?a:c+off;
+    if((vert?A.EW:A.NS).some(([c2,w2])=>Math.abs((vert?y:x)-c2)<w2/2+5)) continue; if(!vert&&x>A.river.x0-3&&x<A.river.x1+3) continue; if(areaSolidAt(x,y)) continue;
+    if(from&&minD&&Math.hypot(x-from.x,y-from.y)<minD) continue;
+    return {x,y,h:vert?(side>0?Math.PI:0):(side>0?-Math.PI/2:Math.PI/2),addr:'Akatsuki, '+(vert?AK_NAMES.ns:AK_NAMES.ew)[i]+' '+(1+Math.floor(Math.random()*40))}; }
+  return null; }
 function startCourierJob(){ if(suspended()){ toast('Patente sospesa','Niente lavori finché non te la restituiscono'); return; } if(!DEPOT){ toast('Deposito non trovato',''); return; }
   job={type:'corriere',phase:'deposito',parcels:[],integ:1}; toast('Corriere Hakobu','Vai al deposito (D sulla mappa) con il furgone e carica i pacchi'); }
 function loadParcels(){ if(CAR.id!=='furgone'){ toast('Serve il furgone','Scegli il Mikado Hakobu in Opzioni → Auto'); return; } if(suspended()){ toast('Patente sospesa',''); return; }
   if(!job||job.type!=='corriere') job={type:'corriere',phase:'deposito',parcels:[],integ:1};
-  const n=S.vanLoad?6:4, list=[]; for(let i=0;i<n;i++){ const sp=curbSpot(150,900,DEPOT); if(sp && !list.some(p=>Math.hypot(p.x-sp.x,p.y-sp.y)<30)) list.push(Object.assign(sp,{done:false})); }
+  const n=S.vanLoad?6:4, list=[]; for(let i=0;i<n;i++){ const sp=(i<(S.vanLoad?2:1)&&Math.random()<0.75)?akCurbSpot(null,0):curbSpot(150,900,DEPOT); if(sp && !list.some(p=>Math.hypot(p.x-sp.x,p.y-sp.y)<30)) list.push(Object.assign(sp,{done:false})); }
   job.parcels=list; job.phase='consegna'; job.integ=1; toast(list.length+' pacchi caricati','Consegnali dove vuoi, senza fretta: i colpi rovinano il carico'); }
 function startTaxiJob(){ if(suspended()){ toast('Patente sospesa','Niente lavori finché non te la restituiscono'); return; } if(!TAXI_OK.includes(CAR.id)){ toast('Serve un’auto con più posti','Kōun, Tanuki, Hayate, Raijin, Kuma o Hakobu'); return; }
   job={type:'taxi',phase:'cerca',t:2+Math.random()*4,cust:null,dest:null,comfort:100}; toast('Taxi in servizio','Aspetta la chiamata di un cliente'); }
@@ -2847,8 +2954,8 @@ function updateJob(dt){ if(!job) return; containerUpdate(dt); const spd=Math.hyp
         toast('Consegnato a '+p.addr, yenf(pay)+' · carico '+Math.round(job.integ*100)+'%'+(left?' · ne restano '+left:'')); if(!left){ job.phase='deposito'; setTimeout(()=>toast('Furgone vuoto','Torna al deposito per altri pacchi, o termina il lavoro dal menu Lavori'),2400); } } }
   }
   if(job.type==='taxi'){
-    if(job.phase==='cerca'){ job.t-=dt; if(job.t<=0){ const sp=curbSpot(60,350,car); if(sp){ job.cust=sp; job.phase='pickup'; toast('Nuovo cliente','Ti aspetta in '+sp.addr); } else job.t=2; } }
-    else if(job.phase==='pickup'){ if(stopped && Math.hypot(job.cust.x-car.x,job.cust.y-car.y)<9){ const d=curbSpot(250,800,job.cust); if(d){ job.dest=d; job.phase='ride'; job.comfort=100; toast('Cliente a bordo','Portalo a '+d.addr+' · guida dolce per la mancia'); } } }
+    if(job.phase==='cerca'){ job.t-=dt; if(job.t<=0){ const sp=inAk(car)?akCurbSpot(car,40):curbSpot(60,350,car); if(sp){ job.cust=sp; job.phase='pickup'; toast('Nuovo cliente','Ti aspetta in '+sp.addr); } else job.t=2; } }
+    else if(job.phase==='pickup'){ if(stopped && Math.hypot(job.cust.x-car.x,job.cust.y-car.y)<9){ const d=inAk(job.cust)?(Math.random()<0.25?curbSpot(0,99999,{x:120,y:-300}):akCurbSpot(job.cust,140)):(Math.random()<0.12?akCurbSpot(null,0):curbSpot(250,800,job.cust)); if(d){ job.dest=d; job.phase='ride'; job.comfort=100; toast('Cliente a bordo','Portalo a '+d.addr+' · guida dolce per la mancia'); } } }
     else if(job.phase==='ride'){
       if(econ.g>0.5) job.comfort=Math.max(0,job.comfort-(econ.g-0.5)*45*dt);
       const lim=limitAt(car.x,car.y); if(lim && spd*3.6>lim+15) job.comfort=Math.max(0,job.comfort-4*dt);
@@ -2869,7 +2976,7 @@ function jobLine(){ if(!job) return null; const t=jobTarget(), dist=t?Math.round
 function interaction(){ if(onFoot) return lifeInteraction(); if(Math.hypot(car.vx,car.vy)>=3) return null;
   if(inZone(PORT.crane) && (!job||(job.type==='container'&&job.phase==='carica'))) return {t:'Carica il container',fn:loadContainer};
   if(inGarageZone()) return {t:'Entra nel garage',fn:openGarage};
-  if(inZone(GASZ)){ const c=fuelCost(); if(c>=50) return {t:'Fai il pieno · '+(freeMoney()?'gratis':yenf(c)),fn:refuel}; }
+  if(inZone(GASZ)||inZone(AKZ.gas)){ const c=fuelCost(); if(c>=50) return {t:'Fai il pieno · '+(freeMoney()?'gratis':yenf(c)),fn:refuel}; }
   if(inZone(DEPOT) && (!job||job.type==='corriere') && !(job&&job.phase==='consegna')) return {t:'Carica i pacchi',fn:loadParcels};
   return lifeInteraction(); }
 function doInteract(){ const it=interaction(); if(it&&it.fn) it.fn(); }
@@ -2921,7 +3028,7 @@ function newDay(){ S.day=(S.day||0)+1; const L=license(); yukiNewDay();
   if(!S.offToday && L.points<20 && !suspended()){ L.points=Math.min(20,L.points+2); toast('Giornata pulita','+2 punti patente'); }
   storyEvent('cleanday',{clean:!S.offToday});
   S.offToday=false;
-  if(!S.freeMode && S.day%7===0 && !freeMoney()){ const r=payFine(RENT); setTimeout(()=>toast('Affitto della casa',yenf(RENT)+(r==='debito'?' · finito nel debito':' · pagato')),4800); }
+  if(!S.freeMode && S.day%7===0 && !freeMoney()){ const r=payFine(rentNow()); setTimeout(()=>toast('Affitto della casa',yenf(rentNow())+(r==='debito'?' · finito nel debito':' · pagato')),4800); }
   if(S.economy==='realistica' && !freeMoney()){ const c=DAILY[CAR.id]||8000; const r=payFine(c); setTimeout(()=>toast('Nuovo giorno','Assicurazione, bollo e parcheggio '+yenf(c)+(r==='debito'?' · finiti nel debito':'')),2400); }
   saveSettings(); }
 
@@ -3065,7 +3172,7 @@ function renderWaypoint(tn){ const chip=$('#wpChip'); const w=started?S.wp:null;
   const km=v=>v<1000?Math.round(v/10)*10+' m':(v/1000).toFixed(1).replace('.',',')+' km', mins=NAV.ok?Math.max(1,Math.round(NAV.time/60)):0;
   if(chip){ chip.hidden=inGarage; chip.innerHTML='Punto <i>'+km(dd)+(NAV.ok&&!onFoot?' · '+mins+' min':'')+'</i><b>'+WPARR[k]+'</b>'; } }
 function navFor(){ const w=S.wp; NAV.for=w; if(!w) return; const r=navSolve(w.x,w.y); NAV.offRoad=r.off>12; return r; }
-function mapMarks(){ const m=[]; if(GASZ) m.push({x:GASZ.x,y:GASZ.y,c:'#3fa3ff',l:'B'}); if(DEPOT) m.push({x:DEPOT.x,y:DEPOT.y,c:'#46c98b',l:'D'}); if(GZ) m.push({x:(GZ.zone.x0+GZ.zone.x1)/2,y:(GZ.zone.y0+GZ.zone.y1)/2,c:'#f08c3a',l:'G'});
+function mapMarks(){ const m=[]; if(GASZ) m.push({x:GASZ.x,y:GASZ.y,c:'#3fa3ff',l:'B'}); m.push({x:AKZ.gas.x,y:AKZ.gas.y,c:'#3fa3ff',l:'B'},{x:(AKZ.garage.zone.x0+AKZ.garage.zone.x1)/2,y:AKZ.garage.zone.y1,c:'#f08c3a',l:'G'}); if(DEPOT) m.push({x:DEPOT.x,y:DEPOT.y,c:'#46c98b',l:'D'}); if(GZ) m.push({x:(GZ.zone.x0+GZ.zone.x1)/2,y:(GZ.zone.y0+GZ.zone.y1)/2,c:'#f08c3a',l:'G'});
   if(job&&job.type==='corriere'&&job.phase==='consegna') for(const p of job.parcels) if(!p.done) m.push({x:p.x,y:p.y,c:'#ffb30f',l:'',small:true});
   lifeMarks(m); raceMarks(m); stationMarks(m); const t=jobTarget(); if(t) m.push({x:t.x,y:t.y,c:'#ffb30f',l:'',main:true}); if(S.wp) m.push({x:S.wp.x,y:S.wp.y,c:'#e04cff',l:'P',wp:true}); return m; }
 function drawMarks(x,toPx,big){ try{ mpMarks(x,toPx,big); }catch(e){} for(const k of mapMarks()){ let [px,py]=toPx(k.x,k.y); let edge=false;
@@ -3079,9 +3186,16 @@ const PRICE={kei:600000,hayate:2400000,rally:3200000,formula:25000000,supercar:1
 const RENT=45000;
 const nearLot=(px,py,skip)=>{ let best=null,bd=1e9; for(const p of PARKINGS){ if(skip.includes(p)) continue; const d=Math.hypot((p.x0+p.x1)/2-px,(p.y0+p.y1)/2-py); if(d<bd){bd=d;best=p;} } return best; };
 const lotZone=p=>p?{x0:p.x0,x1:p.x1,y0:p.y0,y1:p.y1,x:(p.x0+p.x1)/2,y:(p.y0+p.y1)/2,front:p.front,lot:p}:null;
-const HOMEZ=lotZone(nearLot(-89,-232,[DEPOT&&DEPOT.lot].filter(Boolean)));
+const HOMEZ_H=lotZone(nearLot(-89,-232,[DEPOT&&DEPOT.lot].filter(Boolean))); let HOMEZ=HOMEZ_H;
 const DEALERZ=lotZone(nearLot(227,-97,[DEPOT&&DEPOT.lot,HOMEZ&&HOMEZ.lot].filter(Boolean)));
 const KONBINI=SPECIAL.filter(s=>s.type==='konbini').map(s=>{ const r=s.r; return s.front==='n'?{x0:r.x0,x1:r.x1,y0:r.y1,y1:r.y1+6,x:(r.x0+r.x1)/2,y:r.y1+3}:{x0:r.x0,x1:r.x1,y0:r.y0-6,y1:r.y0,x:(r.x0+r.x1)/2,y:r.y0-3}; });
+const AKZ=(()=>{ const P=AKA.special, g=P.gas, ga=P.garage, k=P.konbini, d=P.dealer, h=P.home;
+  return {gas:{x0:g.x0+3,x1:g.x1-3,y0:g.y0+10,y1:g.y1-1,x:(g.x0+g.x1)/2,y:g.y0+17}, garage:{zone:{x0:ga.x0+5,x1:ga.x0+28,y0:ga.y1,y1:ga.y1+3.5}},
+    konbini:{x0:k.x0+1,x1:k.x1-1,y0:k.y1,y1:k.y1+4,x:(k.x0+k.x1)/2,y:k.y1+2}, dealer:{x0:d.x0,x1:d.x0+18,y0:d.y0+0.5,y1:d.y1-0.5,x:d.x0+9,y:(d.y0+d.y1)/2,front:'n'},
+    home:{x0:h.x0+14,x1:h.x0+26,y0:h.y1-12,y1:h.y1,x:h.x0+20,y:h.y1-6,front:'n'}}; })();
+KONBINI.push(AKZ.konbini);
+const RENT_AK=62000; function rentNow(){ return S.homeAk?RENT_AK:RENT; }
+function otherHome(){ return S.freeMode?null:(S.homeAk?HOMEZ_H:AKZ.home); }
 const inZoneP=(z,p)=>!!z && p.x>z.x0-1&&p.x<z.x1+1&&p.y>z.y0-1&&p.y<z.y1+1;
 function parkPose(z){ // a free bay at the back of a lot, facing the road
   const back = z.front==='n' ? z.y0+4 : z.y1-4; return {x:z.x, y:back, h:z.front==='n'?Math.PI/2:-Math.PI/2}; }
@@ -3203,10 +3317,14 @@ function lifeInteraction(){
     if(nearCar()) return {t:'Sali in auto',fn:()=>setFoot(false),k:'exit'};
     for(const z of KONBINI) if(inZoneP(z,p)) return {t:'Entra nel konbini',fn:()=>openShop('konbini')};
     if(inZoneP(HOMEZ,p)) return {t:'Entra in casa',fn:()=>openShop('casa')};
+    { const oh=otherHome(); if(oh&&inZoneP(oh,p)) return {t:S.homeAk?'Residenza Hoshi: torna ad abitare qui':'Machiya in affitto: visita',fn:()=>openShop('trasloco')}; }
+    if(inZoneP(AKZ.dealer,p)) return {t:'Entra da Kyūsha Akatsuki',fn:()=>openShop('dealer2')};
     if(inZoneP(DEALERZ,p)) return {t:'Entra in concessionaria',fn:()=>openShop('dealer')};
     return null; }
   if(Math.hypot(car.vx,car.vy)>=3) return null;
   if(inZoneP(HOMEZ,car) && !S.freeMode) return {t:'Garage di casa',fn:()=>openShop('casa')};
+  { const oh=otherHome(); if(oh&&inZoneP(oh,car)) return {t:S.homeAk?'Residenza Hoshi: torna ad abitare qui':'Machiya in affitto: visita',fn:()=>openShop('trasloco')}; }
+  if(inZoneP(AKZ.dealer,car)) return {t:'Kyūsha Akatsuki · auto d’epoca',fn:()=>openShop('dealer2')};
   if(inZoneP(DEALERZ,car)) return {t:'Concessionaria Mikado Motors',fn:()=>openShop('dealer')};
   return null; }
 
@@ -3222,17 +3340,27 @@ function renderShop(){ const el=$('#shopBody'), t=$('#shopTitle'); const fr=free
   if(shopOpen==='konbini'){ t.textContent='Konbini · コンビニ';
     h+=`<p class="gnote">Saldo ${fr?'∞':yenf(S.money)}</p><div class="jobs">`+KONBINI_ITEMS.map(([k,n,p])=>`<div class="jobcard"><div><div class="t">${n}</div></div><button class="btn" type="button" data-buy="${k}">${pr(p)}</button></div>`).join('')+'</div>'; }
   if(shopOpen==='yuki'){ t.textContent='Yuki'; h+=yukiShopHTML(); }
-  if(shopOpen==='casa'){ t.textContent='Casa · Residenza Hoshi';
+  if(shopOpen==='casa'){ t.textContent=S.homeAk?'Casa · Machiya di Akatsuki':'Casa · Residenza Hoshi';
     if(yukiVisibleAtHome()&&!onFoot) h+=`<div class="btns"><button class="btn pri" type="button" data-yk="open">Yuki è qui fuori: passa a prenderla</button></div>`; else if(yukiOn()&&yukiSchedule()!=='home'&&!yk().date) h+=`<p class="gnote">${yukiSchedule()==='work'?'Yuki è al lavoro fino alle 17:30.':'Yuki dorme.'}</p>`;
     const next=7-((S.day||0)%7);
-    h+=`<p class="gnote">Appartamento in affitto: ${yenf(RENT)} ogni 7 giorni di gioco, il prossimo tra ${next} ${next===1?'giorno':'giorni'}. Il parcheggio qui davanti tiene le tue auto.</p>`;
+    h+=`<p class="gnote">${S.homeAk?'Machiya in affitto':'Appartamento in affitto'}: ${yenf(rentNow())} ogni 7 giorni di gioco, il prossimo tra ${next} ${next===1?'giorno':'giorni'}. Il parcheggio qui davanti tiene le tue auto.</p>`;
     h+=`<div class="btns"><button class="btn pri" type="button" data-home="sleep">Dormi fino alle 7:00</button></div>`;
     h+='<div class="sect">Le tue auto</div><div class="jobs">'+S.ownedCars.map(id=>{ const m=MODELS[id], s=(S.carState||{})[id], fuel=s?Math.round(s.fuel/m.fuelMax*100):80, rc=storedRepairCost(id);
       return `<div class="jobcard"><div><div class="t">${m.name}${id===CAR.id?' · in uso':''}</div><div class="d">${m.cat} · benzina ${fuel}%${rc?' · danni '+yenf(rc):' · in ordine'}</div></div>${id===CAR.id?'':`<button class="btn" type="button" data-take="${id}">Prendi</button>`}</div>`; }).join('')+'</div>'; }
+  if(shopOpen==='trasloco'){ const toAk=!S.homeAk; t.textContent=toAk?'Machiya di Akatsuki · 町家':'Residenza Hoshi';
+    h+=toAk?`<p class="gnote">Una casa in legno di due piani nel centro storico, con il cortile per l’auto e il fiume a due passi. Affitto ${yenf(RENT_AK)} ogni 7 giorni di gioco (l’appartamento di Hoshigaoka costa ${yenf(RENT)}).</p><p class="gnote">Se ti trasferisci, le tue auto vengono con te e lasci l’appartamento di Hoshigaoka. Puoi sempre tornare indietro.</p>`
+      :`<p class="gnote">Il tuo vecchio appartamento a Hoshigaoka è ancora libero: ${yenf(RENT)} ogni 7 giorni di gioco invece di ${yenf(RENT_AK)}. Le auto vengono con te.</p>`;
+    h+=`<div class="btns"><button class="btn pri" type="button" data-home="move">${toAk?'Affitta e trasferisciti qui':'Torna ad abitare qui'}</button></div>`; }
+  if(shopOpen==='dealer2'){ t.textContent='Kyūsha Akatsuki · 旧車';
+    h+=`<p class="gnote">Auto d’epoca restaurate, solo qui. Saldo ${fr?'∞':yenf(S.money)}${S.freeMode?' · Modalità libera: tutte le auto sono già tue.':'. Si rivendono al 60% del prezzo, meno le riparazioni.'}</p><div class="jobs">`;
+    h+=Object.values(MODELS).filter(m=>m.vintage).map(m=>{ const own=owns(m.id), sell=Math.max(0,Math.round(PRICE[m.id]*0.6-storedRepairCost(m.id)));
+      let btn=''; if(S.freeMode) btn=''; else if(!own) btn=`<button class="btn pri" type="button" data-d2buy="${m.id}">Compra · ${pr(PRICE[m.id])}</button>`;
+      else if(m.id!==CAR.id && S.ownedCars.length>1) btn=`<button class="btn" type="button" data-dsell="${m.id}">Vendi · ${yenf(sell)}</button>`; else btn='<span class="d">tua'+(m.id===CAR.id?', in uso':'')+'</span>';
+      return `<div class="jobcard"><div><div class="t">${m.name}</div><div class="d">${m.cat} · ${m.specs[1][1]} · ${m.line}</div></div>${btn}</div>`; }).join('')+'</div>'; }
   if(shopOpen==='dealer'){ t.textContent='Mikado Motors · 中古車';
     h+=`<p class="gnote">Saldo ${fr?'∞':yenf(S.money)}${S.freeMode?' · Modalità libera: tutte le auto sono già tue.':'. Le auto usate si rivendono al 60% del prezzo, meno le riparazioni da fare.'}</p><div class="jobs">`;
-    h+=Object.values(MODELS).map(m=>{ const own=owns(m.id), sell=Math.max(0,Math.round(PRICE[m.id]*0.6-storedRepairCost(m.id)));
-      let btn=''; if(S.freeMode) btn=''; else if(!own) btn=`<button class="btn pri" type="button" data-dbuy="${m.id}">Compra · ${pr(PRICE[m.id])}</button>`;
+    h+=Object.values(MODELS).filter(m=>!m.vintage||owns(m.id)).map(m=>{ const own=owns(m.id), sell=Math.max(0,Math.round(PRICE[m.id]*0.6-storedRepairCost(m.id)));
+      let btn=''; if(S.freeMode) btn=''; else if(!own&&!m.vintage) btn=`<button class="btn pri" type="button" data-dbuy="${m.id}">Compra · ${pr(PRICE[m.id])}</button>`;
       else if(m.id!==CAR.id && S.ownedCars.length>1) btn=`<button class="btn" type="button" data-dsell="${m.id}">Vendi · ${yenf(sell)}</button>`; else btn='<span class="d">tua'+(m.id===CAR.id?', in uso':'')+'</span>';
       return `<div class="jobcard"><div><div class="t">${m.name}</div><div class="d">${m.cat} · ${m.specs[1][1]} · ${m.line}</div></div>${btn}</div>`; }).join('')+'</div>'; }
   el.innerHTML=h; }
@@ -3245,6 +3373,8 @@ function shopClick(e){ const b=e.target.closest('button'); if(!b) return;
   if(b.dataset.start){ shopOpen=null; $('#shop').hidden=true; startRace(b.dataset.start,+(b.dataset.bet||0)); focusGame(); return; }
   if(b.dataset.buy){ const it=KONBINI_ITEMS.find(i=>i[0]===b.dataset.buy); if(spend(it[2])){ if(it[4]){ S.inv=S.inv||{}; S.inv[it[0]]=(S.inv[it[0]]||0)+1; saveSettings(); } else S.stats.snacks=(S.stats.snacks||0)+1; toast(it[1],it[3]); renderShop(); } }
   if(b.dataset.home==='sleep'){ if(yukiOn()&&yk().date) endDate(true); const crosses=world.time>=7; world.time=7; if(crosses) newDay(); saveCarState(); saveSettings(); closeShop(); toast('Buongiorno','Sono le 7:00 · partita salvata'); }
+  if(b.dataset.home==='move'){ if(shopBlocked&&shopBlocked()) return; S.homeAk=!S.homeAk; HOMEZ=S.homeAk?AKZ.home:HOMEZ_H; saveSettings(); closeShop(); toast(S.homeAk?'Benvenuto nella machiya':'Di nuovo a Hoshigaoka',S.homeAk?'Casa nuova ad Akatsuki · affitto '+yenf(RENT_AK)+' a settimana':'Casa · Residenza Hoshi'); return; }
+  if(b.dataset.d2buy){ const id=b.dataset.d2buy; if(shopBlocked()) return; if(!spend(PRICE[id])) return; S.ownedCars.push(id); if(S.carState) delete S.carState[id]; saveSettings(); toast('Hai comprato la '+MODELS[id].name,'Ti aspetta nel cortile'); takeCar(id,AKZ.dealer); closeShop(); }
   if(b.dataset.take){ takeCar(b.dataset.take,HOMEZ); closeShop(); toast(CAR.name,'Presa dal parcheggio di casa'); }
   if(b.dataset.dbuy){ const id=b.dataset.dbuy; if(shopBlocked()) return; if(!spend(PRICE[id])) return; S.ownedCars.push(id); if(S.carState) delete S.carState[id]; saveSettings(); toast('Hai comprato la '+MODELS[id].name,'La trovi qui fuori'); takeCar(id,DEALERZ); closeShop(); }
   if(b.dataset.dsell){ const id=b.dataset.dsell, v=Math.max(0,Math.round(PRICE[id]*0.6-storedRepairCost(id))); S.ownedCars=S.ownedCars.filter(c=>c!==id); if(S.carState) delete S.carState[id]; delete S.tune[id]; delete (S.owned||{})[id]; earn(v); toast('Venduta la '+MODELS[id].name,yenf(v)); renderShop(); }
@@ -3256,9 +3386,9 @@ function initLifeVisuals(){
     const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.08,0.08,4.2,8),new THREE.MeshStandardMaterial({color:C(0x3a3f46)})); pole.position.set(z.x+3,2.1,-fy); scene.add(pole); };
   signAt(DEALERZ,'MIKADO MOTORS','Auto nuove e usate · 中古車','#d42a1e'); signAt(HOMEZ,'RESIDENZA HOSHI','Parcheggio residenti · 駐車場','#c78bff');
   const mat=c=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:0.22,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,fog:false});
-  for(const [z,c] of [[HOMEZ,0xc78bff],[DEALERZ,0xff6a5a],...KONBINI.map(k=>[k,0xffffff])]){ if(!z) continue; const b=new THREE.Mesh(new THREE.CylinderGeometry(0.6,0.6,6,12,1,true).translate(0,3,0),mat(c)); b.position.set(z.x,hAt(z.x,z.y),-z.y); if(c===0xffffff) b.material.opacity=0.1; scene.add(b); }
+  for(const [z,c] of [[HOMEZ,0xc78bff],[DEALERZ,0xff6a5a],[AKZ.home,0xc78bff],[AKZ.dealer,0xff6a5a],...KONBINI.map(k=>[k,0xffffff])]){ if(!z) continue; const b=new THREE.Mesh(new THREE.CylinderGeometry(0.6,0.6,6,12,1,true).translate(0,3,0),mat(c)); b.position.set(z.x,hAt(z.x,z.y),-z.y); if(c===0xffffff) b.material.opacity=0.1; scene.add(b); }
 }
-function lifeMarks(m){ if(HOMEZ) m.push({x:HOMEZ.x,y:HOMEZ.y,c:'#c78bff',l:'C'}); if(yukiOn()&&(yk().state==='follow'||yukiVisibleAtHome())){ const s=yk().state==='follow'?YP:yukiHomeSpot(); m.push({x:s.x+(yk().state==='follow'?0:3),y:s.y,c:'#e04c8a',l:'Y'}); } if(DEALERZ) m.push({x:DEALERZ.x,y:DEALERZ.y,c:'#ff6a5a',l:'M'}); for(const k of KONBINI) m.push({x:k.x,y:k.y,c:'#ff9ec7',l:'K'}); return m; }
+function lifeMarks(m){ if(HOMEZ) m.push({x:HOMEZ.x,y:HOMEZ.y,c:'#c78bff',l:'C'}); if(yukiOn()&&(yk().state==='follow'||yukiVisibleAtHome())){ const s=yk().state==='follow'?YP:yukiHomeSpot(); m.push({x:s.x+(yk().state==='follow'?0:3),y:s.y,c:'#e04c8a',l:'Y'}); } if(DEALERZ) m.push({x:DEALERZ.x,y:DEALERZ.y,c:'#ff6a5a',l:'M'}); m.push({x:AKZ.dealer.x,y:AKZ.dealer.y,c:'#ff6a5a',l:'E'}); for(const k of KONBINI) m.push({x:k.x,y:k.y,c:'#ff9ec7',l:'K'}); return m; }
 // police chase the player, on foot or driving
 function chaseTgt(){ return onFoot?{x:player.x+Math.cos(player.h)*player.v*0.5,y:player.y+Math.sin(player.h)*player.v*0.5,v:Math.abs(player.v),x0:player.x,y0:player.y}:{x:car.x+car.vx*0.5,y:car.y+car.vy*0.5,v:Math.hypot(car.vx,car.vy),x0:car.x,y0:car.y}; }
 
@@ -3649,10 +3779,10 @@ function buildRoutes3D(){
     const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setAttribute('color',new THREE.Float32BufferAttribute(col,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(uvA,2)); g.setIndex(idx); g.computeVertexNormals();
     add(g,new THREE.MeshStandardMaterial({vertexColors:true,map:texGrass,roughness:1})); }
   // roads, markings, guardrails, parapets
-  for(const R of [HWY,HWY2,KIRI]){ const N=R.N-1, hw=i=>R.hwA[i];
+  for(const R of [HWY,HWY2,KIRI,AKX,CAST]){ const N=R.N-1, hw=i=>R.hwA[i];
     { const pv=R.walls==='parapet'?1.2:0; add(rib(R,0,N,i=>-hw(i)-pv,i=>hw(i)+pv,0.03,8),roadMat(R)); }
     add(rib(R,0,N,i=>-hw(i)+0.15,i=>-hw(i)+0.3,0.045,8),white); add(rib(R,0,N,i=>hw(i)-0.3,i=>hw(i)-0.15,0.045,8),white);
-    if(R===KIRI){ add(rib(R,0,N,-0.2,-0.08,0.045,8,i=>R.hwA[i]<5),yellow); add(rib(R,0,N,0.08,0.2,0.045,8,i=>R.hwA[i]<5),yellow);
+    if(R===KIRI||R===CAST){ add(rib(R,0,N,-0.2,-0.08,0.045,8,i=>R.hwA[i]<5),yellow); add(rib(R,0,N,0.08,0.2,0.045,8,i=>R.hwA[i]<5),yellow);
       for(const sd of [1,-1]){ const o=i=>sd*(hw(i)+1.2); add(wallRibP(R,0,N,o,i=>R.el[i]+0.42,i=>R.el[i]+0.76,i=>!insideOther(R,R.px[i]+R.nx[i]*o(i),R.py[i]+R.ny[i]*o(i))),steel); }
       const pg=new THREE.BoxGeometry(0.12,0.8,0.12); const np=Math.floor(N/2); const posts=new THREE.InstancedMesh(pg,steel,np*2); const m4=new THREE.Matrix4(); let c=0;
       for(let i=0;i<N;i+=2) for(const s of [1,-1]){ const o=s*(hw(i)+1.32); if(insideOther(R,R.px[i]+R.nx[i]*o,R.py[i]+R.ny[i]*o)) continue; m4.makeTranslation(R.px[i]+R.nx[i]*o,R.el[i]+0.4,-(R.py[i]+R.ny[i]*o)); if(c<np*2) posts.setMatrixAt(c++,m4); }
@@ -3685,7 +3815,7 @@ function buildRoutes3D(){
       const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,2.4,6),steel); pole.position.set(m.position.x,KIRI.el[i]+1.2,m.position.z); grp.add(pole); };
     sign('霧峠 PASSO KIRI','Vetta · 標高 812 m',KIRI.N-30,1); sign('PASSO KIRI 霧峠','Strada di montagna · 9 tornanti',8,-1); }
 }
-function updateKiriLOD(){ if(!kiriDetail) return; const d=Math.hypot(camera.position.x-690,-camera.position.z+320); kiriDetail.visible=d<700; }
+function updateKiriLOD(){ if(!kiriDetail) return; const d=Math.hypot(camera.position.x-690,-camera.position.z+320); kiriDetail.visible=d<700||Math.hypot(camera.position.x-1220,-camera.position.z+470)<560; }
 
 /* ---------- toll ---------- */
 const tollSt={s:null};
@@ -3749,7 +3879,7 @@ function buildWorld2(){
   const add=(g,m)=>{ const o=new THREE.Mesh(g,m); o.receiveShadow=true; grp.add(o); return o; };
   const wallFree=(R,o)=>i=>!insideOther(R,R.px[i]+R.nx[i]*o(i),R.py[i]+R.ny[i]*o(i));
   // country roads and the road to Suzaku
-  for(const R of [COUNTRY,SUZROAD]){ const N=R.N-1, hw=i=>R.hwA[i]; add(ribP(R,0,N,i=>-hw(i),hw,0.03,8),roadMat(R)); add(ribP(R,0,N,i=>-hw(i)+0.15,i=>-hw(i)+0.28,0.045,8),white); add(ribP(R,0,N,i=>hw(i)-0.28,i=>hw(i)-0.15,0.045,8),white);
+  for(const R of [COUNTRY,SUZROAD,STA]){ const N=R.N-1, hw=i=>R.hwA[i]; add(ribP(R,0,N,i=>-hw(i),hw,0.03,8),roadMat(R)); add(ribP(R,0,N,i=>-hw(i)+0.15,i=>-hw(i)+0.28,0.045,8),white); add(ribP(R,0,N,i=>hw(i)-0.28,i=>hw(i)-0.15,0.045,8),white);
     add(ribP(R,0,N,-0.06,0.06,0.045,8,i=>Math.floor(i*R.ds/5)%2===0),white);
     const posts=new THREE.InstancedMesh(new THREE.BoxGeometry(0.12,0.9,0.12),wood,Math.ceil(R.N/3)*2); let c=0; const m4=new THREE.Matrix4();
     for(let i=2;i<R.N;i+=3) for(const s of [1,-1]){ const o=s*(hw(i)+1.4), x=R.px[i]+R.nx[i]*o, y=R.py[i]+R.ny[i]*o; if(insideOther(R,x,y)||!clearOfRoads(x,y,0.1)) continue; m4.makeTranslation(x,0.45,-y); posts.setMatrixAt(c++,m4); } posts.count=c; grp.add(posts); }
@@ -3800,7 +3930,7 @@ function buildWorld2(){
 }
 
 /* ---------- light traffic on the expressways and country roads ---------- */
-const RT_ROUTES=[[HWY,2],[HWY2,3],[COUNTRY,2],[SUZROAD,1]];
+const RT_ROUTES=[[HWY,2],[HWY2,3],[COUNTRY,2],[SUZROAD,1],[AKX,2],[STA,1],[AKT1,2],[AKT2,2]];
 function rtCount(){ return {spento:0,leggero:0.6,normale:1,punta:1.6}[S.traffic]||0; }
 function rtLane(R,dir,lane){ const hw=R.hw; return dir*(R.hw>5?(lane?hw*0.72:hw*0.25):hw*0.45); }
 function spawnRouteTraffic(){ const k=rtCount(); if(!k) return; const types=['sedan','sedan','kei','truck','taxi'];
@@ -3829,7 +3959,7 @@ function containerUpdate(dt){ if(!job||job.type!=='container'||job.phase!=='cons
     S.vanLoad=job.prevLoad; applyTuneLive(); job={type:'container',phase:'carica',integ:1}; } }
 
 /* ---------- stations, flags, races, story ---------- */
-STATIONS.push({id:'porto',name:'Porto di Minato',z:1,x:300,y:-712,h:Math.PI},{id:'campagna',name:'Campagna · villaggio',z:1,x:-470,y:-161.5,h:Math.PI},{id:'suzaku',name:'Circuito Suzaku',z:1,x:-427,y:290,h:Math.PI/2});
+STATIONS.push({id:'akatsuki',name:'Akatsuki',z:2,x:1030,y:-696.5,h:0},{id:'porto',name:'Porto di Minato',z:1,x:300,y:-712,h:Math.PI},{id:'campagna',name:'Campagna · villaggio',z:1,x:-470,y:-161.5,h:Math.PI},{id:'suzaku',name:'Circuito Suzaku',z:1,x:-427,y:290,h:Math.PI/2});
 FLAGS.porto={x:60,y:-713,r:10}; FLAGS.rally2={x:RALLY.px[3],y:RALLY.py[3],r:9}; FLAGS.suzaku={x:-520,y:326,r:11};
 const PORT_NODES=[{x:60,y:-715},{x:283,y:-715},{x:283,y:-858},{x:123,y:-858},{x:123,y:-800},{x:403,y:-800},{x:403,y:-893},{x:83,y:-893}];
 RACES.push(
@@ -3837,7 +3967,17 @@ RACES.push(
   {id:'rally2',type:'hillclimb',name:'Prova di Hatake',desc:'Rally in campagna su ghiaia e fango, a cronometro contro 5 piloti, con le note del navigatore.',fee:5000,prize:[60000,30000,15000],flag:'rally2',legal:true,route:'rally',dir:1},
   {id:'portdrag',type:'drag',name:'Drag del porto',desc:'400 m sul viale del terminal, contro un avversario, con partenza al semaforo.',fee:4000,prize:[35000],flag:'porto',legal:true,strip:{x:30,y:-715,dx:1,dy:0}},
   {id:'portnight',type:'clandestina',name:'Notte al porto',desc:'Solo di notte, tra i container contro 2 avversari. Puntata doppia se vinci.',fee:0,bets:[20000,50000,100000],prize:[25000],opp:2,flag:'porto',legal:false,nodes:PORT_NODES});
-function routeOf(id){ return {kiri:KIRI,rally:RALLY,suzaku:SUZAKU}[id]; }
+
+FLAGS.akatsuki={x:1232,y:-704,r:10}; FLAGS.akx=(()=>{ const i=AKX.N-6; return {x:AKX.px[i],y:AKX.py[i],r:10}; })(); FLAGS.akcastle=(()=>{ const i=CAST.N-10; return {x:CAST.px[i],y:CAST.py[i],r:11}; })();
+const AK_RIVER_NODES=[{x:1250,y:-905},{x:1336,y:-905},{x:1336,y:-790},{x:1294,y:-790},{x:1294,y:-700},{x:1336,y:-700},{x:1336,y:-620},{x:1294,y:-620},{x:1294,y:-572}];
+const AK_NIGHT_NODES=[{x:1240,y:-700},{x:1336,y:-700},{x:1336,y:-620},{x:1100,y:-620},{x:1100,y:-835},{x:1250,y:-835},{x:1250,y:-745}];
+RACES.push(
+  {id:'akwangan',type:'touge',name:'Sfida della galleria',desc:'Uno contro uno sull’autostrada Akatsuki: dalla città, dentro la galleria e giù dal viadotto fino all’incrocio con la Minato. Vince chi arriva primo.',fee:6000,prize:[70000],opp:1,flag:'akx',legal:true,route:'akx',dir:-1},
+  {id:'akriver',type:'sprint',name:'Sprint del fiume',desc:'Lungo gli argini e sopra quattro ponti, da mare fino alla salita del castello, contro 3 avversari. Curve a novanta gradi.',fee:4000,prize:[45000,22000,11000],opp:3,flag:'akatsuki',legal:true,nodes:AK_RIVER_NODES},
+  {id:'aknight',type:'clandestina',name:'Lanterne di Akatsuki',desc:'Solo di notte, nei vicoli tra i templi contro 2 avversari. Puntata doppia se vinci.',fee:0,bets:[20000,50000,100000],prize:[25000],opp:2,flag:'akatsuki',legal:false,nodes:AK_NIGHT_NODES},
+  {id:'akdrift',type:'drift',name:'Drift del castello',desc:'In discesa dal castello: punti per angolo, velocità e durata delle derapate nei tornanti. Bronzo 1.500, argento 3.000, oro 5.500 punti.',fee:3000,medals:[1500,3000,5500],prize:[15000,30000,50000],flag:'akcastle',legal:true,route:'cast',dir:-1});
+CHARS.sora={name:'Sora Kagami',role:'regina dei vicoli di Akatsuki',skin:'#f0cfae',hair:'#3a1e14',top:'#6b2a4a',hat:'lunghi',col:'#d9648f'};
+function routeOf(id){ return {kiri:KIRI,rally:RALLY,suzaku:SUZAKU,akx:AKX,cast:CAST,sta:STA}[id]; }
 function loopPath(R){ return {N:R.N,px:R.px,py:R.py,tx:R.tx,ty:R.ty,nx:R.nx,ny:R.ny,curv:R.curv,cum:R.cum,L:R.L,closed:true,hw:R.hw-1.2,surf:null,track:true,ds:R.ds,R}; }
 CHAPTERS[7]='Il porto di Minato';
 MISSIONS.push(
@@ -5038,6 +5178,55 @@ const NCD={
       ncBox(0.075,0.065,1.5,chromeM,2.2,0.4,0); ncBox(0.075,0.07,1.52,chromeM,-2.19,0.39,0); ncBox(0.03,0.13,0.72,blackM,-2.15,0.545,0);
       for(let i=0;i<5;i++){ const t=0.12+i*0.18; ncBox(0.11,0.012,1.14-t*0.12,blackM,-0.95+(-1.72+0.95)*t,1.25+(top(-1.72)-1.25)*t+0.03,0,0,0,0.25); } } }
 };
+
+Object.assign(NCD,{
+  gt2000:{L:[-2.09,2.09],rb:0.06,rs:0.07,tum:0.02,crown:0.035,archR:0.36,zin:0.68,
+    top:[[-2.09,0.62],[-1.98,0.73],[-1.7,0.77],[-0.9,0.78],[0.25,0.78],[0.9,0.73],[1.6,0.65],[1.95,0.58],[2.09,0.50]],
+    bot:[[-2.09,0.33],[-1.85,0.19],[-1.3,0.15],[1.45,0.15],[1.85,0.19],[2.09,0.27]],
+    wid:[[-2.09,0.58],[-1.9,0.78],[-1.3,0.81],[0,0.80],[1.2,0.80],[1.8,0.72],[2.09,0.50]],
+    tubs:[[-0.95,0.62,0.22]], cabin:{xf0:0.25,xf1:-0.28,xr0:-1.78,xr1:-0.88,yr:1.16,wb:0.72,wt:0.56,roof:true,sw:[-0.9,-0.8],pillar:chromeM},
+    int:{style:'classic',seat:0x3a2216,acc:0x3a2a1c,rmax:8,vmax:240,bh:0.5,cons:0.03,knob:'wood',lever:0.2},
+    kit:{seams:[0.2,-0.85],handles:[-0.74],mirror:null,num:'67-20',plateF:[2.1,0.36],plateR:[-2.095,0.42],exhaust:[[-2.08,0.27,0.33,0.035],[-2.08,0.27,-0.33,0.035]]},
+    extras(K){ const top=K.top, wid=K.wid;
+      for(const s of [1,-1]){ ncCyl(0.085,0.05,headM,1.93,top(1.93)-0.03,s*0.56,'x',18); ncRing(0.09,0.01,chromeM,1.955,top(1.93)-0.03,s*0.56,'x');
+        ncCyl(0.05,0.03,headM,2.06,0.4,s*0.5,'x',14); ncBox(0.03,0.025,0.09,NCM.amber,2.07,0.33,s*0.58);
+        ncCyl(0.05,0.03,tailM,-2.09,0.52,s*0.55,'x',16); ncCyl(0.04,0.03,NCM.amber,-2.09,0.52,s*0.42,'x',14); ncRing(0.053,0.006,chromeM,-2.1,0.52,s*0.55,'x');
+        ncSph(chromeM,0.9,top(0.9)+0.07,s*0.62,0.05,0.03,0.04); ncBox(0.012,0.06,0.012,chromeM,0.91,top(0.9)+0.03,s*0.62);
+        ncBox(1.4,0.012,0.008,chromeM,-0.2,0.44,s*(wid(-0.2)+0.002)); }
+      ncBox(0.05,0.1,0.7,blackM,2.07,0.42,0); for(const y of [0.4,0.44]) ncBox(0.01,0.01,0.66,chromeM,2.095,y,0);
+      ncBox(0.06,0.05,1.3,chromeM,2.1,0.3,0); ncBox(0.06,0.05,1.36,chromeM,-2.1,0.34,0);
+      for(let i=0;i<6;i++){ const t=0.1+i*0.15; ncBox(0.09,0.01,0.9-t*0.1,blackM,-0.95+(-1.75+0.95)*t,1.14+(top(-1.75)-1.14)*t+0.025,0,0,0,0.3); } } },
+  s8:{L:[-1.68,1.68],rb:0.05,rs:0.06,tum:0.02,crown:0.03,archR:0.31,zin:0.6,
+    top:[[-1.68,0.58],[-1.58,0.69],[-1.3,0.73],[-0.6,0.74],[0.45,0.74],[0.9,0.71],[1.4,0.64],[1.6,0.56],[1.68,0.50]],
+    bot:[[-1.68,0.31],[-1.5,0.18],[-1.1,0.14],[1.15,0.14],[1.5,0.18],[1.68,0.26]],
+    wid:[[-1.68,0.54],[-1.5,0.67],[-1.0,0.70],[0,0.70],[1.0,0.70],[1.45,0.64],[1.68,0.48]],
+    tubs:[[-0.62,0.56,0.2]], cabin:{xf0:0.45,xf1:0.1,xr0:-0.7,xr1:-0.7,yr:1.04,wb:0.64,wt:0.56,roof:false},
+    int:{style:'classic',seat:0x6a2a20,acc:0x2a2a2a,rmax:10,vmax:180,bucket:false,bh:0.48,knob:'wood',lever:0.2},
+    kit:{seams:[0.42,-0.5],handles:[-0.42],mirror:[0.42,0.82,0.7],num:'66-08',plateF:[1.7,0.33],plateR:[-1.69,0.42],exhaust:[[-1.67,0.26,0.28,0.03]]},
+    extras(K){ const top=K.top;
+      for(const s of [1,-1]){ ncCyl(0.075,0.05,headM,1.57,top(1.57)-0.03,s*0.47,'x',16); ncRing(0.08,0.01,chromeM,1.595,top(1.57)-0.03,s*0.47,'x');
+        ncCyl(0.045,0.03,tailM,-1.68,0.52,s*0.45,'x',14); ncRing(0.048,0.006,chromeM,-1.69,0.52,s*0.45,'x'); ncBox(0.03,0.025,0.08,NCM.amber,1.67,0.34,s*0.48); }
+      ncSph(blackM,1.67,0.43,0,0.02,0.07,0.22);
+      ncBox(0.05,0.04,1.1,chromeM,1.7,0.3,0); ncBox(0.05,0.04,1.1,chromeM,-1.7,0.33,0);
+      ncBox(0.24,0.05,1.06,NCM.rubber,-0.85,top(-0.85)+0.025,0); } },
+  gtr72:{L:[-2.13,2.13],rb:0.05,rs:0.06,tum:0.02,crown:0.03,archR:0.38,zin:0.71,
+    top:[[-2.13,0.66],[-2.0,0.80],[-1.6,0.86],[0.3,0.86],[0.9,0.83],[1.7,0.78],[2.05,0.73],[2.13,0.68]],
+    bot:[[-2.13,0.36],[-1.9,0.24],[-1.4,0.19],[1.7,0.19],[2.0,0.24],[2.13,0.31]],
+    wid:[[-2.13,0.66],[-1.95,0.83],[-1.4,0.86],[-0.85,0.82],[0.7,0.82],[1.2,0.85],[1.6,0.85],[2.0,0.76],[2.13,0.64]],
+    tubs:[[-1.4,0.45,0.22]], cabin:{xf0:0.3,xf1:-0.2,xr0:-1.62,xr1:-0.95,yr:1.28,wb:0.74,wt:0.6,roof:true,sw:[-0.98,-0.88],pillar:chromeM},
+    int:{style:'classic',seat:0x1a1a1c,acc:0x33302c,rmax:8,vmax:240,bh:0.5,cons:0.03,knob:'wood',lever:0.2,rear:{x:-1.12,w:0.92,bh:0.42}},
+    kit:{seams:[0.28,-0.84],handles:[-0.72],mirror:null,num:'73-11',plateF:[2.2,0.4],plateR:[-2.15,0.47],exhaust:[[-2.14,0.3,-0.42,0.04]]},
+    extras(K){ const top=K.top, wid=K.wid;
+      for(const s of [1,-1]){ for(const z of [0.5,0.34]){ ncCyl(0.07,0.05,headM,2.12,0.55,s*z,'x',16); ncRing(0.075,0.008,chromeM,2.14,0.55,s*z,'x'); }
+        for(const z of [0.56,0.38]){ ncCyl(0.06,0.03,tailM,-2.135,0.58,s*z,'x',16); ncRing(0.063,0.006,chromeM,-2.15,0.58,s*z,'x'); }
+        ncBox(0.03,0.03,0.1,NCM.amber,2.14,0.36,s*0.58);
+        for(const x of [K.xfa,K.xra]) ncBox(0.95,0.06,0.05,blackM,x,0.62,s*(wid(x)+0.01));
+        ncSph(chromeM,1.0,top(1.0)+0.075,s*0.62,0.06,0.035,0.045); ncBox(0.014,0.07,0.014,chromeM,1.01,top(1.0)+0.03,s*0.62); }
+      ncBox(0.04,0.16,1.3,blackM,2.13,0.55,0); for(const y of [0.5,0.58]) ncBox(0.012,0.012,1.24,chromeM,2.155,y,0); ncBox(0.03,0.05,0.2,chromeM,2.16,0.62,0);
+      ncBox(0.07,0.06,1.5,chromeM,2.18,0.38,0); ncBox(0.07,0.06,1.52,chromeM,-2.17,0.38,0); ncBox(0.03,0.15,1.2,blackM,-2.13,0.58,0);
+      ncBox(0.12,0.03,1.3,blackM,-1.98,top(-1.98)+0.06,0,0,0,0.2);
+      for(let i=0;i<5;i++){ const t=0.12+i*0.18; ncBox(0.1,0.012,1.1-t*0.12,blackM,-0.95+(-1.62+0.95)*t,1.26+(top(-1.62)-1.26)*t+0.03,0,0,0,0.25); } } }
+});
 const NEWCARS={}; for(const id in NCD) NEWCARS[id]=()=>ncCar(NCD[id]);
 Object.assign(KITV,{roadster:{sill:0.17,hw:0.86,fx:1.9,rx:-1.9,top:0.83,wx:-1.7},hatch:{sill:0.16,hw:0.90,fx:2.05,rx:-2.05,top:1.47,wx:-1.82},muscle:{sill:0.17,hw:0.96,fx:2.32,rx:-2.32,top:0.96,wx:-2.15},
   pickup:{sill:0.33,hw:0.95,fx:2.55,rx:-2.55,top:1.08,wx:-2.4},classic:{sill:0.19,hw:0.815,fx:2.1,rx:-2.1,top:0.87,wx:-1.9}});
@@ -5045,10 +5234,14 @@ Object.assign(CARF,{roadster:0.9,hatch:1.2,muscle:1.6,pickup:1.1,classic:1.3});
 Object.assign(DAILY,{roadster:8000,hatch:11000,muscle:16000,pickup:9000,classic:7000});
 Object.assign(PRICE,{roadster:2000000,hatch:3400000,muscle:5200000,pickup:3600000,classic:2800000});
 TAXI_OK.push('hatch','muscle','pickup','classic');
+Object.assign(KITV,{gt2000:{sill:0.16,hw:0.81,fx:2.0,rx:-2.0,top:0.79,wx:-1.85},s8:{sill:0.15,hw:0.70,fx:1.6,rx:-1.6,top:0.74,wx:-1.45},gtr72:{sill:0.19,hw:0.86,fx:2.08,rx:-2.08,top:0.87,wx:-1.9}});
+Object.assign(CARF,{gt2000:1.3,s8:0.8,gtr72:1.4}); Object.assign(DAILY,{gt2000:9000,s8:5000,gtr72:9000}); Object.assign(PRICE,{gt2000:9500000,s8:1800000,gtr72:6200000});
+
 
 /* separate, detailed wheels for the five cars: tyre with rounded shoulders, deep rim, spokes, nuts, disc and caliper */
 const NCWHEEL={roadster:{style:'star',col:0xc9cdd1},hatch:{style:'ten',col:0x1c1e21,lip:0xb9bdc2,cal:0xd7261e},muscle:{style:'five',col:0x3a3d42,lip:0xd0d4d8,dish:0.045},
   pickup:{style:'off',col:0x1f2225,rim:0.6,sh:0.045},classic:{style:'eight',col:0x4a4d52,lip:0xd4d7da,rim:0.62,dish:0.065,sh:0.035}};
+Object.assign(NCWHEEL,{gt2000:{style:'eight',col:0xb9bdc2,lip:0xd4d7da,rim:0.62,dish:0.04,sh:0.035},s8:{style:'eight',col:0xd4d7da,lip:0xd4d7da,rim:0.6,dish:0.03,sh:0.03},gtr72:{style:'star',col:0x2a2c30,lip:0xd0d4d8,rim:0.64,dish:0.05,sh:0.035}});
 function buildWheelsNC(st){ const cos=tuneOf(CAR.id).cos, size=cos.rimSize||0;
   const rimM=new THREE.MeshStandardMaterial({color:C(cos.rimCol||st.col),metalness:0.85,roughness:0.3,side:THREE.DoubleSide}), lipM=st.lip&&!cos.rimCol?new THREE.MeshStandardMaterial({color:C(st.lip),metalness:1,roughness:0.18,side:THREE.DoubleSide}):rimM;
   discM=new THREE.MeshStandardMaterial({color:C(0x6d7076),metalness:0.8,roughness:0.4,emissive:C(0xff4a10),emissiveIntensity:0});
@@ -5932,7 +6125,7 @@ const ledsEl=$('#leds'); for(let i=0;i<14;i++){ const e=document.createElement('
 const leds=[...ledsEl.children];
 const mapCv=$('#map'), mapX=mapCv.getContext('2d');
 const SCOL={asfalto:'#c9ced4',bagnato:'#6fa8dc',sterrato:'#c49a6c',fango:'#7a5b3c',neve:'#ffffff'};
-const WM={x0:-900,x1:900,y0:-940,y1:640};
+const WM={x0:-900,x1:1520,y0:-960,y1:640};
 WM.w=WM.x1-WM.x0; WM.h=WM.y1-WM.y0;
 const wmp=(x,y)=>[x-WM.x0, WM.y1-y];
 WM.cv=(()=>{ const cv=document.createElement('canvas'); cv.width=WM.w; cv.height=WM.h; const x=cv.getContext('2d');
@@ -5953,9 +6146,13 @@ WM.cv=(()=>{ const cv=document.createElement('canvas'); cv.width=WM.w; cv.height
   SECTORS.forEach(sc=>{ const i0=Math.floor(sc.from*T.N), i1=Math.floor(sc.to*T.N); x.strokeStyle=SCOL[sc.surf]; x.beginPath(); for(let i=i0;i<=i1;i++){ const q=wmp(T.px[i%T.N],T.py[i%T.N]); i===i0?x.moveTo(q[0],q[1]):x.lineTo(q[0],q[1]); } x.stroke(); });
   const st=wmp(T.px[0],T.py[0]); x.fillStyle='#ffb30f'; x.fillRect(st[0]-2,st[1]-10,4,20);
   { const T0=TERR; for(let j=0;j<T0.ny;j++) for(let i=0;i<T0.nx;i++){ const hh=T0.h[j*T0.nx+i]; if(hh<1) continue; const q=wmp(T0.x0+i*T0.cs,T0.y0+j*T0.cs+T0.cs); const g=clamp(hh/130,0,1); x.fillStyle=`rgb(${Math.round(40+g*70)},${Math.round(70+g*40)},${Math.round(44+g*44)})`; x.fillRect(q[0],q[1],T0.cs,T0.cs); } }
+  { const T0=TERR2; for(let j=0;j<T0.ny;j++) for(let i=0;i<T0.nx;i++){ const hh=T0.h[j*T0.nx+i]; if(hh<1) continue; const q=wmp(T0.x0+i*T0.cs,T0.y0+j*T0.cs+T0.cs); const g=clamp(hh/130,0,1); x.fillStyle=`rgb(${Math.round(40+g*70)},${Math.round(70+g*40)},${Math.round(44+g*44)})`; x.fillRect(q[0],q[1],T0.cs,T0.cs); }
+    const A=AKA; let q=wmp(930,-935); x.fillStyle='#1d3f57'; x.fillRect(q[0],q[1],700,60); q=wmp(A.x0,A.y1); x.fillStyle='#8a929b'; x.fillRect(q[0],q[1],A.x1-A.x0,A.y1-A.y0);
+    for(const b of A.blocks){ const qb=wmp(b.x0,b.y1); x.fillStyle=b.kind&&b.kind!=='konbini'?'#e0822a':'#252b33'; if(b.kind==='temple'||b.kind==='temple2'||b.kind==='shrine') x.fillStyle='#8a3a2a'; if(b.kind==='park') x.fillStyle='#30523a'; x.fillRect(qb[0],qb[1],b.x1-b.x0,b.y1-b.y0); }
+    const rq=wmp(A.river.w0,A.y1+20); x.fillStyle='#2f6f96'; x.fillRect(rq[0],rq[1],A.river.w1-A.river.w0,A.y1-A.y0+20); for(const by of A.river.bridges){ const bq=wmp(A.river.w0-1,by+4); x.fillStyle='#8a929b'; x.fillRect(bq[0],bq[1],A.river.w1-A.river.w0+2,8); } }
   { const P0=PORT, q=wmp(P0.x0,P0.y1); x.fillStyle='#5d6268'; x.fillRect(q[0],q[1],P0.x1-P0.x0,P0.y1-P0.y0); const qw=wmp(-200,P0.y0); x.fillStyle='#1d3f57'; x.fillRect(qw[0],qw[1],900,200);
     for(const b of P0.boxes){ if(b.kind==='leg') continue; const qb=wmp(b.x0,b.y1); x.fillStyle=b.kind==='cont'?b.col:'#2b3138'; x.fillRect(qb[0],qb[1],b.x1-b.x0,b.y1-b.y0); } }
-  for(const R of ROUTES){ const wide=R.hw>5; x.lineWidth=wide?18:10; x.strokeStyle='rgba(0,0,0,.5)'; x.beginPath(); for(let i=0;i<R.N;i++){ const q=wmp(R.px[i],R.py[i]); i?x.lineTo(q[0],q[1]):x.moveTo(q[0],q[1]); } if(R.closed) x.closePath(); x.stroke();
+  for(const R of ROUTES){ if(R.town) continue; const wide=R.hw>5; x.lineWidth=wide?18:10; x.strokeStyle='rgba(0,0,0,.5)'; x.beginPath(); for(let i=0;i<R.N;i++){ const q=wmp(R.px[i],R.py[i]); i?x.lineTo(q[0],q[1]):x.moveTo(q[0],q[1]); } if(R.closed) x.closePath(); x.stroke();
     x.lineWidth=wide?13:6; x.strokeStyle=R===SUZAKU?'#c9ced4':wide?'#7fa6c9':R===RALLY?'#b08a5a':'#c9ced4'; x.stroke(); }
   return cv; })();
 function drawArrow(x,px,py,sz){ x.save(); x.translate(px,py); x.rotate(-car.h); x.fillStyle='#ffb30f'; x.strokeStyle='#0e1216'; x.lineWidth=3; x.beginPath(); x.moveTo(sz,0); x.lineTo(-sz*0.62,sz*0.62); x.lineTo(-sz*0.3,0); x.lineTo(-sz*0.62,-sz*0.62); x.closePath(); x.stroke(); x.fill(); x.restore(); }
@@ -6521,7 +6718,7 @@ function frame(now){
   try{ radioTick(dt); }catch(e){ if(!window.__rdErr){ window.__rdErr=1; console.warn('radio',e); } }
   try{ intClipTick(); }catch(e){}
   try{ naviTick(dt); }catch(e){ if(!window.__nvErr){ window.__nvErr=1; console.warn('navi',e); } }
-  updateKiriLOD(); try{ dtLOD(dt); }catch(e){}
+  updateKiriLOD(); try{ dtLOD(dt); akLOD(dt); }catch(e){}
   wsUpdate(dt); lwTick(dt); lwTraffic();
   updateCamera(dt);
   wsClampCam();
@@ -6758,6 +6955,17 @@ MISSIONS.push(
  {id:'m24',ch:8,from:'yuki',title:'Inseparabili',obj:'Porta il rapporto con Yuki a 82 (uscite, regali, messaggi)',goal:{ev:'rel',n:82},reward:{money:50000,rep:10},
   intro:[['yuki','Sai cosa mi ha detto Aiko? Che quando corri non pensi a niente, nemmeno a me.'],['yuki','Dimostrale che si sbaglia.']],
   outro:[['yuki','Ti ho guardato vincere, ti ho visto sbagliare, ti ho visto tornare a casa tardi. E sono ancora qui.'],['yuki','Inseparabili, va bene? Adesso andiamo a mangiare, offri tu.']]});
+CHAPTERS[9]='L’antica Akatsuki';
+MISSIONS.push(
+ {id:'m25',ch:9,from:'aiko',title:'La strada per Akatsuki',obj:'Vinci la Sfida della galleria (bandiera sull’autostrada Akatsuki, prima della città)',goal:{ev:'race',type:'touge',maxPos:1,id:'akwangan'},reward:{money:80000,rep:10,f:{aiko:1}},
+  intro:[['aiko','Hai mai visto Akatsuki? Città vecchia, castello, templi, e un’autostrada nuova che ci arriva passando sotto la montagna.'],['aiko','Là c’è una ragazza che non perde mai. Prima però fatti conoscere: vinci la sfida della galleria.']],
+  outro:[['aiko','In galleria si sentiva il tuo motore fino al casello. La voce è già arrivata in città.']]},
+ {id:'m26',ch:9,from:'sora',title:'Il fiume',obj:'Vinci lo Sprint del fiume (bandiera sul viale Shijō, Akatsuki)',goal:{ev:'race',type:'sprint',maxPos:1,id:'akriver'},reward:{money:90000,rep:12},
+  intro:[['sora','Sono Sora. Aiko dice che sei veloce. Qui però le strade sono strette e i ponti arrivano all’improvviso.'],['sora','Lo sprint del fiume: quattro ponti, nessun errore. Vediamo.']],
+  outro:[['sora','Non male per uno di Hoshigaoka. Ma di giorno è facile.']]},
+ {id:'m27',ch:9,from:'sora',title:'Lanterne',obj:'Vinci la corsa Lanterne di Akatsuki (di notte, bandiera sul viale Shijō)',goal:{ev:'race',type:'clandestina',maxPos:1,id:'aknight'},reward:{money:140000,rep:20},
+  intro:[['sora','Di notte, tra i templi, con le lanterne accese. È lì che si corre davvero ad Akatsuki.'],['sora','Se mi batti, la città è tua. E ti offro un tè al Kiyo-dera.']],
+  outro:[['sora','D’accordo. Hai vinto tu. Il tè lo pago io, ma la rivincita la scelgo io.'],['aiko','Ken dice che vuole vedere da vicino la Kōtetsu del magazzino Kyūsha. Io dico che te la sei meritata.']]});
 function initYuki(){ const Y=yk(); if(Y.state!=='home'){ Y.state='home'; Y.date=null; } S.inv=S.inv||{}; if(!S.player.name||S.player.name==='Giocatore') S.player.name='Makoto'; }
 
 /* ============================ PHONE: MESSAGES, CAMERA, GALLERY, MINI GAMES ============================ */
@@ -6873,7 +7081,7 @@ function photoUI(){ const f=FILTERS.find(x=>x[0]===PHOTO.filter)||FILTERS[0]; ca
 function photoCamera(){ if(!PHOTO.on||!PHOTO.selfie||!onFoot) return; const p=player, ch=Math.cos(p.h), sh=Math.sin(p.h), I=ch3('makoto'); const hy=hAt(p.x,p.y), eye=I?(I.J.head[1]+0.06*I.H):1.62;
   const side=PHOTO.withYuki?0.24:0.08; const cx=p.x+ch*0.95+sh*side, cy=p.y+sh*0.95-ch*side; camera.position.set(cx,hy+eye+0.1,-cy);
   const lx=p.x+sh*side, ly=p.y-ch*side; camera.lookAt(lx,hy+eye-0.16,-ly); if(Math.abs(camera.fov-66)>0.05){ camera.fov=66; camera.updateProjectionMatrix(); } }
-function placeOf(x,y){ if(inZoneP(HOMEZ,{x,y})) return ['casa','Casa · Residenza Hoshi']; if(FLAGS.kvetta&&Math.hypot(x-FLAGS.kvetta.x,y-FLAGS.kvetta.y)<90) return ['kiri','Vetta del Kiri'];
+function placeOf(x,y){ if(inZoneP(HOMEZ,{x,y})) return ['casa',S.homeAk?'Casa · Machiya di Akatsuki':'Casa · Residenza Hoshi']; if(x>AKA.x0-1&&x<AKA.x1+1&&y>AKA.y0-1&&y<AKA.y1+1) return ['citta','Akatsuki']; if(FLAGS.kvetta&&Math.hypot(x-FLAGS.kvetta.x,y-FLAGS.kvetta.y)<90) return ['kiri','Vetta del Kiri'];
   if(inArea(x,y)||(x>-60&&x<520&&y<-660&&y>-930)) return ['porto','Porto di Minato']; if(FLAGS.suzaku&&Math.hypot(x-FLAGS.suzaku.x,y-FLAGS.suzaku.y)<260&&y>250) return ['suzaku','Circuito Suzaku'];
   const r=routeAt(x,y); if(r){ if(r.R===KIRI) return ['kiri','Passo Kiri']; if(r.R===COUNTRY||r.R===RALLY) return ['campagna','Campagna']; return [r.R.id,r.R.name]; }
   if(cellType(x,y)) return ['citta','Hoshigaoka']; if(x<-300&&y<0) return ['campagna','Campagna']; return ['pista','Pista Tsurugi']; }
@@ -7021,8 +7229,8 @@ function buildDetails(){
   dtKind('ac',dtGeo([[B(0.3,0.55,0.8),0xdcdfe0,0,0.275,0],[Cy(0.2,0.2,0.02,14),0x55595e,0.16,0.28,0.1,0,0,Math.PI/2],[B(0.02,0.4,0.18),0x9aa0a6,0.16,0.28,-0.26]]));
   dtKind('delin',dtGeo([[Cy(0.05,0.05,1.0,6),0xf2f2ee,0,0.5,0],[B(0.11,0.12,0.03),0xff8a1a,0,0.85,0.04],[B(0.11,0.12,0.03),0xff8a1a,0,0.85,-0.04]]));
   dtKind('refl',dtGeo([[B(0.06,0.22,0.12),0xdfe3e6,0,0.11,0],[B(0.07,0.08,0.1),0xffa21a,0,0.17,0]]));
-  dtKind('rock',new THREE.DodecahedronGeometry(1,0).toNonIndexed(),null,{color:0x8a8780});
-  dtKind('bush',new THREE.IcosahedronGeometry(1,0).toNonIndexed(),null,{color:0xffffff});
+  dtKind('rock',new THREE.DodecahedronGeometry(1,0),null,{color:0x8a8780});
+  dtKind('bush',new THREE.IcosahedronGeometry(1,0),null,{color:0xffffff});
   const tuft=[]; for(let k=0;k<4;k++){ const a=k*1.05, r=k?0.22:0; tuft.push([new THREE.ConeGeometry(0.07,0.9,3,1,true),0xffffff,Math.cos(a)*r,0.42,Math.sin(a)*r,(k%3-1)*0.25,0,(k%2?0.2:-0.2)]); }
   dtKind('grass',dtGeo(tuft));
   dtKind('scare',dtGeo([[Cy(0.04,0.05,2.0,6),0x7a5a3a,0,1.0,0],[Cy(0.03,0.03,1.4,6),0x7a5a3a,0,1.45,0,0,0,Math.PI/2],[B(0.4,0.55,0.2),0x3a5a9a,0,1.25,0],[Sp(0.17,8,6),0xe8dcc2,0,1.72,0],[new THREE.ConeGeometry(0.42,0.22,10),0xd9b860,0,1.92,0]]));
@@ -7031,7 +7239,7 @@ function buildDetails(){
   dtKind('canal',dtGeo([[B(1.2,0.45,1),0xa7aaa8,0,0.1,0],[B(0.8,0.04,1.002),0x3d5d6a,0,0.29,0]]));
   dtKind('bollq',dtGeo([[Cy(0.22,0.26,0.5,10),0x2c2f33,0,0.25,0],[Cy(0.32,0.32,0.08,10),0x2c2f33,0,0.52,0]]),new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.5,metalness:0.5}));
   dtKind('pallet',dtGeo([[B(1.2,0.14,1.0),0xa07b4e,0,0.07,0],[B(1.1,0.9,0.9),0xb79a6c,0,0.6,0],[B(1.12,0.05,0.92),0x8a6a40,0,1.06,0]]),null,{cast:true});
-  dtKind('drum',Cy(0.3,0.3,0.9,12).toNonIndexed(),null,{color:0xffffff});
+  dtKind('drum',Cy(0.3,0.3,0.9,12),null,{color:0xffffff});
   dtKind('fork',dtGeo([[B(2.0,0.9,1.1),0xf2b80f,0,0.75,0],[B(0.9,0.06,1.0),0x3a3d42,-0.4,2.2,0],[B(0.08,2.1,0.08),0x3a3d42,-0.3,1.6,0.45],[B(0.08,2.1,0.08),0x3a3d42,-0.3,1.6,-0.45],[B(0.08,1.8,0.08),0x3a3d42,0.6,1.7,0.45],[B(0.08,1.8,0.08),0x3a3d42,0.6,1.7,-0.45],[B(0.15,2.4,0.9),0x3a3d42,-1.05,1.3,0],[B(1.1,0.06,0.12),0x9aa0a6,-1.65,0.12,0.3],[B(1.1,0.06,0.12),0x9aa0a6,-1.65,0.12,-0.3],[Cy(0.3,0.3,0.25,12),0x1c1d1f,-0.6,0.3,0.55,Math.PI/2],[Cy(0.3,0.3,0.25,12),0x1c1d1f,-0.6,0.3,-0.55,Math.PI/2],[Cy(0.25,0.25,0.25,12),0x1c1d1f,0.7,0.25,0.55,Math.PI/2],[Cy(0.25,0.25,0.25,12),0x1c1d1f,0.7,0.25,-0.55,Math.PI/2]]),null,{cast:true});
   const puddleM=new THREE.MeshStandardMaterial({color:C(0x40474f),roughness:0.04,metalness:0.6,transparent:true,opacity:0.7,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-8,depthWrite:false});
   const pg=new THREE.CircleGeometry(1,14); pg.rotateX(-Math.PI/2); dtKind('puddle',pg,puddleM,{order:1});
@@ -7132,6 +7340,7 @@ function buildDetails(){
     dtKind('tvtower',dtGeo([[B(0.1,4,0.1),0x8a8f94,-0.7,2,-0.7],[B(0.1,4,0.1),0x8a8f94,0.7,2,-0.7],[B(0.1,4,0.1),0x8a8f94,-0.7,2,0.7],[B(0.1,4,0.1),0x8a8f94,0.7,2,0.7],[B(1.8,0.12,1.8),0x6f767d,0,4,0],[B(0.5,0.4,0.35),0x1b1d21,0.2,4.45,0],[Cy(0.09,0.09,0.4,8),0x1b1d21,0.55,4.5,0,0,0,Math.PI/2],[B(0.4,0.6,0.4),0xd42a1e,-0.4,4.35,0]]),null,{cast:true});
     for(const f of [0.18,0.47,0.71,0.9]){ const i=Math.round(R.N*f), s=R.curv[i]>0?-1:1, o=s*(R.hwA[i]+R.wx+3.5), x=R.px[i]+R.nx[i]*o, y=R.py[i]+R.ny[i]*o; if(!insideOther(R,x,y)) dtPut('tvtower',x,y,0,Math.atan2(-R.ny[i]*s,-R.nx[i]*s)); } }
   buildMarkings();
+  try{ buildAkatsuki(); }catch(e){ console.warn('akatsuki',e); }
   dtFlush();
 }
 /* small wayside shrine on the pass and a mountain stream down the massif */
@@ -7210,6 +7419,260 @@ function buildMarkings(){
     const m=new THREE.Mesh(g,nums[v]); m.renderOrder=1; m.userData.nobatch=true; scene.add(m); }
 }
 
+/* ============================ AKATSUKI: 3D ============================ */
+const AKG={grp:null,water:null,riverTex:null,lights:[]};
+function akAcc(){ return {p:[],n:[],uv:[],c:[]}; }
+function akTri(B,a,b,c,col,ua,ub,uc){ // a,b,c in game coords [x,y,h]; front face as given (counter-clockwise seen from outside)
+  const A=[a[0],a[2],-a[1]], Bv=[b[0],b[2],-b[1]], Cv=[c[0],c[2],-c[1]];
+  const ux=Bv[0]-A[0],uy=Bv[1]-A[1],uz=Bv[2]-A[2],vx=Cv[0]-A[0],vy=Cv[1]-A[1],vz=Cv[2]-A[2]; let nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx; const l=Math.hypot(nx,ny,nz)||1; nx/=l; ny/=l; nz/=l;
+  for(const [P,U] of [[A,ua],[Bv,ub],[Cv,uc]]){ B.p.push(P[0],P[1],P[2]); B.n.push(nx,ny,nz); B.uv.push(U?U[0]:0,U?U[1]:0); B.c.push(col.r,col.g,col.b); } }
+// quad with an outward direction (game coords [ox,oy,oh]); vertices in any winding
+function akQuad(B,a,b,c,d,col,out,uvs){ const u=uvs||[[0,0],[1,0],[1,1],[0,1]];
+  const ux=b[0]-a[0],uy=b[1]-a[1],uh=b[2]-a[2],vx=d[0]-a[0],vy=d[1]-a[1],vh=d[2]-a[2]; // normal in game coords (x,y,h) for (b-a)x(d-a) in three space
+  const tA=[ux,uh,-uy], tB=[vx,vh,-vy], n=[tA[1]*tB[2]-tA[2]*tB[1],tA[2]*tB[0]-tA[0]*tB[2],tA[0]*tB[1]-tA[1]*tB[0]], o=[out[0],out[2],-out[1]];
+  if(n[0]*o[0]+n[1]*o[1]+n[2]*o[2]>=0){ akTri(B,a,b,c,col,u[0],u[1],u[2]); akTri(B,a,c,d,col,u[0],u[2],u[3]); }
+  else { akTri(B,a,c,b,col,u[0],u[2],u[1]); akTri(B,a,d,c,col,u[0],u[3],u[2]); } }
+function akBox(B,x0,x1,y0,y1,h0,h1,col,top){ const c=col;
+  akQuad(B,[x0,y0,h0],[x1,y0,h0],[x1,y0,h1],[x0,y0,h1],c,[0,-1,0]); akQuad(B,[x0,y1,h0],[x1,y1,h0],[x1,y1,h1],[x0,y1,h1],c,[0,1,0]);
+  akQuad(B,[x0,y0,h0],[x0,y1,h0],[x0,y1,h1],[x0,y0,h1],c,[-1,0,0]); akQuad(B,[x1,y0,h0],[x1,y1,h0],[x1,y1,h1],[x1,y0,h1],c,[1,0,0]);
+  if(top!==false) akQuad(B,[x0,y0,h1],[x1,y0,h1],[x1,y1,h1],[x0,y1,h1],top&&top.r!=null?top:c,[0,0,1]); }
+function akMesh(B,mat,parent,shadow){ if(!B.p.length) return null; const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(B.p,3)); g.setAttribute('normal',new THREE.Float32BufferAttribute(B.n,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(B.uv,2)); g.setAttribute('color',new THREE.Float32BufferAttribute(B.c,3)); g.computeBoundingSphere();
+  const m=new THREE.Mesh(g,mat); m.receiveShadow=true; m.castShadow=!!shadow; m.userData.nobatch=true; (parent||AKG.grp).add(m); return m; }
+function akTex(){
+  const fac=canvasTex(1024,512,(x,W,H)=>{ const cw=256;
+    for(let v=0;v<4;v++){ const X=v*cw, wood=['#4a2e1c','#5a3a24','#3e2718','#56351f'][v], plaster=['#e8dfcc','#ded2bb','#e4dccb','#d8cdb6'][v];
+      x.fillStyle=plaster; x.fillRect(X,0,cw,H*0.47); x.fillStyle=wood; x.fillRect(X,0,cw,14); x.fillRect(X,H*0.47-10,cw,10); x.fillRect(X,0,10,H); x.fillRect(X+cw-10,0,10,H);
+      // upper floor: slatted mushiko window
+      x.fillStyle='#2c2420'; x.fillRect(X+40,48,cw-80,110); x.fillStyle=plaster; for(let k=0;k<12;k++) x.fillRect(X+46+k*((cw-92)/12),48,8,110);
+      // eave shadow band
+      x.fillStyle='#2a2b2e'; x.fillRect(X,H*0.47,cw,22);
+      // ground floor: wooden lattice (koshi), a door, a noren on two variants
+      const g0=H*0.47+22; x.fillStyle=wood; x.fillRect(X,g0,cw,H-g0); x.fillStyle='#1c120c'; for(let k=0;k<34;k++) x.fillRect(X+14+k*7,g0+10,3,H-g0-24);
+      x.fillStyle=wood; x.fillRect(X,g0+(H-g0)*0.45,cw,6);
+      const dx=v%2?X+150:X+28; x.fillStyle='#2a1a10'; x.fillRect(dx,g0+6,78,H-g0-6);
+      if(v===1||v===2){ const nc=v===1?'#22345e':'#7a1f22'; x.fillStyle=nc; x.fillRect(dx-6,g0+4,90,92); x.fillStyle='#f2ead8'; x.beginPath(); x.arc(dx+39,g0+52,16,0,TAU); x.fill(); x.fillStyle=nc; x.fillRect(dx+36,g0+4,6,92); }
+      if(v===3){ x.fillStyle='#c9a24a'; x.fillRect(X+150,g0+14,80,34); x.fillStyle='#2a1a10'; x.font='700 22px serif'; x.textAlign='center'; x.fillText(['茶','菓子','酒','宿'][v%4],X+190,g0+40); } } });
+  fac.wrapS=fac.wrapT=THREE.ClampToEdgeWrapping;
+  const tile=canvasTex(256,256,(x,W,H)=>{ x.fillStyle='#46494e'; x.fillRect(0,0,W,H); for(let r=0;r<16;r++){ x.fillStyle='#5a5e64'; x.fillRect(0,r*16,W,5); x.fillStyle='#2f3236'; x.fillRect(0,r*16+13,W,3); } for(let k=0;k<16;k++){ x.fillStyle='rgba(0,0,0,.25)'; x.fillRect(k*16,0,2,H); } });
+  tile.wrapS=tile.wrapT=THREE.RepeatWrapping;
+  const stone=canvasTex(256,256,(x,W,H)=>{ x.fillStyle='#8f8c86'; x.fillRect(0,0,W,H); let s=3; const r=()=>{ s=(s*16807)%2147483647; return s/2147483647; };
+    for(let row=0;row<8;row++){ let px=-r()*40; while(px<W){ const w=30+r()*30, c=125+Math.floor(r()*40); x.fillStyle=`rgb(${c},${c-3},${c-8})`; x.fillRect(px+2,row*32+2,w-4,28); px+=w; } } });
+  stone.wrapS=stone.wrapT=THREE.RepeatWrapping;
+  return {fac,tile,stone}; }
+function buildAkatsuki(){
+  const grp=new THREE.Group(); scene.add(grp); AKG.grp=grp; const A=AKA; akKinds();
+  const TX=akTex(); AKG.tex=TX;
+  const facM=new THREE.MeshStandardMaterial({map:TX.fac,vertexColors:true,roughness:0.85}), tileM=new THREE.MeshStandardMaterial({map:TX.tile,vertexColors:true,roughness:0.7,side:THREE.DoubleSide}), vcM=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.85});
+  const winM=new THREE.MeshStandardMaterial({color:C(0x2a2420),emissive:C(0xffc27a),emissiveIntensity:0.02,roughness:0.6}); nightMats.win.push(winM);
+  const F=akAcc(), RF=akAcc(), V=akAcc(), WN=akAcc(); const white=C(0xffffff);
+  const plaster=C(0xe6ddc8), wood=C(0x4a2e1c), darkRoof=C(0x3d4045), stoneC=C(0x8f8c86);
+  let seed=4242; const rr=()=>{ seed=(seed*16807)%2147483647; return seed/2147483647; };
+  /* ---------- ground: asphalt avenues, stone-paved lanes ---------- */
+  { const asp=(MAT.asfalto.map||texAsphalt).clone(); asp.wrapS=asp.wrapT=THREE.RepeatWrapping; asp.needsUpdate=true; asp.repeat.set(1,1);
+    const ag=new THREE.MeshStandardMaterial({map:asp,color:C(0xb4b8bd),roughness:0.9}), sg=new THREE.MeshStandardMaterial({map:TX.stone,roughness:0.95});
+    const G=akAcc(), S2=akAcc(); const gq=(B,x0,x1,y0,y1,h,k)=>akQuad(B,[x0,y0,h],[x1,y0,h],[x1,y1,h],[x0,y1,h],white,[0,0,1],[[x0/k,y0/k],[x1/k,y0/k],[x1/k,y1/k],[x0/k,y1/k]]);
+    const ews=A.EW.map(e=>[e[0]-e[1]/2,e[0]+e[1]/2]).sort((p,q)=>p[0]-q[0]);
+    for(const [x,w] of A.NS){ const B=w>=8?G:S2; let y=A.y0+5; for(const [e0,e1] of ews){ if(e0>y) gq(B,x-w/2,x+w/2,y,e0,0.02,w>=8?8:6); y=Math.max(y,e1); } if(y<A.y1) gq(B,x-w/2,x+w/2,y,A.y1,0.02,w>=8?8:6); }
+    for(const [y,w] of A.EW){ const B=w>=8?G:S2; if(A.river.bridges.includes(y)) gq(B,A.x0,A.x1,y-w/2,y+w/2,0.02,w>=8?8:6); else { gq(B,A.x0,A.river.x0,y-w/2,y+w/2,0.02,w>=8?8:6); gq(B,A.river.x1,A.x1,y-w/2,y+w/2,0.02,w>=8?8:6); } }
+    gq(S2,A.x0,A.x1,A.y0+5,A.EW[A.EW.length-1][0]-6,0.018,6); // seaside walk
+    const BS=akAcc(); gq(BS,A.x0,A.x1,A.y0+5,A.y1,0.012,6); const gb=akMesh(BS,new THREE.MeshStandardMaterial({map:TX.stone,color:C(0xcfcac0),roughness:0.95}));
+    const g1=akMesh(G,ag); const g2=akMesh(S2,sg); for(const g of [g1,g2]) if(g){ g.material.polygonOffset=true; g.material.polygonOffsetFactor=-2; g.material.polygonOffsetUnits=-4; }
+    // markings on the two avenues and the promenade
+    const M=akAcc(), yel=C(0xf2b80f), wh=C(0xeeeeea); const mr=(x0,x1,y0,y1,c)=>akQuad(M,[x0,y0,0.045],[x1,y0,0.045],[x1,y1,0.045],[x0,y1,0.045],c,[0,0,1]);
+    const inX=(y,m)=>A.EW.some(([ey,ew])=>Math.abs(y-ey)<ew/2+m), inY=(x,m)=>A.NS.some(([nx,nw])=>Math.abs(x-nx)<nw/2+m);
+    for(let y=A.y0+6;y<A.y1-1;y+=1){ if(inX(y+0.5,1.5)) continue; mr(1199.85,1200.0,y,y+1,yel); mr(1200.0+0.15,1200.3,y,y+1,yel); for(const o of [-6.6,6.45]) mr(1200+o,1200+o+0.15,y,y+1,wh); if(Math.floor(y/3)%3===0) for(const o of [-3.5,3.5]) mr(1200+o-0.07,1200+o+0.07,y,y+1,wh); }
+    for(let x=A.x0+1;x<A.x1-1;x+=1){ if(inY(x+0.5,1.5)&&!(x>1296&&x<1334)) continue; mr(x,x+1,-700.15,-700.0,yel); mr(x,x+1,-699.85,-699.7,yel); for(const o of [-6.6,6.45]) mr(x,x+1,-700+o,-700+o+0.15,wh); if(Math.floor(x/3)%3===0) for(const o of [-3.5,3.5]) mr(x,x+1,-700+o-0.07,-700+o+0.07,wh);
+      if(Math.floor(x/4)%2===0) mr(x,x+1,-905.07,-904.93,wh); }
+    for(const [cx,cy,hz] of [[1200,-700,1],[1294,-700,0],[1336,-700,0],[1006,-700,1]]){ // zebra crossings
+      for(const s of [1,-1]){ for(let k=-6;k<=6;k+=1.2){ if(hz||true){ const y0=cy+s*(7+1.2), y1=y0+s*3; mr(cx+k-0.25,cx+k+0.25,Math.min(y0,y1),Math.max(y0,y1),wh); } } } }
+    akMesh(M,new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.6,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-10,polygonOffsetUnits:-20})); }
+  /* ---------- machiya rows on every ordinary block ---------- */
+  const facade=(sx,sy,ex,ey,ox,oy,H,v)=>{ const o=0.04; akQuad(F,[sx+ox*o,sy+oy*o,0],[ex+ox*o,ey+oy*o,0],[ex+ox*o,ey+oy*o,H],[sx+ox*o,sy+oy*o,H],white,[ox,oy,0],[[v/4,0],[(v+1)/4,0],[(v+1)/4,1],[v/4,1]]); };
+  const unit=(sx,sy,ex,ey,ox,oy,dp,H,v,two)=>{ // facade line S→E, outward (ox,oy), depth dp
+    const bx=[sx,ex,ex-ox*dp,sx-ox*dp], by=[sy,ey,ey-oy*dp,sy-oy*dp], x0=Math.min(...bx), x1=Math.max(...bx), y0=Math.min(...by), y1=Math.max(...by);
+    akBox(V,x0,x1,y0,y1,0,H,plaster,false); facade(sx,sy,ex,ey,ox,oy,H,v);
+    // main roof sloping to the street, with the ridge half way
+    const ev=0.9, rh=H+1.5, mx=-ox*dp*0.5, my=-oy*dp*0.5, ext=0.35, tx=(ex-sx), ty=(ey-sy), tl=Math.hypot(tx,ty), ux=tx/tl*ext, uy=ty/tl*ext;
+    const a=[sx+ox*ev-ux,sy+oy*ev-uy,H-0.45], b=[ex+ox*ev+ux,ey+oy*ev+uy,H-0.45], c=[ex+mx+ux,ey+my+uy,rh], d=[sx+mx-ux,sy+my-uy,rh];
+    const L=Math.hypot(ev+dp*0.5,1.95); akQuad(RF,a,b,c,d,white,[ox,oy,1],[[0,0],[tl/2,0],[tl/2,L/2],[0,L/2]]);
+    const e=[ex-ox*(dp+0.3)+ux,ey-oy*(dp+0.3)+uy,H-0.3], f=[sx-ox*(dp+0.3)-ux,sy-oy*(dp+0.3)-uy,H-0.3]; akQuad(RF,d,c,e,f,white,[-ox,-oy,1],[[0,0],[tl/2,0],[tl/2,L/2],[0,L/2]]);
+    akTri(V,[sx,sy,H],[sx+mx,sy+my,rh],[sx-ox*dp,sy-oy*dp,H],plaster); akTri(V,[ex,ey,H],[ex-ox*dp,ey-oy*dp,H],[ex+mx,ey+my,rh],plaster);
+    // first-floor eave (hisashi) on two-storey houses
+    if(two){ const h0=3.35, he=[sx+ox*0.95-ux,sy+oy*0.95-uy,h0-0.32], hf=[ex+ox*0.95+ux,ey+oy*0.95+uy,h0-0.32]; akQuad(RF,[sx,sy,h0],[ex,ey,h0],hf,he,white,[ox,oy,1],[[0,0],[tl/2,0],[tl/2,0.5],[0,0.5]]); }
+    // a lantern by the door now and then
+    if(rr()<0.22){ const lx=(sx+ex)/2+ox*0.5+(v%2?tx/tl*1.2:-tx/tl*1.2), ly=(sy+ey)/2+oy*0.5+(v%2?ty/tl*1.2:-ty/tl*1.2); dtPut('lant',lx,ly,2.3,Math.atan2(oy,ox)); }
+    if(rr()<0.05) dtPut('ac',(sx+ex)/2-ox*0.0+ox*0.16,(sy+ey)/2+oy*0.16,0.1,Math.atan2(oy,ox));
+  };
+  const rowAlong=(x0,y0,x1,y1,ox,oy,dp)=>{ const L=Math.hypot(x1-x0,y1-y0), tx=(x1-x0)/L, ty=(y1-y0)/L; let s=0;
+    while(s<L-2){ let w=6+rr()*3; if(L-s-w<4) w=L-s; const H=rr()<0.8?6.2+rr()*0.7:4.4, v=Math.floor(rr()*4); unit(x0+tx*s,y0+ty*s,x0+tx*(s+w),y0+ty*(s+w),ox,oy,dp,H,v,H>5); s+=w; } };
+  const ROOF_FILL=C(0x4a4d52);
+  for(const b of A.blocks){ if(b.kind) continue; const w=b.x1-b.x0, h=b.y1-b.y0, dp=Math.min(9,w/2-0.5,h/2-0.5), i=0.5;
+    rowAlong(b.x0+i,b.y1-i,b.x1-i,b.y1-i,0,1,dp); rowAlong(b.x1-i,b.y0+i,b.x0+i,b.y0+i,0,-1,dp);
+    rowAlong(b.x0+i,b.y0+i+dp,b.x0+i,b.y1-i-dp,-1,0,dp); rowAlong(b.x1-i,b.y1-i-dp,b.x1-i,b.y0+i+dp,1,0,dp);
+    if(w>2*dp+2&&h>2*dp+2) akBox(V,b.x0+i+dp,b.x1-i-dp,b.y0+i+dp,b.y1-i-dp,0,6.0,ROOF_FILL,ROOF_FILL); }
+  /* ---------- river: stone banks, water, bridges, willows and cherry trees ---------- */
+  { const R=A.river, y0=A.y0, y1=A.y1+20, wl=0.014;
+    const wT=canvasTex(128,256,(x,W,H)=>{ x.fillStyle='#3f6f86'; x.fillRect(0,0,W,H); for(let k=0;k<120;k++){ x.fillStyle=`rgba(255,255,255,${0.06+Math.random()*0.16})`; x.fillRect(Math.random()*W,Math.random()*H,3+Math.random()*16,1.5); } }); wT.wrapS=wT.wrapT=THREE.RepeatWrapping; wT.repeat.set(2,24); AKG.riverTex=wT;
+    { const W=akAcc(), segs=[]; let y=y0-40; const br=R.bridges.map(b=>{ const w=A.EW.find(e=>e[0]===b)[1]; return [b-w/2-0.4,b+w/2+0.4]; }).sort((p,q)=>p[0]-q[0]);
+      for(const [b0,b1] of br){ if(b0>y) segs.push([y,b0]); y=b1; } segs.push([y,y1]); AKG.riverSegs=segs;
+      for(const [s0,s1] of segs) akQuad(W,[R.w0,s0,wl],[R.w1,s0,wl],[R.w1,s1,wl],[R.w0,s1,wl],white,[0,0,1],[[0,s0/10],[1,s0/10],[1,s1/10],[0,s1/10]]);
+      akMesh(W,new THREE.MeshStandardMaterial({map:wT,color:C(0xbfdcec),roughness:0.1,metalness:0.25})); wT.repeat.set(2,1); }
+    const S=akAcc(); const sc=C(0x9a968e), cap=C(0xb8b4ac);
+    for(const [xa,xb,o] of [[R.x0,R.w0,1],[R.w1,R.x1,-1]]){ const xi=o>0?R.w0:R.w1; for(const [s0,s1] of AKG.riverSegs){ akQuad(S,[xi,s0,0],[xi,s1,0],[xi,s1,0.85],[xi,s0,0.85],sc,[o,0,0],[[0,0],[(s1-s0)/4,0],[(s1-s0)/4,0.25],[0,0.25]]); akQuad(S,[xa,s0,0.85],[xb,s0,0.85],[xb,s1,0.85],[xa,s1,0.85],cap,[0,0,1]); } }
+    akMesh(S,new THREE.MeshStandardMaterial({map:TX.stone,vertexColors:true,roughness:0.95}));
+    // bridges
+    const BR=akAcc(), red=C(0xb8321f), deck=C(0x8e8a84);
+    for(const by of R.bridges){ const w=A.EW.find(e=>e[0]===by)[1], ya=by-w/2, yb=by+w/2;
+      akBox(BR,R.x0-0.5,R.x1+0.5,ya-0.4,yb+0.4,-0.9,0.0,deck,false); akQuad(BR,[R.x0,ya-0.4,-0.9],[R.x1,ya-0.4,-0.9],[R.x1,yb+0.4,-0.9],[R.x0,yb+0.4,-0.9],deck,[0,0,-1]);
+      const rail=by===-700?C(0x9a968e):red;
+      for(const yy of [ya-0.25,yb+0.25]){ akBox(BR,R.x0,R.x1,yy-0.12,yy+0.12,0.0,0.95,rail); for(let x=R.x0;x<=R.x1+0.01;x+=(R.x1-R.x0)/4) akBox(BR,x-0.2,x+0.2,yy-0.2,yy+0.2,0,1.25,rail); }
+      if(by!==-700) for(const yy of [ya-0.25,yb+0.25]) for(const x of [R.x0,R.x1]) dtPut('giboshi',x,yy,1.25,0); }
+    akMesh(BR,vcM);
+    for(const x of [R.x0+1.4,R.x1-1.4]) for(let y=y0+12;y<A.y1;y+=9){ if(R.bridges.some(b=>Math.abs(y-b)<12)) continue; dtPut(rr()<0.55?'willow':'sakura',x+(rr()-0.5)*0.6,y+(rr()-0.5)*3,0.25,rr()*6.3,0.9+rr()*0.3); } }
+  /* ---------- sea front: sea, sea wall and tetrapods; the coast road's sea wall ---------- */
+  { const sea=new THREE.Mesh(new THREE.PlaneGeometry(1000,600),new THREE.MeshStandardMaterial({color:C(0x1d3f57),roughness:0.12,metalness:0.2})); sea.rotation.x=-Math.PI/2; sea.position.set(1430,0.035,-(-935-300)); grp.add(sea);
+    const S=akAcc(), cc=C(0xa7aaa8); akBox(S,A.x0-75,A.x1+120,A.y0,A.y0+5,-1.5,1.1,cc);
+    for(let x=505;x<A.x0-75;x+=2){ const y=-907.5; akBox(S,x,x+2,y-0.6,y,-1,0.9,cc); }
+    akMesh(S,new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.95}));
+    for(let x=505;x<A.x1+110;x+=2.6){ const y=(x<A.x0-75?-910:-933)-rr()*3; dtPut('tetra',x,y,-0.3+rr()*0.4,rr()*6.3,1); if(rr()<0.5) dtPut('tetra',x+1.3,y-1.6,-0.1,rr()*6.3,1); } }
+  /* ---------- the expressway tunnel under the ridge ---------- */
+  { const R=AKX, T0=TERR2; let i0=-1,i1=-1; for(let i=0;i<R.N;i++){ if(T0.base(R.px[i],R.py[i])>=8){ if(i0<0) i0=i; i1=i; } }
+    if(i0>0){ const B=akAcc(), cc=C(0xb9bbb8), dk=C(0x6f7275), w=i=>R.hwA[i]+1.6, Hc=6.8; const P=(i,d,h)=>[R.px[i]+R.nx[i]*d,R.py[i]+R.ny[i]*d,R.el[i]+h];
+      for(let i=i0;i<i1;i++){ const j=i+1; for(const s of [1,-1]) akQuad(B,P(i,s*w(i),0),P(j,s*w(j),0),P(j,s*w(j),Hc),P(i,s*w(i),Hc),cc,[-R.nx[i]*s,-R.ny[i]*s,0]);
+        akQuad(B,P(i,-w(i),Hc),P(j,-w(j),Hc),P(j,w(j),Hc),P(i,w(i),Hc),dk,[0,0,-1]);
+        // roof of the tube covered with grass at terrain height
+        const ht=k=>Math.max(R.el[k]+Hc+0.4,terrain2H(R.px[k],R.py[k])+0.15); }
+      const tm=akMesh(B,new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.9,side:THREE.DoubleSide}),grp,true);
+      const G=akAcc(), gc=C(0xb8c4a4); const GW=i=>R.hwA[i]+10;
+      for(let i=i0;i<i1;i++){ const j=i+1; for(let k=-GW(i);k<GW(i)-0.01;k+=2){ const k2=Math.min(GW(i),k+2), q=(ii,d)=>{ const x=R.px[ii]+R.nx[ii]*d, y=R.py[ii]+R.ny[ii]*d; return [x,y,Math.max(R.el[ii]+Hc+0.5,terrain2H(x,y)+0.12)]; };
+        const a=q(i,k), b=q(i,k2), c=q(j,k2), d=q(j,k); akQuad(G,a,b,c,d,gc,[0,0,1],[[(a[0]+1920)/4000,(a[1]+1840)/4000],[(b[0]+1920)/4000,(b[1]+1840)/4000],[(c[0]+1920)/4000,(c[1]+1840)/4000],[(d[0]+1920)/4000,(d[1]+1840)/4000]]); } }
+      akMesh(G,new THREE.MeshStandardMaterial({vertexColors:true,map:texGrass,roughness:1}));
+      // portals
+      const PT=akAcc(); for(const [k,s] of [[i0,-1],[i1,1]]){ const top=Math.max(Hc+3,terrain2H(R.px[k],R.py[k])+2), W2=R.hwA[k]+11, ox=R.tx[k]*s*0.4, oy=R.ty[k]*s*0.4;
+          const Q=(d,h)=>[R.px[k]+R.nx[k]*d+ox,R.py[k]+R.ny[k]*d+oy,R.el[k]+h];
+          akQuad(PT,Q(-W2,Hc),Q(W2,Hc),Q(W2,top),Q(-W2,top),cc,[R.tx[k]*s,R.ty[k]*s,0]); for(const sd of [1,-1]) akQuad(PT,Q(sd*w(k),0),Q(sd*W2,0),Q(sd*W2,Hc),Q(sd*w(k),Hc),cc,[R.tx[k]*s,R.ty[k]*s,0]);
+          akQuad(PT,Q(-W2,top),Q(W2,top),[Q(W2,top)[0]-R.tx[k]*s*1.2,Q(W2,top)[1]-R.ty[k]*s*1.2,R.el[k]+top],[Q(-W2,top)[0]-R.tx[k]*s*1.2,Q(-W2,top)[1]-R.ty[k]*s*1.2,R.el[k]+top],cc,[0,0,1]);
+          const t=textTex('暁トンネル','Galleria Akatsuki · 74 m',1024,256,'#2e8b57','#ffffff'); const sg=new THREE.Mesh(new THREE.PlaneGeometry(7,1.75),new THREE.MeshStandardMaterial({map:t,emissive:C(0xffffff),emissiveMap:t,emissiveIntensity:0.25})); const pp=Q(0,Hc+1.3); sg.position.set(pp[0]+R.tx[k]*s*0.06,pp[2],-(pp[1]+R.ty[k]*s*0.06)); sg.rotation.y=Math.atan2(R.ty[k]*s,R.tx[k]*s)+Math.PI/2; grp.add(sg); }
+      akMesh(PT,new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.9,side:THREE.DoubleSide}));
+      // lamps along the ceiling
+      const lm=new THREE.MeshStandardMaterial({color:C(0xffe2a8),emissive:C(0xffc070),emissiveIntensity:1.6}); const lg=new THREE.BoxGeometry(1.6,0.12,0.3); const n=Math.ceil((i1-i0)/3)*2, li=new THREE.InstancedMesh(lg,lm,n); let c=0; const m4=new THREE.Matrix4(), q=new THREE.Quaternion(), up=new THREE.Vector3(0,1,0), ps=new THREE.Vector3(), sc=new THREE.Vector3(1,1,1);
+      for(let i=i0;i<=i1;i+=3) for(const s of [1,-1]){ q.setFromAxisAngle(up,Math.atan2(R.ty[i],R.tx[i])); ps.set(R.px[i]+R.nx[i]*s*(w(i)-0.6),R.el[i]+Hc-0.35,-(R.py[i]+R.ny[i]*s*(w(i)-0.6))); m4.compose(ps,q,sc); if(c<n) li.setMatrixAt(c++,m4); } li.count=c; grp.add(li);
+      AKG.tunnel={i0,i1}; } }
+  /* ---------- terrain of the hills ---------- */
+  { const T0=TERR2, n=T0.nx, pos=[], col=[], idx=[], uvA=[];
+    for(let j=0;j<T0.ny;j++) for(let i=0;i<n;i++){ const k=j*n+i, h=T0.h[k], x=T0.x0+i*T0.cs, y=T0.y0+j*T0.cs; pos.push(x,h,-y); uvA.push((x+1920)/4000,(y+1840)/4000);
+      const hx=(T0.h[Math.min(k+1,T0.h.length-1)]-T0.h[Math.max(0,k-1)])/(2*T0.cs), hy=(T0.h[Math.min(k+n,T0.h.length-1)]-T0.h[Math.max(0,k-n)])/(2*T0.cs), sl=Math.hypot(hx,hy);
+      const c=C(0xb8c4a4).lerp(C(0x7f9468),clamp(h/30,0,1)).lerp(C(0xa8a49a),clamp((sl-0.55)/0.5,0,1)); col.push(c.r,c.g,c.b); }
+    for(let j=0;j<T0.ny-1;j++) for(let i=0;i<n-1;i++){ const a=j*n+i; if(Math.max(T0.h[a],T0.h[a+1],T0.h[a+n],T0.h[a+n+1])<0.06) continue; if(T0.tun[a]||T0.tun[a+1]||T0.tun[a+n]||T0.tun[a+n+1]) continue; idx.push(a,a+1,a+n,a+1,a+n+1,a+n); }
+    const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setAttribute('color',new THREE.Float32BufferAttribute(col,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(uvA,2)); g.setIndex(idx); g.computeVertexNormals();
+    const tm=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,map:texGrass,roughness:1})); tm.receiveShadow=true; tm.userData.nobatch=true; grp.add(tm);
+    // forest on the hills (not on the castle top)
+    let n2=0; for(let t=0;t<9000&&n2<(BUILD==='mobile'?320:650);t++){ const x=T0.x0+rr()*(T0.x1-T0.x0), y=T0.y0+rr()*(T0.y1-T0.y0), h=terrain2H(x,y); if(h<2.5||Math.hypot(x-1240,y+405)<40||!clearOfRoads(x,y,4)) continue; const fi=Math.round((x-T0.x0)/T0.cs), fj=Math.round((y-T0.y0)/T0.cs); if(T0.tun[fj*T0.nx+fi]) continue; const s=0.7+rr()*0.8; dtPut(rr()<0.75?'pine':'sakura',x,y,h-0.2,rr()*6.3,s); n2++; } }
+  buildAkLandmarks(grp,{facM,tileM,vcM,TX,rr});
+  akMesh(V,vcM,grp,true); akMesh(F,facM,grp,false); akMesh(RF,tileM,grp,true);
+}
+
+/* ---------- Akatsuki: object kinds and landmarks ---------- */
+function akKinds(){
+  const B=(w,h,d)=>new THREE.BoxGeometry(w,h,d), Cy=(r0,r1,h,n)=>new THREE.CylinderGeometry(r0,r1,h,n||8), Sp=(r,a,b)=>new THREE.SphereGeometry(r,a||8,b||6), Co=(r,h,n)=>new THREE.ConeGeometry(r,h,n||8);
+  const lm=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.6,emissive:C(0xff5a2a),emissiveIntensity:0.25}); nightMats.shop.push(lm);
+  dtKind('lant',dtGeo([[Cy(0.19,0.19,0.5,10),0xd8402a,0.35,-0.3,0],[Cy(0.13,0.13,0.06,10),0x1b1b1b,0.35,-0.02,0],[Cy(0.13,0.13,0.06,10),0x1b1b1b,0.35,-0.58,0],[B(0.4,0.03,0.03),0x2a1a10,0.17,0.02,0]]),lm);
+  dtKind('giboshi',dtGeo([[Sp(0.17,8,6),0x5f6b55,0,0.12,0],[Co(0.07,0.22,8),0x5f6b55,0,0.36,0]]));
+  const tp=[]; for(const [a,b] of [[0,0],[1.91,0],[1.91,2.09],[1.91,4.19]]) tp.push([Co(0.34,1.5,6),0xb0b2ae,0,0.5,0,a,b,0]);
+  dtKind('tetra',dtGeo(tp.map(t=>{ const g=t[0].clone(); g.translate(0,0.6,0); return [g,t[1],0,0.4,0,t[5],t[6],0]; })));
+  dtKind('willow',dtGeo([[Cy(0.16,0.22,3.6,6),0x5a4632,0,1.8,0],[Sp(1.5,8,6),0x86ad55,0,4.1,0,0,0,0,1.2,0.7,1.2],[Sp(0.7,7,5),0x9cc06a,1.1,2.9,0.3,0,0,0,0.8,2.2,0.8],[Sp(0.7,7,5),0x93b862,-1.0,2.8,-0.4,0,0,0,0.8,2.3,0.8],[Sp(0.7,7,5),0x9cc06a,0.2,2.7,-1.2,0,0,0,0.8,2.2,0.8],[Sp(0.7,7,5),0x8fb45c,-0.3,2.9,1.1,0,0,0,0.8,2.1,0.8]]));
+  dtKind('sakura',dtGeo([[Cy(0.16,0.24,2.6,6),0x4e3a2e,0,1.3,0],[new THREE.IcosahedronGeometry(1.6,0),0xf3bfd0,0.3,3.5,0.2],[new THREE.IcosahedronGeometry(1.3,0),0xf7d2de,-0.9,3.1,-0.4],[new THREE.IcosahedronGeometry(1.2,0),0xeeb1c6,0.6,2.9,-0.9]]));
+  dtKind('pine',dtGeo([[Cy(0.18,0.26,2.4,5),0x4a3626,0,1.2,0],[Cy(1.8,2.2,0.9,6),0x2f4a2c,0,2.6,0],[Cy(1.3,1.7,0.8,6),0x34522f,0.2,3.5,0.1],[Cy(0.8,1.2,0.8,6),0x3a5a34,-0.1,4.3,0],[Co(0.6,1.0,6),0x3a5a34,0,5.1,0]]));
+  dtKind('toro',dtGeo([[B(0.7,0.25,0.7),0x9a968e,0,0.12,0],[Cy(0.14,0.16,0.9,8),0x9a968e,0,0.7,0],[B(0.55,0.15,0.55),0x9a968e,0,1.2,0],[B(0.42,0.38,0.42),0x8a8680,0,1.46,0],[Co(0.5,0.32,4),0x9a968e,0,1.8,0,0,Math.PI/4,0],[Sp(0.08,6,4),0x9a968e,0,2.0,0]]));
+  const lpM=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.5,emissive:C(0xffd59a),emissiveIntensity:0}); nightMats.lamp.push(lpM);
+  dtKind('aklamp',dtGeo([[Cy(0.07,0.09,4.6,8),0x3a3d42,0,2.3,0],[B(0.5,0.6,0.5),0xf4ead2,0,4.9,0],[Co(0.45,0.35,4),0x3a3d42,0,5.37,0,0,Math.PI/4,0]]),lpM);
+  dtKind('pumpak',dtGeo([[B(0.9,1.8,0.6),0xe6e8ea,0,0.9,0],[B(0.92,0.5,0.62),0xd42a1e,0,1.5,0],[B(0.5,0.3,0.02),0x1b1d21,0,1.15,0.31],[B(0.5,0.3,0.02),0x1b1d21,0,1.15,-0.31]]));
+}
+function buildAkLandmarks(grp,X){ const A=AKA, SP=A.special, {facM,tileM,vcM,TX,rr}=X;
+  const V=akAcc(), RF=akAcc(), white=C(0xffffff);
+  const plaster=C(0xece6d6), red=C(0xc4321f), wood=C(0x4a2e1c), stoneC=C(0x9a968e), dark=C(0x2a2c30), conc=C(0xc9cbc8), roofC=C(0x45484d);
+  const roofHip=(cx,cy,w,d,h0,rise,over,col)=>{ // hipped roof as 4 tiled faces, ridge along x
+    const x0=cx-w/2-over, x1=cx+w/2+over, y0=cy-d/2-over, y1=cy+d/2+over, rh=h0+rise, rx0=cx-Math.max(0.1,w/2-d/2), rx1=cx+Math.max(0.1,w/2-d/2);
+    akQuad(RF,[x0,y0,h0],[x1,y0,h0],[rx1,cy,rh],[rx0,cy,rh],white,[0,-1,1],[[0,0],[w/2,0],[w/2,rise],[0,rise]]); akQuad(RF,[x1,y1,h0],[x0,y1,h0],[rx0,cy,rh],[rx1,cy,rh],white,[0,1,1],[[0,0],[w/2,0],[w/2,rise],[0,rise]]);
+    akTri(RF,[x0,y1,h0],[x0,y0,h0],[rx0,cy,rh],white,[0,0],[d/2,0],[d/4,rise]); akTri(RF,[x1,y0,h0],[x1,y1,h0],[rx1,cy,rh],white,[0,0],[d/2,0],[d/4,rise]);
+    akQuad(RF,[x0,y0,h0],[x1,y0,h0],[x1,y1,h0],[x0,y1,h0],white,[0,0,-1]); };
+  const ground=(x0,x1,y0,y1,col,h)=>akQuad(V,[x0,y0,h||0.03],[x1,y0,h||0.03],[x1,y1,h||0.03],[x0,y1,h||0.03],col,[0,0,1]);
+  const wallRun=(x0,y0,x1,y1,h,col)=>{ const L=Math.hypot(x1-x0,y1-y0), nx=-(y1-y0)/L*0.25, ny=(x1-x0)/L*0.25; const P=[[x0-nx,y0-ny],[x1-nx,y1-ny],[x1+nx,y1+ny],[x0+nx,y0+ny]];
+    akBox(V,Math.min(P[0][0],P[2][0]),Math.max(P[0][0],P[2][0]),Math.min(P[0][1],P[2][1]),Math.max(P[0][1],P[2][1]),0,h,col);
+    akBox(RF,Math.min(P[0][0],P[2][0])-0.25,Math.max(P[0][0],P[2][0])+0.25,Math.min(P[0][1],P[2][1])-0.25,Math.max(P[0][1],P[2][1])+0.25,h,h+0.35,white); };
+  const sign=(t1,t2,bg,fg,x,y,h,yaw,w)=>{ const t=textTex(t1,t2,1024,256,bg,fg); const m=new THREE.Mesh(new THREE.PlaneGeometry(w,w/4),new THREE.MeshStandardMaterial({map:t,emissive:C(0xffffff),emissiveMap:t,emissiveIntensity:0.25,side:THREE.DoubleSide})); nightMats.sign.push(m.material); m.position.set(x,h,-y); m.rotation.y=yaw; grp.add(m); return m; };
+  // ordinary machiya rows for a block, optionally leaving out a stretch of one side
+  const rowsFor=(b,skip)=>{ /* uses the generic rows from buildAkatsuki via a light re-implementation */ };
+  /* station */
+  { const b=SP.station; ground(b.x0,b.x1,b.y0,b.y1,C(0x8e8f8c)); akBox(V,b.x0+1,b.x1-1,b.y0+1,b.y0+13,0,7,C(0xd9d3c4),roofC); roofHip((b.x0+b.x1)/2,b.y0+7,b.x1-b.x0-2,12,7,2.2,0.9,roofC);
+    akBox(V,b.x0+1,b.x1-1,b.y0+13,b.y1-1,0,5.5,C(0x9c978c),roofC); akBox(V,b.x0+6,b.x1-6,b.y0-2.6,b.y0+1,3.6,3.8,C(0x3a3d42)); for(const x of [b.x0+6.2,b.x1-6.2]) akBox(V,x-0.15,x+0.15,b.y0-2.6,b.y0-2.3,0,3.6,C(0x3a3d42));
+    for(let x=b.x0+4;x<b.x1-4;x+=3.2) akBox(V,x,x+2.2,b.y0+0.96,b.y0+1.0,0.6,3.0,C(0x5d7a8a));
+    sign('暁駅 AKATSUKI','Stazione · 駅',  '#eef1f4','#c4321f',(b.x0+b.x1)/2,b.y0-0.05,5.3,0,9); }
+  /* gas station */
+  { const b=SP.gas; ground(b.x0,b.x1,b.y0,b.y1,C(0xb9bab6)); akBox(V,b.x0+1,b.x1-1,b.y0+0.5,b.y0+9,0,4.2,C(0xeceae4),C(0x6f7378)); akBox(V,b.x0+1.5,b.x1-1.5,b.y0+8.95,b.y0+9.0,0.4,3.0,C(0x5d7a8a));
+    akBox(V,b.x0+5,b.x1-5,b.y0+12,b.y1-4,5.0,5.8,C(0xd42a1e),C(0xeeeeee)); for(const x of [b.x0+6,b.x1-6]) for(const y of [b.y0+13,b.y1-5]) akBox(V,x-0.2,x+0.2,y-0.2,y+0.2,0,5,C(0xdfe1e3));
+    for(const px of [b.x0+12,b.x1-12]){ dtPut('pumpak',px,b.y0+17,0,0); akBox(V,px-0.9,px+0.9,b.y0+16.2,b.y0+17.8,0,0.15,C(0xbfc1bd)); }
+    sign('AKATSUKI SS','ガソリン · Benzina 24h','#d42a1e','#ffffff',(b.x0+b.x1)/2,b.y1-3.5,6.6,Math.PI,9); }
+  /* konbini on Shijō */
+  { const b=SP.konbini; akBox(V,b.x0+0.5,b.x1-0.5,b.y0+0.5,b.y1-0.5,0,4.6,C(0xe9e3d4),C(0x6f7378)); for(let x=b.x0+2;x<b.x1-2;x+=3) akBox(V,x,x+2.4,b.y1-0.52,b.y1-0.48,0.3,2.9,C(0x9fc2d6));
+    akBox(V,b.x0+0.5,b.x1-0.5,b.y1-0.6,b.y1-0.4,3.2,4.3,C(0x6b4a2a)); const m=sign('コンビニ HOTARU','24h · konbini','#6b4a2a','#f6ecd8',(b.x0+b.x1)/2,b.y1-0.35,3.75,Math.PI,7);
+    for(const [x0,x1] of [[b.x0+0.5,b.x1-0.5]]){ const y=b.y0+0.5; for(let x=x0;x<x1-1;x+=8) akBox(V,x,x+7.5,y-0.02,y,0.5,3.6,C(0xd8cbb4)); } }
+  /* tuning garage */
+  { const b=SP.garage; akBox(V,b.x0+0.5,b.x1-0.5,b.y0+0.5,b.y1-0.5,0,6.5,C(0x7b7f84),C(0x5a5e63)); for(const x of [b.x0+6,b.x0+18]) akBox(V,x,x+9,b.y1-0.52,b.y1-0.48,0,4.4,C(0xb8bcc0));
+    for(let k=0;k<12;k++) for(const x of [b.x0+6,b.x0+18]) akBox(V,x,x+9,b.y1-0.55,b.y1-0.51,0.3+k*0.35,0.36+k*0.35,C(0x8f9398));
+    sign('GARAGE HINODE','日の出 · tuning','#1b1d21','#f2a21e',b.x0+22,b.y1-0.4,5.4,Math.PI,9); }
+  /* classic-car dealer: an old storehouse (kura) and a lot */
+  { const b=SP.dealer; ground(b.x0,b.x0+18,b.y0,b.y1,C(0xa8a49a)); const x0=b.x0+18; akBox(V,x0,b.x1-0.5,b.y0+0.5,b.y1-0.5,0,8,C(0xf2efe6),roofC); akBox(V,x0,b.x1-0.5,b.y0+0.5,b.y1-0.5,0,1.4,C(0x3a3d42),false);
+    roofHip((x0+b.x1)/2,(b.y0+b.y1)/2,b.x1-x0-1,b.y1-b.y0-1,8,3,0.6,roofC); akBox(V,x0-0.05,x0,b.y0+12,b.y0+20,0,3.6,C(0x2a1a10));
+    for(let y=b.y0+3;y<b.y1-2;y+=6.5) akBox(V,b.x0+1,b.x0+1.15,y,y+0.15,0,0.9,C(0x3a3d42));
+    sign('旧車 KYŪSHA AKATSUKI','Auto d’epoca · 1962–1975','#1b1d21','#d9c38a',x0-0.06,(b.y0+b.y1)/2+6,6,-Math.PI/2,8); }
+  /* the machiya you can rent */
+  { const b=SP.home; ground(b.x0+14,b.x0+26,b.y1-12,b.y1,C(0x9a968e)); akBox(V,b.x0+0.5,b.x1-0.5,b.y0+0.5,b.y1-12,0,6.4,C(0xe2d8c2),false); roofHip((b.x0+b.x1)/2,(b.y0+b.y1-12)/2,b.x1-b.x0-1,b.y1-12-b.y0-1,6.4,2,0.8,roofC);
+    for(const [a0,a1] of [[b.x0+0.5,b.x0+14],[b.x0+26,b.x1-0.5]]){ akBox(V,a0,a1,b.y1-12,b.y1-0.5,0,6.2,C(0xe6ddc8),false); roofHip((a0+a1)/2,b.y1-6.25,a1-a0,11.5,6.2,1.6,0.8,roofC);
+      akQuad(V,[a0,b.y1-0.46,0],[a1,b.y1-0.46,0],[a1,b.y1-0.46,6.2],[a0,b.y1-0.46,6.2],C(0x4a2e1c),[0,1,0]); }
+    akBox(V,b.x0+14,b.x0+26,b.y1-0.7,b.y1-0.5,3.6,4.6,C(0x4a2e1c)); roofHip(b.x0+20,b.y1-0.6,12.6,1.2,4.6,0.5,0.2,roofC);
+    dtPut('lant',b.x0+13.6,b.y1+0.1,2.4,Math.PI/2); dtPut('lant',b.x0+26.4,b.y1+0.1,2.4,Math.PI/2); }
+  /* park by the castle road: pond, pines, stone lanterns */
+  { const b=SP.park; ground(b.x0,b.x1,b.y0,b.y1,C(0x7e9a62),0.03); const pd=new THREE.Mesh(new THREE.CircleGeometry(1,24),new THREE.MeshStandardMaterial({color:C(0x3f6f86),roughness:0.08,metalness:0.3})); pd.rotation.x=-Math.PI/2; pd.scale.set(10,7,1); pd.position.set((b.x0+b.x1)/2+3,0.06,-((b.y0+b.y1)/2-2)); grp.add(pd);
+    wallRun(b.x0+0.5,b.y0+0.5,b.x1-0.5,b.y0+0.5,1.4,plaster); wallRun(b.x0+0.5,b.y1-0.5,b.x1-0.5,b.y1-0.5,1.4,plaster); wallRun(b.x0+0.5,b.y0+0.5,b.x0+0.5,b.y1-0.5,1.4,plaster); wallRun(b.x1-0.5,b.y0+0.5,b.x1-0.5,b.y1-0.5,1.4,plaster);
+    for(let k=0;k<10;k++) dtPut(k%3?'pine':'sakura',b.x0+3+rr()*(b.x1-b.x0-6),b.y0+3+rr()*(b.y1-b.y0-6),0,rr()*6.3,0.8+rr()*0.4); for(let k=0;k<5;k++) dtPut('toro',b.x0+4+k*8,b.y0+3,0,0); }
+  /* temple with a five-storey pagoda (two blocks east of the river, north) */
+  { const b=SP.temple, cx=(b.x0+b.x1)/2, cy=(b.y0+b.y1)/2; ground(b.x0,b.x1,b.y0,b.y1,C(0xcfc6b2));
+    for(const [x0,y0,x1,y1] of [[b.x0+0.5,b.y0+0.5,b.x1-0.5,b.y0+0.5],[b.x0+0.5,b.y1-0.5,b.x1-0.5,b.y1-0.5],[b.x1-0.5,b.y0+0.5,b.x1-0.5,b.y1-0.5]]) wallRun(x0,y0,x1,y1,2.4,plaster);
+    wallRun(b.x0+0.5,b.y0+0.5,b.x0+0.5,cy-3,2.4,plaster); wallRun(b.x0+0.5,cy+3,b.x0+0.5,b.y1-0.5,2.4,plaster);
+    const px=cx+6, py=cy; akBox(V,px-5.5,px+5.5,py-5.5,py+5.5,0,1.0,stoneC); for(let l=0;l<5;l++){ const s=4.6-l*0.55, h0=1+l*4.3; akBox(V,px-s,px+s,py-s,py+s,h0,h0+3.0,C(0xb0402a)); akBox(V,px-s+0.2,px+s-0.2,py-s+0.2,py+s-0.2,h0+0.4,h0+2.4,C(0xf0eadb),false); roofHip(px,py,2*s,2*s,h0+3.0,1.1,1.9-l*0.15,roofC); }
+    akBox(V,px-0.12,px+0.12,py-0.12,py+0.12,22.6,29,C(0x8a7a3a)); for(let k=0;k<7;k++) akBox(V,px-0.4,px+0.4,py-0.4,py+0.4,23.2+k*0.7,23.35+k*0.7,C(0x9a8a46));
+    // gate on the river side
+    const gx=b.x0+0.5; akBox(V,gx-1.5,gx+1.5,cy-3,cy-2.4,0,4.2,red); akBox(V,gx-1.5,gx+1.5,cy+2.4,cy+3,0,4.2,red); roofHip(gx,cy,3.4,7.4,4.2,1.5,0.9,roofC);
+    for(let k=0;k<4;k++) dtPut('toro',cx-14+k*2.5,cy+(k%2?4:-4),0,0); dtPut('sakura',b.x0+5,b.y1-5,0,1,1.2); dtPut('pine',b.x1-5,b.y0+5,0,2,1.1); }
+  { const b=SP.temple2, cx=(b.x0+b.x1)/2, cy=(b.y0+b.y1)/2; ground(b.x0,b.x1,b.y0,b.y1,C(0xcfc6b2));
+    for(const [x0,y0,x1,y1] of [[b.x0+0.5,b.y0+0.5,b.x1-0.5,b.y0+0.5],[b.x0+0.5,b.y1-0.5,b.x1-0.5,b.y1-0.5],[b.x1-0.5,b.y0+0.5,b.x1-0.5,b.y1-0.5],[b.x0+0.5,b.y0+0.5,b.x0+0.5,b.y1-0.5]]) wallRun(x0,y0,x1,y1,2.4,plaster);
+    akBox(V,cx-14,cx+14,cy-9,cy+9,0,1.2,stoneC); akBox(V,cx-12,cx+12,cy-7,cy+7,1.2,7.5,C(0x8a3a22)); akBox(V,cx-11.6,cx+11.6,cy-6.6,cy+6.6,1.4,6.6,C(0xf0eadb),false); roofHip(cx,cy,24,14,7.5,6,2.6,roofC); }
+  /* shrine on Shijō: vermilion two-storey gate and hall */
+  { const b=SP.shrine, cx=(b.x0+b.x1)/2, cy=(b.y0+b.y1)/2; ground(b.x0,b.x1,b.y0,b.y1,C(0xd9d0bc));
+    for(const [x0,y0,x1,y1] of [[b.x0+0.5,b.y0+0.5,b.x1-0.5,b.y0+0.5],[b.x0+0.5,b.y0+0.5,b.x0+0.5,b.y1-0.5],[b.x1-0.5,b.y0+0.5,b.x1-0.5,b.y1-0.5],[b.x0+0.5,b.y1-0.5,cx-6,b.y1-0.5],[cx+6,b.y1-0.5,b.x1-0.5,b.y1-0.5]]) wallRun(x0,y0,x1,y1,1.6,red);
+    const gy=b.y1-2.5; akBox(V,cx-6,cx+6,gy-2.5,gy+2.5,0,1.0,stoneC); for(const x of [cx-5,cx-1.8,cx+1.8,cx+5]) for(const y of [gy-2,gy+2]) akBox(V,x-0.25,x+0.25,y-0.25,y+0.25,1,6,red);
+    akBox(V,cx-5.6,cx+5.6,gy-2.4,gy+2.4,4.6,7.8,red); akBox(V,cx-5.3,cx+5.3,gy-2.1,gy+2.1,6.2,7.6,C(0xf0eadb)); roofHip(cx,gy,11.4,5.4,7.8,2.4,1.4,roofC); roofHip(cx,gy,12,5.8,4.6,0.7,1.2,roofC);
+    akBox(V,cx-9,cx+9,b.y0+4,b.y0+16,0,1,stoneC); akBox(V,cx-8,cx+8,b.y0+5,b.y0+15,1,5.6,red); roofHip(cx,b.y0+10,16,10,5.6,3.4,2,roofC);
+    for(let k=0;k<6;k++){ dtPut('toro',cx-6.5,b.y1-8-k*3.2,0,0); dtPut('toro',cx+6.5,b.y1-8-k*3.2,0,0); } for(let k=0;k<8;k++) dtPut('lant',cx-5+k*1.43,gy-2.7,6.3,Math.PI/2); }
+  /* castle on the hill */
+  { const R=CAST, e=R.N-1, cx=R.px[e]+R.tx[e]*24, cy=R.py[e]+R.ty[e]*24, g0=terrain2H(cx,cy)-1, top=R.el[e]+3.5;
+    const bs=new THREE.Mesh(new THREE.CylinderGeometry(15*0.71,19*0.71,top-g0,4,1).rotateY(Math.PI/4),new THREE.MeshStandardMaterial({map:TX.stone,color:C(0xb8b4ac),roughness:1})); bs.scale.set(1.25,1,1); bs.position.set(cx,(top+g0)/2,-cy); bs.castShadow=true; bs.receiveShadow=true; grp.add(bs);
+    const tiers=[[17,13,5],[14,11,4.5],[11,8.5,4],[8,6,3.5]]; let h=top; for(const [w,d,hh] of tiers){ akBox(V,cx-w/2,cx+w/2,cy-d/2,cy+d/2,h,h+hh,C(0xf4f2ec),false); akBox(V,cx-w/2-0.01,cx+w/2+0.01,cy-d/2-0.01,cy+d/2+0.01,h+hh*0.55,h+hh*0.75,C(0x2a2c30),false); roofHip(cx,cy,w,d,h+hh,1.6,1.4,roofC); h+=hh+1.4; }
+    akBox(V,cx-4,cx-3.5,cy-0.3,cy+0.3,h+0.2,h+1.2,C(0xd4af37)); akBox(V,cx+3.5,cx+4,cy-0.3,cy+0.3,h+0.2,h+1.2,C(0xd4af37));
+    for(let k=0;k<6;k++) dtPut(k%2?'pine':'sakura',cx-20+k*8,cy-18-rr()*6,terrain2H(cx-20+k*8,cy-20),rr()*6.3,1);
+    sign('暁城 AKATSUKI-JŌ','Castello · 1601',  '#1b1d21','#f2ead8',R.px[e]-R.nx[e]*(R.hwA[e]+1),R.py[e]-R.ny[e]*(R.hwA[e]+1),R.el[e]+2.4,Math.atan2(R.ty[e],R.tx[e])-Math.PI/2,6); }
+  /* street lamps on the avenues, utility poles and wires in the lanes, vending machines */
+  { for(let y=A.y0+12;y<A.y1-4;y+=24) for(const s of [1,-1]){ if(A.EW.some(e=>Math.abs(y-e[0])<e[1]/2+2)) continue; dtPut('aklamp',1200+s*6.7,y,0,0); }
+    for(let x=A.x0+12;x<A.x1-4;x+=24) for(const s of [1,-1]){ if(A.NS.some(n=>Math.abs(x-n[0])<n[1]/2+2)||(x>A.river.x0-1&&x<A.river.x1+1)) continue; dtPut('aklamp',x,-700+s*6.7,0,0); dtPut('aklamp',x,-905+s*5.7,0,0); }
+    const wires=[]; for(const [nx,nw] of A.NS){ if(nw>7) continue; let prev=null; for(let y=A.y0+16;y<A.y1-4;y+=22){ if(A.EW.some(e=>Math.abs(y-e[0])<e[1]/2+2.5)){ prev=null; continue; } const x=nx+nw/2-0.3; dtPut('upole',x,y,0,Math.PI/2,0.85,0.85,0.85); if(prev) wires.push(prev[0],7.9,-prev[1],x,7.9,-y,prev[0],7.1,-prev[1],x,7.1,-y); prev=[x,y]; } }
+    const wg=new THREE.BufferGeometry(); wg.setAttribute('position',new THREE.Float32BufferAttribute(wires,3)); grp.add(new THREE.LineSegments(wg,new THREE.LineBasicMaterial({color:C(0x1e2226)})));
+    for(const b of A.blocks){ if(b.kind||rr()>0.35) continue; const x=b.x0+3+rr()*(b.x1-b.x0-6); dtPut('vend',x,b.y1+0.5,0,Math.PI/2); }
+    for(let k=0;k<A.blocks.length;k++){ const b=A.blocks[k]; if(b.kind||rr()>0.4) continue; const y=b.y0-0.7, x=b.x0+4+rr()*(b.x1-b.x0-10); for(let n=0;n<2+Math.floor(rr()*3);n++) dtPut(['bike','bike2','bike3'][Math.floor(rr()*3)],x+n*0.7,y,0,-Math.PI/2); } }
+  akMesh(V,vcM,grp,true); akMesh(RF,tileM,grp,true);
+}
+
+function akLOD(dt){ HOMEZ=(S.homeAk&&!S.freeMode)?AKZ.home:HOMEZ_H; if(!AKG.grp) return; const d=Math.hypot(camera.position.x-1200,-camera.position.z+745); AKG.grp.visible=d<950; if(AKG.grp.visible&&AKG.riverTex) AKG.riverTex.offset.y-=(dt||0.016)*0.05; }
 buildRoutes3D();
 buildWorld2();
 try{ const _t=performance.now(); buildDetails(); DT.ms=Math.round(performance.now()-_t); }catch(e){ console.warn('dettagli',e); }
