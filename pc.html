@@ -4061,7 +4061,7 @@ const OLDINT={
   kei:{xt0:-1.45,xt1:0.80,yf:0.46,zin:0.76,belt:0.80,yr:1.62,xf0:1.05,int:{style:'classic',retro:true,seat:0x6e6a62,acc:0x4b4842,rmax:9,vmax:180,knob:'black',bh:0.56,aux:['OLIO','ACQUA','BENZ'],rear:{x:-1.15,w:1.36,bh:0.5}}},
   hayate:{xt0:-1.4,xt1:0.85,yf:0.37,zin:0.83,belt:0.90,yr:1.40,xf0:0.95,int:{style:'sport',seat:0x1b1c1f,acc:0xb01818,rmax:9,vmax:300,knob:'alu',rear:{x:-1.1,w:1.46,bh:0.5}}},
   rally:{xt0:-1.2,xt1:0.75,yf:0.30,zin:0.83,belt:0.96,yr:1.50,xf0:0.86,int:{style:'sport',seat:0x15161a,acc:0x1f4fa8,rmax:9,vmax:240,bucket:true,knob:'black'},roll:true},
-  supercar:{xt0:-0.85,xt1:0.92,yf:0.11,seatDy:-0.18,zin:0.85,belt:0.74,yr:1.18,xf0:1.25,int:{style:'modern',seat:0x18191b,acc:0xc4121a,rmax:9,vmax:340,bucket:true,dashAcc:'red',knob:'alu'}},
+  supercar:{xt0:-0.85,xt1:0.92,yf:0.11,seatDy:-0.18,clipTop:1.21,zin:0.85,belt:0.74,yr:1.18,xf0:1.25,int:{style:'modern',seat:0x18191b,acc:0xc4121a,rmax:9,vmax:340,bucket:true,dashAcc:'red',knob:'alu'}},
   fuoristrada:{xt0:-1.5,xt1:1.05,yf:0.94,zin:0.98,belt:1.32,yr:2.12,xf0:0.98,int:{style:'truck',seat:0x3a3d42,acc:0x5b6067,rough:0.85,rmax:5,vmax:200,knob:'black',lever:0.16,rear:{x:-0.9,w:1.7,bh:0.52}}},
   furgone:{xt0:0.30,xt1:1.70,yf:0.86,zin:0.99,belt:1.40,yr:2.26,xf0:1.74,int:{style:'truck',seat:0x34373c,acc:0x5b6067,rough:0.85,rmax:5,vmax:180,knob:'black',lever:0.16}},
   taxi:{xt0:-1.38,xt1:0.88,yf:0.38,zin:0.83,belt:0.97,yr:1.58,xf0:1.0,int:{style:'classic',seat:0x6f6658,acc:0x8a7d68,rmax:7,vmax:220,knob:'wood',aux:['OLIO','ACQUA','BENZ'],rear:{x:-1.05,w:1.46,bh:0.5}}}};
@@ -4070,7 +4070,14 @@ function oldCarInterior(){ const O=OLDINT[CAR.id]; if(!O||!bodyGroup) return fal
   for(const o of bodyGroup.children.slice()){ if(o.isMesh&&o.material===intM){ bodyGroup.remove(o); o.geometry.dispose(); } }
   if(steerWheel){ bodyGroup.remove(steerWheel); disposeTree(steerWheel); steerWheel=null; }
   const ck=CAR.cam.cock, K={D:{int:O.int,cabin:{xf0:O.xf0,xf1:ck[0]+0.32,yr:O.yr,roof:true},tubs:[[O.xt0,O.xt1,O.yf,O.zin]],zin:O.zin},top:()=>O.belt,arches:[]};
-  ncInterior(K); return true; }
+  ncInterior(K);
+  // the old bodies are solid blocks: hide the paint that ends up inside the cabin (floor, block tops, roof lining)
+  try{ const x0=O.xt0+0.02, x1=O.xt1-0.02, y0=O.yf-0.08, y1=O.clipTop!=null?O.clipTop:O.belt+0.06, z=O.zin-0.01, V=(a,b,c)=>new THREE.Vector3(a,b,c);
+    INT.clipLocal=[new THREE.Plane(V(-1,0,0),x0),new THREE.Plane(V(1,0,0),-x1),new THREE.Plane(V(0,-1,0),y0),new THREE.Plane(V(0,1,0),-y1),new THREE.Plane(V(0,0,-1),-z),new THREE.Plane(V(0,0,1),-z)];
+    INT.clipW=INT.clipLocal.map(p=>p.clone()); paintM.clippingPlanes=INT.clipW; paintM.clipIntersection=true; paintM.needsUpdate=true; renderer.localClippingEnabled=true; intClipTick();
+    if(O.clipTop>O.yr){ const xe=Math.min(O.xt1,ck[0]+0.45), xs=O.xt0+0.02; ncBox(xe-xs,0.012,(O.zin-0.01)*2,new THREE.MeshStandardMaterial({color:0x26272a,roughness:0.95}),(xs+xe)/2,O.yr-0.01,0); } }catch(e){ console.warn('clip',e); }
+  return true; }
+function intClipTick(){ if(!INT.clipLocal||!INT.clipW||!bodyGroup) return; bodyGroup.updateMatrixWorld(true); const M=bodyGroup.matrixWorld; for(let i=0;i<6;i++) INT.clipW[i].copy(INT.clipLocal[i]).applyMatrix4(M); }
 // the imported Hinotori keeps its own cabin: only the accessories, placed from the driver's eye
 function glbInterior(){ const ck=CAR.cam.cock, IC=intCfg(CAR.id), sd=ck[2]>=0?1:-1; intAccessories({mx:ck[0]+0.42,my:ck[1]+0.13,xd0:ck[0]+0.62,dashTop:ck[1]-0.2,sd,ez:ck[2]},IC); intTickWrap(); }
 /* ---------- garage tab ---------- */
@@ -5367,7 +5374,7 @@ function buildGlbWheels(){
     const m=new THREE.Mesh(W.geo,GLB.mat); m.castShadow=true; spin.add(m);
     pivot.position.set(w.x,CAR.wheelY,W.cz); carGroup.add(pivot); return {pivot,spin}; });
 }
-function buildCarVisual(){
+function buildCarVisual(){ INT.clipLocal=null; INT.clipW=null;
   ch3DetachAll();
   while(carGroup.children.length){ const ch=carGroup.children[0]; carGroup.remove(ch); disposeTree(ch); }
   bodyGroup=new THREE.Group(); carGroup.add(bodyGroup);
@@ -6508,6 +6515,7 @@ function frame(now){
   renderChars(dt);
   try{ mpTick(dt); }catch(e){ if(!window.__mpErr){ window.__mpErr=1; console.warn('mp',e); } }
   try{ radioTick(dt); }catch(e){ if(!window.__rdErr){ window.__rdErr=1; console.warn('radio',e); } }
+  try{ intClipTick(); }catch(e){}
   updateKiriLOD();
   wsUpdate(dt); lwTick(dt); lwTraffic();
   updateCamera(dt);
@@ -7373,6 +7381,7 @@ function mpBuildVisual(info){
     unsnap(LT,sv.LT); unsnap(WIP,sv.WIP); unsnap(WIN,sv.WIN); unsnap(INT,sv.INT);
     for(const c of keep) carGroup.add(c); SAVE_HOLD=sv.hold;
     if(CAR.glb&&GLB.state==='ready'&&paintM){ try{ GLB.u.uPaint.value=paintM.color; GLB.u.uMet.value=paintM.metalness; GLB.u.uRough.value=paintM.roughness*0.55; }catch(e){} } }
+  out.traverse(o=>{ if(!o.material) return; for(const m of (Array.isArray(o.material)?o.material:[o.material])) if(m.clippingPlanes){ m.clippingPlanes=null; m.needsUpdate=true; } });
   out.userData=ud; scene.add(out); return out; }
 function mpBuildPerson(look){ const sv={pMesh,pParts,onFoot,P:S.player,m3:S.model3d}; let g=null,parts=null;
   try{ pMesh=null; onFoot=true; S.player=Object.assign({},sv.P,look||{}); S.model3d=false; buildPlayer(); g=pMesh; parts=pParts; }
