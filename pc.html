@@ -1323,6 +1323,7 @@ function setupCarPhysics(){
 }
 
 const tf=[0,0];
+const SU_ROUGH={sterrato:1,fango:1,erba:1,neve:1,cordolo:1};
 function tire(kap,tanA,muFz,tt){
   const sx=kap/CAR.kP, sy=tanA/CAR.aP, s=Math.hypot(sx,sy);
   if(s<1e-9){tf[0]=0;tf[1]=0;return tf;}
@@ -1362,7 +1363,7 @@ function physicsStep(dt){
   const assist = S.steerAssist && !input.analog;
   let maxA = CAR.steerMax;
   if(assist) maxA = CAR.steerMax/(1+(spd/24)*(spd/24));
-  let delta = -input.steer*maxA*(input.analog?1:S.steerSens);
+  let delta = -input.steer*maxA*(input.analog?1:S.steerSens)*(CAR.stRate||1);
   if(assist && spd>4 && u>0){ const beta=Math.atan2(v,Math.abs(u)); delta += clamp(beta,-0.5,0.5)*0.55; }
   if(S.dmgMech) delta += c.dmg.pull;
   delta = clamp(delta,-CAR.steerMax,CAR.steerMax);
@@ -1450,16 +1451,17 @@ function physicsStep(dt){
   const FzF = m*G*CAR.b/CAR.WB/2 + dF*CAR.downF/2, FzR = m*G*CAR.a/CAR.WB/2 + dF*(1-CAR.downF)/2;
   const lonT = m*c.ax*CAR.h/CAR.WB/2;
   const latT = m*c.ay*CAR.h/CAR.tw;
-  W[0].Fz = Math.max(0,FzF-lonT-latT*0.56);
-  W[1].Fz = Math.max(0,FzF-lonT+latT*0.56);
-  W[2].Fz = Math.max(0,FzR+lonT-latT*0.44);
-  W[3].Fz = Math.max(0,FzR+lonT+latT*0.44);
+  const lfT=CAR.lltdF||0.56, lrT=1-lfT;
+  W[0].Fz = Math.max(0,FzF-lonT-latT*lfT);
+  W[1].Fz = Math.max(0,FzF-lonT+latT*lfT);
+  W[2].Fz = Math.max(0,FzR+lonT-latT*lrT);
+  W[3].Fz = Math.max(0,FzR+lonT+latT*lrT);
 
   // drive torque per wheel: axle split, limited-slip within each axle, viscous centre coupling
   const Twh=[0,0,0,0];
-  const LS=lsdNow();
-  if(fs>0){ const l=LS*(W[0].omega-W[1].omega); Twh[0]=Tdrive*fs/2-l; Twh[1]=Tdrive*fs/2+l; }
-  if(fs<1){ const l=LS*(W[2].omega-W[3].omega); Twh[2]=Tdrive*(1-fs)/2-l; Twh[3]=Tdrive*(1-fs)/2+l; }
+  const LS=(car.low&&CAR.lsdLow)?CAR.lsdLow:(Tdrive>=0?(CAR.lsdA!=null?CAR.lsdA:CAR.lsd):(CAR.lsdD!=null?CAR.lsdD:CAR.lsd)), PRE=CAR.lsdPre||0;
+  if(fs>0){ const l=LS*(W[0].omega-W[1].omega)+PRE*Math.tanh((W[0].omega-W[1].omega)*0.5); Twh[0]=Tdrive*fs/2-l; Twh[1]=Tdrive*fs/2+l; }
+  if(fs<1){ const l=LS*(W[2].omega-W[3].omega)+PRE*Math.tanh((W[2].omega-W[3].omega)*0.5); Twh[2]=Tdrive*(1-fs)/2-l; Twh[3]=Tdrive*(1-fs)/2+l; }
   if(CAR.drive==='awd' && fs<1){
     const tcc = centerNow()*((W[0].omega+W[1].omega)/2-(W[2].omega+W[3].omega)/2);
     Twh[0]-=tcc/2; Twh[1]-=tcc/2; Twh[2]+=tcc/2; Twh[3]+=tcc/2;
@@ -1469,14 +1471,15 @@ function physicsStep(dt){
   const brakeIn = input.brake;
   for(let k=0;k<4;k++){
     const w=W[k];
-    const d = w.front ? delta : 0;
+    const d = (w.front ? delta : 0) + (w.front?(CAR.toeF||0):(CAR.toeR||0))*(w.y>0?-1:1);
     const cd=Math.cos(d), sd=Math.sin(d);
     const pu=u-c.r*w.y, pv=v+c.r*w.x;
     const ux=pu*cd+pv*sd, uy=-pu*sd+pv*cd;
     const tt=TIRE[w.surf];
-    rrSum += tt.rr;
+    rrSum += tt.rr*(w.front?(CAR.rrF||1):(CAR.rrR||1));
     const loadF = Math.max(0.6, 1-0.07*(w.Fz/CAR.Fz0-1));
-    w.mu = tt.mu*loadF*(1-(S.tireWear?0.28*w.wear:0))*(1-(S.dmgMech?0.22*w.susp:0));
+    w.mu = tt.mu*loadF*(1-(S.tireWear?0.28*w.wear:0))*(1-(S.dmgMech?0.22*w.susp:0))*(w.front?(CAR.gF||1):(CAR.gR||1))*(SU_ROUGH[w.surf]?(CAR.roughMul||1):1);
+    const sc_=w.front?(CAR.scF||1):(CAR.scR||1), lon_=w.front?(CAR.lonF||1):(CAR.lonR||1), lat_=(w.front?(CAR.latF||1)*(1+(CAR.castG||0)*Math.min(1,Math.abs(delta)/0.3)):(CAR.latR||1));
     const muFz = w.mu*w.Fz;
     const den = Math.max(Math.abs(ux),2.5);
     const tanA = uy/den;
@@ -1489,8 +1492,8 @@ function physicsStep(dt){
     if(Math.abs(u)<0.4 && brakeIn<0.05 && input.hb<0.05 && Math.abs(Tdrive)<1 && input.gas<0.02) Tb += 40;
     const I = CAR.Iw + Iextra*w.share/2;
     const kap0 = (w.omega*CAR.R-ux)/den;
-    const f0 = tire(kap0,tanA,muFz,tt)[0];
-    const f1 = tire(kap0+0.004,tanA,muFz,tt)[0];
+    const f0 = tire(kap0*sc_,tanA*sc_,muFz,tt)[0]*lon_;
+    const f1 = tire((kap0+0.004)*sc_,tanA*sc_,muFz,tt)[0]*lon_;
     const dFdk = Math.max((f1-f0)/0.004,0);
     const kk = dFdk*CAR.R/den;
     let sref;
@@ -1500,14 +1503,14 @@ function physicsStep(dt){
     if(Tb>0 && wn*sref<0) wn=0;
     w.omega = wn;
     const kap = (wn*CAR.R-ux)/den;
-    const F = tire(kap,tanA,muFz,tt);
-    const Fx=F[0], Fy=F[1];
+    const F = tire(kap*sc_,tanA*sc_,muFz,tt);
+    const Fx=F[0]*lon_, Fy=F[1]*lat_;
     const fbx=Fx*cd-Fy*sd, fby=Fx*sd+Fy*cd;
     FxT+=fbx; FyT+=fby; Mz += w.x*fby - w.y*fbx;
     w.Fx=Fx; w.Fy=Fy; w.kappa=kap; w.alpha=Math.atan(tanA);
     w.slipV = Math.hypot(wn*CAR.R-ux,uy);
     w.rot += wn*dt;
-    if(S.tireWear && !cheatOn('god')) w.wear = Math.min(1, w.wear + Math.hypot(Fx,Fy)*w.slipV*4e-8*dt*(w.surf==='erba'||w.surf==='neve'?0.3:1)*(CAR.wearMul||1));
+    if(S.tireWear && !cheatOn('god')) w.wear = Math.min(1, w.wear + Math.hypot(Fx,Fy)*w.slipV*4e-8*dt*(w.surf==='erba'||w.surf==='neve'?0.3:1)*(CAR.wearMul||1)*(w.front?(CAR.wearF||1):(CAR.wearR||1)));
   }
   c.absAct = absAny;
   c.tcAct = c.tcCut>0.05?1:0;
@@ -1529,7 +1532,7 @@ function physicsStep(dt){
   c.vx += fwx/m*dt; c.vy += fwy/m*dt;
   c.r += Mz/CAR.izz*dt;
   c.x += c.vx*dt; c.y += c.vy*dt; c.h += c.r*dt;
-  const k1 = Math.min(1,dt/0.06);
+  const k1 = Math.min(1,dt/(0.06*(CAR.respT||1)));
   c.ax += (FxT/m - c.ax)*k1; c.ay += (FyT/m - c.ay)*k1;
 
   collide();
@@ -2330,7 +2333,7 @@ const TUNE=[
   {k:'final',n:'Rapporto finale',opts:[{n:'Di serie'},{n:'Corto',b:'Hayasa',p:45000,e:'più spunto, meno velocità massima',fin:1.12},{n:'Lungo',b:'Hayasa',p:45000,e:'più velocità massima, meno spunto',fin:0.9}]},
   {k:'diff',n:'Differenziale',opts:[{n:'Di serie'},{n:'Autobloccante 1,5 vie',b:'Kakuri',p:150000,e:'più trazione in uscita di curva',lsd:2.5},{n:'Autobloccante 2 vie',b:'Kakuri Pro',p:210000,e:'blocca anche in rilascio, utile in derapata',lsd:4},{n:'Bloccato',b:'Kakuri Drift',p:60000,e:'ruote motrici sempre unite, da drift',lsdSet:220}]},
   {k:'clutch',n:'Frizione',opts:[{n:'Di serie'},{n:'Ceramica rinforzata',b:'Tsunagu',p:95000,e:'regge più coppia, attacca secca',clutch:1.6}]}]},
- {cat:'Assetto',parts:[
+ {cat:'Sospensioni',parts:[
   {k:'damper',n:'Ammortizzatori',opts:[{n:'Di serie'},{n:'Sportivi',b:'Shinkai',p:120000,e:'meno rollio',susK:1.3,roll:0.75},{n:'Assetto a ghiera',b:'Shinkai Coilover',p:260000,e:'molto meno rollio, risposta pronta',susK:1.6,roll:0.55},{n:'Da gara',b:'Shinkai Racing',p:520000,e:'quasi niente rollio, rigido',susK:2.0,roll:0.4}]},
   {k:'height',n:'Altezza da terra',opts:[{n:'Di serie'},{n:'−20 mm',p:0,e:'baricentro più basso',drop:0.02},{n:'−40 mm',p:0,e:'baricentro più basso',drop:0.04},{n:'−60 mm',p:0,e:'molto basso',drop:0.06},{n:'−80 mm',p:0,e:'raso terra',drop:0.08}]},
   {k:'arb',n:'Barre antirollio',opts:[{n:'Di serie'},{n:'Rinforzate',b:'Shinkai',p:48000,e:'−20% rollio',roll:0.8}]},
@@ -2363,7 +2366,7 @@ function rebuildModel(id){
   let tq=1, rev=0, lag=0, sndLvl=0, alag=false;
   m.spoolRpm=1800; m.spool=0.45; m.wearMul=(id==='formula'?1.6:1); m.drop=0; m.camber=0; m.calLvl=0; m.wide=0; m.gripMul=1;
   let cmp=null;
-  for(const cat of TUNE) for(const part of cat.parts){ const o=partOpt(id,part); if(!partAllowed(base,o)) continue;
+  for(const cat of TUNE) for(const part of cat.parts){ if(part.k==='height'||part.k==='camber') continue; const o=partOpt(id,part); if(!partAllowed(base,o)) continue;
     if(o.tq) tq*=o.tq; if(o.tqT && base.turbo) tq*=o.tqT; if(o.rev) rev+=o.rev; if(o.lag) lag+=o.lag; if(o.snd) sndLvl=o.snd; if(o.alag) alag=true;
     if(o.addTurbo){ m.turbo=true; m.boostDown=0.2; m.sound.turbo=Math.max(m.sound.turbo,0.025); }
     if(o.engI) m.engI*=o.engI; if(o.fin) m.final*=o.fin; if(o.lsd) m.lsd=Math.min(220,m.lsd*o.lsd); if(o.lsdSet) m.lsd=o.lsdSet;
@@ -2380,6 +2383,7 @@ function rebuildModel(id){
   const cos=tuneOf(id).cos, kit=KITV[id];
   if(kit && cos.kit) { m.down+=0.04*cos.kit; }
   if(kit && cos.wing){ m.down+=[0,0.05,0.25,0.5][cos.wing]; m.aero+=[0,0.005,0.03,0.07][cos.wing]; m.downF=Math.max(0.3,m.downF-0.05*cos.wing); }
+  try{ applySetup(m,id); }catch(e){ console.warn('assetto',e); }
   return m;
 }
 function carStats(m){
@@ -2416,6 +2420,205 @@ function applyTuneLive(){
   car.dmg=keep.dmg; car.fuel=Math.min(keep.fuel,CAR.fuelMax); car.wheels.forEach((w,i)=>w.wear=keep.wear[i]||0);
   buildCarVisual(); setupCluster(); surfLast=''; saveSettings();
 }
+/* ============================ ASSETTO REGOLABILE (fase 14) ============================ */
+// every parameter: default = stock behaviour; values are stored only when changed (S.setup[id].cur)
+const SU_CATS=['Sospensioni','Geometria','Gomme','Freni','Differenziale','Cambio','Aerodinamica','Sterzo'];
+const SU_P=[
+ {k:'hF',c:0,n:'Altezza davanti',u:'mm',min:-60,max:40,st:5,d:()=>0,e:'Più bassa: baricentro giù e più carico aerodinamico. Troppo bassa tocca su cordoli e sterrato.'},
+ {k:'hR',c:0,n:'Altezza dietro',u:'mm',min:-60,max:40,st:5,d:()=>0,e:'Dietro più alta del davanti (rake): più carico sull’anteriore, entra meglio in curva.'},
+ {k:'sprF',c:0,n:'Molle davanti',u:'%',min:60,max:160,st:5,d:()=>100,e:'Più dure: risposta pronta e meno rollio, ma il carico passa all’anteriore: più sottosterzo. Peggio sulle buche.'},
+ {k:'sprR',c:0,n:'Molle dietro',u:'%',min:60,max:160,st:5,d:()=>100,e:'Più dure: il posteriore scivola prima (sovrasterzo). Più morbide: più trazione in uscita.'},
+ {k:'arbF',c:0,n:'Barra antirollio davanti',u:'',min:0,max:10,st:1,d:()=>5,e:'Più dura: meno rollio, più sottosterzo. Più morbida: l’anteriore tiene di più.'},
+ {k:'arbR',c:0,n:'Barra antirollio dietro',u:'',min:0,max:10,st:1,d:()=>5,e:'Più dura: l’auto gira di più e scoda prima, utile nel drift.'},
+ {k:'dmpC',c:0,n:'Ammortizzatori in compressione',u:'',min:1,max:10,st:1,d:()=>5,e:'Più duri: l’auto reagisce subito allo sterzo, ma saltella su cordoli e sterrato.'},
+ {k:'dmpR',c:0,n:'Ammortizzatori in estensione',u:'',min:1,max:10,st:1,d:()=>5,e:'Più duri: la scocca torna giù più in fretta dopo dossi e cambi di direzione; troppo duri fanno perdere aderenza sulle buche.'},
+ {k:'cmbF',c:1,n:'Campanatura davanti',u:'°',min:0,max:8,st:0.1,neg:true,d:()=>0,e:'Più negativa: più tenuta in curva fino a circa −2,5°, ma frena meno e consuma l’interno delle gomme.'},
+ {k:'cmbR',c:1,n:'Campanatura dietro',u:'°',min:0,max:8,st:0.1,neg:true,d:()=>0,e:'Più negativa: posteriore più stabile in curva fino a circa −1,8°, ma meno trazione in rettilineo.'},
+ {k:'toeF',c:1,n:'Convergenza davanti',u:'°',min:-0.6,max:0.6,st:0.05,d:()=>0,e:'Negativa (aperta): entra in curva più pronta ma è più nervosa. Positiva (chiusa): stabile ma pigra.'},
+ {k:'toeR',c:1,n:'Convergenza dietro',u:'°',min:-0.6,max:0.6,st:0.05,d:()=>0,e:'Positiva (chiusa): posteriore incollato, molto stabile. Negativa: l’auto gira su se stessa, utile nel drift ma pericolosa.'},
+ {k:'cas',c:1,n:'Incidenza',u:'°',min:2,max:9,st:0.5,d:()=>5,e:'Più alta: lo sterzo torna dritto da solo, più stabilità in autostrada e un po’ più tenuta con molto sterzo.'},
+ {k:'prF',c:2,n:'Pressione gomme davanti',u:'bar',min:1.5,max:3.2,st:0.05,d:()=>2.2,e:'Più bassa: un filo più di tenuta ma risposta lenta e più usura. Più alta: risposta secca, ma sopra 2,5 scivola.'},
+ {k:'prR',c:2,n:'Pressione gomme dietro',u:'bar',min:1.5,max:3.2,st:0.05,d:()=>2.2,e:'Alta dietro fa perdere aderenza al posteriore: utile nel drift, scomoda in gara.'},
+ {k:'bias',c:3,n:'Ripartizione frenata',u:'% avanti',min:40,max:80,st:1,d:m=>{ const q=m._pre||m; return Math.round(q.brakeF/(q.brakeF+q.brakeR)*100); },e:'Più avanti: stabile ma bloccano le anteriori. Più dietro: frena di più ma il posteriore può scomporsi.'},
+ {k:'bpow',c:3,n:'Potenza freni',u:'%',min:70,max:120,st:5,d:()=>100,e:'Più alta frena più forte, ma senza ABS blocchi prima le ruote.'},
+ {k:'lsdA',c:4,n:'Bloccaggio in accelerazione',u:'%',min:0,max:100,st:5,d:m=>Math.round((m._pre||m).lsd/2.2),e:'Più alto: più trazione in uscita e derapate più lunghe; con le trazioni anteriori tira lo sterzo.'},
+ {k:'lsdD',c:4,n:'Bloccaggio in rilascio',u:'%',min:0,max:100,st:5,d:m=>Math.round((m._pre||m).lsd/2.2),e:'Più alto: l’auto è stabile quando lasci il gas, ma gira meno in entrata.'},
+ {k:'pre',c:4,n:'Precarico',u:'N·m',min:0,max:300,st:10,d:()=>0,e:'Bloccaggio sempre presente, anche senza gas: drift più facili da tenere, ma nelle curve strette spinge dritto.'},
+ {k:'fin',c:5,n:'Rapporto finale',u:'',min:0,max:0,st:0.01,d:m=>+m.final.toFixed(2),rel:[0.75,1.25],e:'Più alto (corto): accelera di più ma la velocità massima scende.'},
+ {k:'wing',c:6,n:'Angolo dell’ala',u:'',min:0,max:10,st:1,d:()=>5,need:'wing',e:'Più inclinata: più carico dietro e più tenuta in curva veloce, ma più resistenza in rettilineo.'},
+ {k:'splt',c:6,n:'Splitter',u:'',min:0,max:10,st:1,need:'kit',d:()=>5,e:'Più sporgente: più carico sull’anteriore, entra meglio nelle curve veloci.'},
+ {k:'stMax',c:7,n:'Angolo di sterzo',u:'%',min:70,max:130,st:5,d:()=>100,e:'Più angolo: curve strette e drift più facili; meno angolo: auto più tranquilla ad alta velocità.'},
+ {k:'stRate',c:7,n:'Rapidità dello sterzo',u:'%',min:60,max:160,st:5,d:()=>100,e:'Più rapido: serve meno volante (o tastiera) per sterzare.'}];
+function suData(id){ S.setup=S.setup||{}; let d=S.setup[id]; if(!d){ d=S.setup[id]={cur:{},slots:[null,null,null]};
+    const t=S.tune&&S.tune[id]; if(t&&t.parts){ const hp=TUNE.flatMap(c=>c.parts); const ph=hp.find(p=>p.k==='height'), pc=hp.find(p=>p.k==='camber');
+      const oh=ph&&ph.opts[t.parts.height||0], oc=pc&&pc.opts[t.parts.camber||0]; if(oh&&oh.drop){ d.cur.hF=d.cur.hR=-Math.round(oh.drop*1000); } if(oc&&oc.camb){ d.cur.cmbF=d.cur.cmbR=oc.camb; } if(oh||oc){ t.parts.height=0; t.parts.camber=0; } } }
+  if(!d.slots) d.slots=[null,null,null]; return d; }
+function suVal(m,id,k){ const P=SU_P.find(p=>p.k===k), d=suData(id); return d.cur[k]!=null?d.cur[k]:(P?P.d(m):0); }
+// applied at the end of rebuildModel(): turns the sliders into physics fields
+function applySetup(m,id){ m._pre={brakeF:m.brakeF,brakeR:m.brakeR,lsd:m.lsd,final:m.final}; const d=suData(id), v=k=>{ const P=SU_P.find(p=>p.k===k); return d.cur[k]!=null?d.cur[k]:P.d(m); }, has=k=>d.cur[k]!=null;
+  const hF=v('hF'), hR=v('hR'), avgH=(hF+hR)/2, rake=hR-hF;
+  m.drop=-avgH/1000; m.h+=avgH/1000*0.6; m.rakeA=Math.atan2(rake/1000,m.a+m.b);
+  if(m.down>0){ m.down*=1+clamp(-avgH*0.0015,-0.06,0.09); m.downF=clamp((m.downF==null?0.5:m.downF)+rake*0.0015,0.2,0.8); }
+  const sF=v('sprF')/100, sR=v('sprR')/100, aF=v('arbF'), aR=v('arbR');
+  const KF=0.5*sF+0.5*(0.4+0.12*aF), KR=0.5*sR+0.5*(0.4+0.12*aR);
+  m.lltdF=clamp(0.56+2*(0.56*KF/(0.56*KF+0.44*KR)-0.56),0.36,0.76); const Kt=0.56*KF+0.44*KR; m.roll/=Kt; m.pitch/=Math.sqrt((sF+sR)/2);
+  const stiff=(sF+sR)/2, dC=v('dmpC'), dR=v('dmpR');
+  m.respT=clamp(1-0.04*((dC+dR)/2-5)-0.08*(stiff-1),0.7,1.3);
+  m.roughMul=clamp(1-0.07*(stiff-1)-0.012*(dC-5)-0.006*(dR-5)-(avgH<-40?(-40-avgH)*0.004:0),0.8,1.05);
+  const pg=p=>{ const r=q=>1-0.1*Math.min((q-2.1)**2,0.8); return r(p)/r(2.2); };
+  const camLat=(c,opt)=>1+Math.max(-0.15,0.045*(c/opt)*(2-c/opt));
+  const pF=v('prF'), pR=v('prR'), cF=v('cmbF'), cR=v('cmbR');
+  m.gF=pg(pF)*(1-0.02*(sF-1)); m.gR=pg(pR)*(1-0.02*(sR-1));
+  m.latF=camLat(cF,2.5); m.latR=camLat(cR,1.8); m.lonF=1-0.015*cF; m.lonR=1-0.015*cR;
+  m.scF=Math.pow(pF/2.2,0.4); m.scR=Math.pow(pR/2.2,0.4);
+  m.rrF=Math.pow(2.2/pF,0.7)*(1+Math.abs(v('toeF'))*0.5); m.rrR=Math.pow(2.2/pR,0.7)*(1+Math.abs(v('toeR'))*0.5);
+  const wP=p=>1+1.2*Math.max(0,2.0-p)+0.8*Math.max(0,p-2.6);
+  m.wearF=wP(pF)*(1+0.05*cF)*(1+Math.abs(v('toeF'))*0.8); m.wearR=wP(pR)*(1+0.05*cR)*(1+Math.abs(v('toeR'))*0.8);
+  m.toeF=v('toeF')*Math.PI/180; m.toeR=v('toeR')*Math.PI/180; m.castG=0.012*(v('cas')-5);
+  if(cF||cR) m.camber=Math.max(cF,cR);
+  if(has('bias')||has('bpow')){ const tot=m.brakeF+m.brakeR, b=v('bias')/100, pw=v('bpow')/100; m.brakeF=tot*b*pw; m.brakeR=tot*(1-b)*pw; }
+  if(has('lsdA')) m.lsdA=v('lsdA')*2.2; if(has('lsdD')) m.lsdD=v('lsdD')*2.2; m.lsdPre=v('pre');
+  for(let g=2;g<m.gears.length;g++){ const k='g'+g; if(d.cur[k]!=null) m.gears[g]=d.cur[k]; }
+  if(has('fin')) m.final=d.cur.fin;
+  const cos=(S.tune&&S.tune[id]&&S.tune[id].cos)||{};
+  if(cos.wing&&KITV[id]){ const wd=[0,0.05,0.25,0.5][cos.wing], wa=[0,0.005,0.03,0.07][cos.wing], x=(v('wing')-5)/5; m.down+=wd*0.6*x; m.aero+=wa*0.6*x; m.downF=clamp((m.downF==null?0.5:m.downF)-0.05*x,0.2,0.8); }
+  if(cos.kit&&KITV[id]){ const x=(v('splt')-5)/5; m.down+=0.04*cos.kit*0.6*x; m.downF=clamp((m.downF==null?0.5:m.downF)+0.06*x,0.2,0.8); }
+  m.steerMax*=v('stMax')/100; m.stRate=v('stRate')/100;
+}
+/* ---------- the panel (garage tab, pause menu, race box) ---------- */
+const SU={cat:0,where:'garage',kenOpen:false,tel:null};
+function suFmt(P,val){ if(P.neg) return (val?'−'+val.toFixed(1):'0')+P.u; if(P.u==='bar') return val.toFixed(2)+' bar'; if(P.u==='°') return (val>0?'+':'')+val.toFixed(2)+'°'; if(P.k==='fin'||P.k.startsWith('g')) return val.toFixed(2); return val+(P.u?' '+P.u:''); }
+function suGearP(m,g){ const b=BASE[m.id].gears[g]; return {k:'g'+g,c:5,n:(g-1)+'ª marcia',u:'',min:+(b*0.7).toFixed(2),max:+(b*1.3).toFixed(2),st:0.01,d:()=>+b.toFixed(2),e:''}; }
+function suParams(m,id){ const cos=(S.tune&&S.tune[id]&&S.tune[id].cos)||{}; const L=[];
+  for(const P of SU_P){ if(P.c!==SU.cat) continue; if(P.need==='wing'&&!(cos.wing&&KITV[id])) continue; if(P.need==='kit'&&!(cos.kit&&KITV[id])) continue;
+    if(P.k==='fin'){ for(let g=2;g<m.gears.length;g++) L.push(suGearP(m,g)); const b=BASE[id].final; L.push(Object.assign({},P,{min:+(b*P.rel[0]).toFixed(2),max:+(b*P.rel[1]).toFixed(2),d:()=>+stockFinal(id).toFixed(2)})); continue; }
+    L.push(P); } return L; }
+function stockFinal(id){ let f=BASE[id].final; const t=S.tune&&S.tune[id]; if(t){ const pp=TUNE.flatMap(c=>c.parts).find(p=>p.k==='final'); const o=pp&&pp.opts[t.parts.final||0]; if(o&&o.fin) f*=o.fin; } return f; }
+function suHTML(where){ SU.where=where; const id=CAR.id, m=CAR, d=suData(id), moving=Math.hypot(car.vx,car.vy)>1.5&&where==='pausa';
+  let h=`<div class="su" data-suwhere="${where}"><div class="suhead"><b>Assetto · ${m.name}</b><span>${Object.keys(d.cur).length?'modificato':'tutto di serie'}</span></div>`;
+  if(moving) return h+'<p class="gnote">Fermati per regolare l’assetto.</p></div>';
+  h+=`<div class="suslots">${[0,1,2].map(i=>{ const s=d.slots[i]; return `<div class="suslot"><input type="text" maxlength="18" data-suname="${i}" value="${s?s.name:''}" placeholder="Assetto ${i+1}" aria-label="Nome assetto ${i+1}"><button type="button" class="btn" data-su="save" data-i="${i}">Salva</button><button type="button" class="btn" data-su="load" data-i="${i}" ${s?'':'disabled'}>Carica</button></div>`; }).join('')}</div>`;
+  h+=`<div class="tabs sutabs" role="tablist">${SU_CATS.map((c,i)=>`<button type="button" role="tab" aria-selected="${i===SU.cat}" data-sucat="${i}">${c}</button>`).join('')}</div><div class="surows">`;
+  const L=suParams(m,id); if(!L.length) h+='<p class="gnote">'+(SU.cat===6?'Per regolare ala e splitter monta un alettone o un kit carrozzeria in Officina → Estetica.':'Niente da regolare qui.')+'</p>';
+  for(const P of L){ const val=d.cur[P.k]!=null?d.cur[P.k]:P.d(m), def=P.d(m), ch=d.cur[P.k]!=null;
+    h+=`<div class="surow"><div class="sut"><b>${P.n}</b><span class="suv" id="suv_${P.k}">${suFmt(P,val)}</span>${ch?`<button type="button" class="suz" data-su="def" data-k="${P.k}" title="Di serie: ${suFmt(P,def)}">di serie</button>`:''}</div>
+      <input type="range" min="${P.min}" max="${P.max}" step="${P.st}" value="${val}" data-sur="${P.k}" aria-label="${P.n}">${P.e?`<div class="sue">${P.e}</div>`:''}</div>`; }
+  if(SU.cat===5) h+=`<canvas id="suGear" width="560" height="170" class="sugear"></canvas>`;
+  h+='</div>';
+  h+=`<div class="btns"><button type="button" class="btn" data-su="ken">${SU.kenOpen?'Chiudi i consigli di Ken':'Chiedi a Ken'}</button><button type="button" class="btn" data-su="tel">Telemetria</button><button type="button" class="btn" data-su="allstock">Tutto di serie</button></div>`;
+  if(SU.kenOpen) h+=kenHTML();
+  h+=suOnlineHTML();
+  return h+'</div>'; }
+function suDrawGears(){ const cv=document.getElementById('suGear'); if(!cv) return; const x=cv.getContext('2d'), W=cv.width, H=cv.height, m=CAR; x.clearRect(0,0,W,H);
+  const vmax=g=>m.redline*TAU/60*m.R/(Math.abs(m.gears[g])*m.final)*3.6; let top=0; for(let g=2;g<m.gears.length;g++) top=Math.max(top,vmax(g)); const sc=(W-70)/Math.max(100,top*1.08);
+  x.font='12px sans-serif'; x.fillStyle='#9aa3ad'; x.fillText('Velocità massima per marcia (al limitatore)',8,14);
+  for(let g=2;g<m.gears.length;g++){ const y=24+(g-2)*((H-30)/(m.gears.length-2)), bh=Math.max(8,(H-40)/(m.gears.length-2)-5), v=vmax(g), v0=g>2?vmax(g-1):0;
+    x.fillStyle='rgba(120,140,160,.25)'; x.fillRect(40,y,(v)*sc,bh); x.fillStyle='#f2a21e'; x.fillRect(40+v0*sc,y,(v-v0)*sc,bh); x.fillStyle='#dfe4ea'; x.fillText((g-1)+'ª',8,y+bh-1); x.fillText(Math.round(v)+' km/h',44+v*sc,y+bh-1); } }
+function suApply(full){ const keep={x:car.x,y:car.y,h:car.h,vx:car.vx,vy:car.vy,dmg:car.dmg,fuel:car.fuel,wear:car.wheels.map(w=>w.wear),gear:car.gear};
+  rebuildModel(CAR.id); CAR=MODELS[CAR.id]; setupCarPhysics(); setPose(keep.x,keep.y,keep.h); surfLast=''; car.dmg=keep.dmg; car.fuel=Math.min(keep.fuel,CAR.fuelMax); car.wheels.forEach((w,i)=>w.wear=keep.wear[i]||0); car.gear=Math.min(keep.gear,CAR.gears.length-1);
+  if(full) buildCarVisual(); setupCluster(); saveSettings(); }
+function suRerender(){ const g=document.querySelector('[data-suwhere]'); if(!g) return; const w=g.dataset.suwhere; if(w==='garage'&&typeof renderGarageUI==='function'&&inGarage) renderGarageUI(); else if(w==='pausa') renderPane(); else { const el=document.getElementById('shopBody'); if(el){ const n=document.createElement('div'); n.innerHTML=suHTML(w); g.replaceWith(n.firstChild); } } setTimeout(suDrawGears,0); }
+document.addEventListener('input',e=>{ const r=e.target.closest&&e.target.closest('[data-sur]'); if(r){ const k=r.dataset.sur, m=CAR, P=SU_P.find(p=>p.k===k)||(k[0]==='g'?suGearP(m,+k.slice(1)):null); const el=document.getElementById('suv_'+k); if(P&&el) el.textContent=suFmt(P,+r.value); }
+  const nm=e.target.closest&&e.target.closest('[data-suname]'); if(nm){ const d=suData(CAR.id), i=+nm.dataset.suname; if(d.slots[i]){ d.slots[i].name=nm.value.slice(0,18); saveSettings(); } } });
+document.addEventListener('change',e=>{ const r=e.target.closest&&e.target.closest('[data-sur]'); if(!r) return; const k=r.dataset.sur, d=suData(CAR.id); d.cur[k]=+r.value; suApply(k==='hF'||k==='hR'||k==='cmbF'||k==='cmbR'); suRerender(); });
+document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-su],[data-sucat],[data-ken],[data-suon]'); if(!b) return; const id=CAR.id, d=suData(id);
+  if(b.dataset.sucat!=null){ SU.cat=+b.dataset.sucat; suRerender(); return; }
+  if(b.dataset.ken!=null){ kenApply(+b.dataset.ken); return; }
+  if(b.dataset.suon){ suOnlineClick(b); return; }
+  const a=b.dataset.su;
+  if(a==='def'){ delete d.cur[b.dataset.k]; suApply(true); suRerender(); return; }
+  if(a==='allstock'){ d.cur={}; suApply(true); suRerender(); toast('Assetto di serie',CAR.name); return; }
+  if(a==='save'){ const i=+b.dataset.i, inp=document.querySelector(`[data-suname="${i}"]`); const name=(inp&&inp.value.trim())||('Assetto '+(i+1)); d.slots[i]={name,vals:JSON.parse(JSON.stringify(d.cur))}; saveSettings(); toast('Assetto salvato',name); suRerender(); return; }
+  if(a==='load'){ const s=d.slots[+b.dataset.i]; if(!s) return; d.cur=JSON.parse(JSON.stringify(s.vals)); suApply(true); suRerender(); toast('Assetto caricato',s.name); return; }
+  if(a==='ken'){ SU.kenOpen=!SU.kenOpen; suRerender(); return; }
+  if(a==='tel'){ tlmOpen(); return; }
+  if(a==='box'){ try{ closeShop(); }catch(_){} if(!paused) togglePause(true); tab='assetto'; renderTabs(); renderPane(); return; }
+});
+/* ---------- Ken's advice ---------- */
+const KEN=[
+ ['Sottosterza entrando in curva','Il muso non vuole girare? Ammorbidisci la barra davanti, apri un filo la convergenza davanti e sposta un po’ di freno dietro.',{arbF:-1,toeF:-0.05,bias:-2,prF:-0.1}],
+ ['Sottosterza uscendo dalla curva','Quando dai gas allarga? Irrigidisci la barra dietro e ammorbidisci le molle davanti.',{arbR:+1,sprF:-10,lsdA:-10}],
+ ['Sovrasterza in frenata','Il posteriore scappa quando freni? Freno più avanti, più bloccaggio in rilascio e convergenza dietro un po’ chiusa.',{bias:+3,lsdD:+10,toeR:+0.05}],
+ ['Sovrasterza in accelerazione','Il gas ti fa girare? Barra dietro più morbida, meno pressione dietro e meno bloccaggio in accelerazione.',{arbR:-2,prR:-0.15,lsdA:-10,wing:+1}],
+ ['Nel drift gira poco','Per derapare: barra dietro dura, differenziale chiuso, gomme dietro gonfie e più angolo di sterzo.',{arbR:+3,lsdA:+30,lsdD:+20,prR:+0.3,stMax:+15,pre:+60}],
+ ['Saltella su cordoli e sterrato','È troppo rigida: molle e compressione più morbide e un po’ più alta.',{sprF:-15,sprR:-15,dmpC:-2,hF:+10,hR:+10}],
+ ['Consuma troppo le gomme','Meno campanatura, convergenza a zero e pressioni giuste intorno a 2,1 bar.',{cmbF:-0.7,cmbR:-0.5,toeF:'0',toeR:'0',prF:'2.1',prR:'2.1'}],
+ ['Bloccano le ruote davanti','Sposta il freno dietro e togli un po’ di potenza.',{bias:-3,bpow:-5}],
+ ['Poca velocità in rettilineo','Meno ala e splitter, rapporto finale più lungo.',{wing:-2,splt:-1,finRel:-0.05}],
+ ['Accelera poco in uscita','Rapporto finale più corto e un po’ più di bloccaggio in accelerazione.',{finRel:+0.05,lsdA:+10}],
+ ['Lo sterzo è lento','Sterzo più rapido e un filo meno incidenza.',{stRate:+15,cas:-1}],
+ ['Nervosa in autostrada','Più incidenza, convergenza dietro chiusa, sterzo meno rapido.',{cas:+1.5,toeR:+0.1,stRate:-10}]];
+function kenHTML(){ return `<div class="ken"><div class="kenh">Ken: «Dimmi cosa non va, ti dico dove mettere le mani.»</div>${KEN.map(([t,txt],i)=>`<div class="kenr"><div><b>${t}</b><span>${txt}</span></div><button type="button" class="btn" data-ken="${i}">Applica</button></div>`).join('')}</div>`; }
+function kenApply(i){ const id=CAR.id, m=CAR, d=suData(id), ch=KEN[i][2]; const done=[];
+  for(const k in ch){ let P, cur;
+    if(k==='finRel'){ P=SU_P.find(p=>p.k==='fin'); const b=BASE[id].final; cur=d.cur.fin!=null?d.cur.fin:stockFinal(id); d.cur.fin=+clamp(cur*(1-ch[k]),b*0.75,b*1.25).toFixed(2); done.push('rapporto finale'); continue; }
+    P=SU_P.find(p=>p.k===k); if(!P) continue; const cos=(S.tune[id]||{}).cos||{}; if(P.need==='wing'&&!(cos.wing&&KITV[id])) continue; if(P.need==='kit'&&!(cos.kit&&KITV[id])) continue;
+    cur=d.cur[k]!=null?d.cur[k]:P.d(m); const nv=typeof ch[k]==='string'?+ch[k]:cur+ch[k]; d.cur[k]=+clamp(Math.round(nv/P.st)*P.st,P.min,P.max).toFixed(3); done.push(P.n.toLowerCase()); }
+  suApply(true); suRerender(); toast('Ken ha regolato l’assetto',done.slice(0,4).join(', ')+(done.length>4?'…':'')); }
+/* ---------- telemetry: recorded in every race, last run and the one before kept per race ---------- */
+const TLM={rec:null,t:0,runs:{}};
+try{ TLM.runs=JSON.parse(localStorage.getItem('tsurugi_tlm')||'{}')||{}; }catch(e){ TLM.runs={}; }
+function tlmTick(dt){ if(!race||race.phase!=='run'){ TLM.rec=null; return; }
+  if(!TLM.rec) TLM.rec={id:race.def.id,car:CAR.name,setup:JSON.stringify(suData(CAR.id).cur),d:[]}; TLM.t+=dt; if(TLM.t<0.1) return; TLM.t=0; const c=car, W=c.wheels;
+  const sF=(Math.abs(W[0].alpha)+Math.abs(W[1].alpha))/2, sR=(Math.abs(W[2].alpha)+Math.abs(W[3].alpha))/2, kR=Math.max(Math.abs(W[2].kappa),Math.abs(W[3].kappa));
+  TLM.rec.d.push([+(race.pS||0).toFixed(1),+race.time.toFixed(2),Math.round(Math.hypot(c.vx,c.vy)*3.6),+input.gas.toFixed(2),+input.brake.toFixed(2),+input.steer.toFixed(2),c.gear-1,Math.round(c.engW*60/TAU),+(c.ay/9.81).toFixed(2),+(sF*57.3).toFixed(1),+(sR*57.3).toFixed(1),+kR.toFixed(2)]);
+  if(TLM.rec.d.length>9000) TLM.rec.d.shift(); }
+function tlmStore(){ const r=TLM.rec; TLM.rec=null; if(!r||r.d.length<20) return; r.time=race&&race.time; r.when=Date.now(); const L=TLM.runs[r.id]=(TLM.runs[r.id]||[]); L.unshift(r); L.length=Math.min(L.length,2); TLM.last=r.id;
+  try{ localStorage.setItem('tsurugi_tlm',JSON.stringify(TLM.runs)); }catch(e){ try{ const k=Object.keys(TLM.runs); for(const x of k) if(x!==r.id) delete TLM.runs[x]; localStorage.setItem('tsurugi_tlm',JSON.stringify(TLM.runs)); }catch(_){} } }
+function tlmOpen(id){ id=id||TLM.last||Object.keys(TLM.runs)[0]; let el=document.getElementById('tlmBox'); if(!el){ el=document.createElement('div'); el.id='tlmBox'; document.body.appendChild(el); }
+  if(!id||!TLM.runs[id]){ el.innerHTML='<div class="tlmin"><div class="tlmh"><b>Telemetria</b><button type="button" class="btn" data-tlm="x">Chiudi</button></div><p class="gnote">Nessun giro registrato: la telemetria si registra in tutte le gare. Corri una gara e torna qui.</p></div>'; el.hidden=false; return; }
+  const runs=TLM.runs[id], def=RACES.find(r=>r.id===id), opts=Object.keys(TLM.runs).map(k=>`<option value="${k}" ${k===id?'selected':''}>${(RACES.find(r=>r.id===k)||{name:k}).name}</option>`).join('');
+  el.innerHTML=`<div class="tlmin"><div class="tlmh"><b>Telemetria</b><select data-tlm="sel" aria-label="Gara">${opts}</select><button type="button" class="btn" data-tlm="x">Chiudi</button></div>
+    <div class="tleg">${runs.map((r,i)=>`<span style="color:${i?'#5fb3ff':'#f2a21e'}">■ ${i?'Prima':'Ultima'}: ${r.car}${r.time?' · '+fmt(r.time):''}</span>`).join(' ')}</div><canvas id="tlmCv" width="1100" height="620"></canvas>
+    <p class="gnote">In ascissa i metri di percorso: le due corse sono allineate sullo stesso punto della pista. Scivolamento: angolo medio delle gomme in curva (davanti e dietro): se quello dietro supera quello davanti l’auto sovrasterza, se è più basso sottosterza.</p></div>`;
+  el.hidden=false; tlmDraw(runs); }
+function tlmDraw(runs){ const cv=document.getElementById('tlmCv'); if(!cv) return; const x=cv.getContext('2d'), W=cv.width, H=cv.height; x.fillStyle='#0f1318'; x.fillRect(0,0,W,H);
+  const ch=[['Velocità km/h',r=>r[2],0,null],['Gas (su) e freno (giù)',r=>r[3]-r[4],-1,1],['Sterzo (su = sinistra)',r=>-r[5],-1,1],['Marcia',r=>r[6],0,null],['Scivolamento davanti ° (pieno) / dietro ° (tratteggio)',r=>r[9],0,null,r=>r[10]]];
+  const L=Math.max(...runs.map(r=>r.d[r.d.length-1][0]))||1, rowH=(H-20)/ch.length;
+  ch.forEach(([t,f,mn,mx,f2],k)=>{ const y0=10+k*rowH, h=rowH-22; let lo=mn, hi=mx; if(hi==null){ hi=0; for(const r of runs) for(const p of r.d){ hi=Math.max(hi,f(p),f2?f2(p):0); } hi=hi*1.08||1; }
+    x.fillStyle='#9aa3ad'; x.font='13px sans-serif'; x.fillText(t,8,y0+12); x.strokeStyle='#26303a'; x.strokeRect(50,y0+16,W-60,h); x.font='11px sans-serif'; x.fillText(String(Math.round(hi*10)/10),8,y0+28); x.fillText(String(lo),8,y0+16+h); if(lo<0){ x.strokeStyle='#1f2730'; x.beginPath(); x.moveTo(50,y0+16+h/2); x.lineTo(W-10,y0+16+h/2); x.stroke(); }
+    runs.forEach((r,i)=>{ for(const [ff,dash] of [[f,[]],[f2,[5,4]]]){ if(!ff) continue; x.strokeStyle=i?'#5fb3ff':'#f2a21e'; x.setLineDash(dash); x.lineWidth=1.5; x.beginPath(); r.d.forEach((p,j)=>{ const X=50+p[0]/L*(W-60), Y=y0+16+h-(ff(p)-lo)/(hi-lo)*h; j?x.lineTo(X,Y):x.moveTo(X,Y); }); x.stroke(); x.setLineDash([]); } }); }); }
+document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-tlm]'); if(!b||b.tagName==='SELECT') return; if(b.dataset.tlm==='x'){ document.getElementById('tlmBox').hidden=true; } });
+document.addEventListener('change',e=>{ const s=e.target.closest&&e.target.closest('select[data-tlm="sel"]'); if(s) tlmOpen(s.value); });
+/* ---------- setups online: published with the account (code from the user id) ---------- */
+const SUON={list:null,msg:''};
+function suOnlineHTML(){ let h='<div class="suon"><div class="sut"><b>Assetti online</b></div>';
+  if(typeof ON==='undefined'||!ON.user) return h+'<p class="gnote">Entra con l’account (Opzioni → Online) per pubblicare i tuoi assetti e caricare quelli degli amici.</p></div>';
+  const code=suMyCode(); h+=`<p class="gnote">Il tuo codice: <b>${code}</b>. Dallo agli amici: con il codice vedono i tuoi assetti pubblicati.</p>`;
+  h+=`<div class="suslot"><input type="text" maxlength="24" id="suPubName" placeholder="Nome dell’assetto da pubblicare" aria-label="Nome dell’assetto da pubblicare"><button type="button" class="btn" data-suon="pub">Pubblica</button></div><div class="suslot"><input type="text" maxlength="8" id="suCode" placeholder="Codice di un amico" aria-label="Codice di un amico"><button type="button" class="btn" data-suon="find">Cerca</button></div>`;
+  if(SUON.msg) h+=`<p class="gnote">${SUON.msg}</p>`;
+  if(SUON.list) h+='<div class="jobs">'+(SUON.list.length?SUON.list.map((s,i)=>`<div class="jobcard"><div><div class="t">${s.n}</div><div class="d">${MODELS[s.id]?MODELS[s.id].name:s.id} · di ${SUON.owner}</div></div>${s.id===CAR.id?`<button type="button" class="btn pri" data-suon="use" data-i="${i}">Carica</button>`:'<span class="d">per un’altra auto</span>'}</div>`).join(''):'<p class="gnote">Nessun assetto pubblicato.</p>')+'</div>';
+  return h+'</div>'; }
+function suMyCode(){ return ON.user?ON.user.uid.replace(/[^A-Za-z0-9]/g,'').slice(0,6).toUpperCase():''; }
+async function suOnlineClick(b){ const a=b.dataset.suon; if(!ON.user) return;
+  const ref=()=>ON.db.collection('lb').doc('assetti').collection('runs');
+  try{
+    if(a==='pub'){ const me=ref().doc(ON.user.uid); const s=await withTimeout(me.get(),15000); const old=s.exists&&Array.isArray(s.data().list)?s.data().list:[]; const d=suData(CAR.id);
+      const name=((document.getElementById('suPubName')||{}).value||'').trim()||('Assetto '+CAR.name); const item={id:CAR.id,n:String(name).slice(0,24),v:d.cur,t:Date.now()};
+      const list=[item].concat(old.filter(x=>!(x.id===item.id&&x.n===item.n))).slice(0,8);
+      await withTimeout(me.set({v:0,name:String(S.player.name||'Pilota').slice(0,24),car:'assetti',cheat:false,code:suMyCode(),list}),15000); SUON.msg='Pubblicato: «'+item.n+'» per la '+CAR.name+'.'; }
+    if(a==='find'){ const c=((document.getElementById('suCode')||{}).value||'').trim().toUpperCase(); if(!c){ SUON.msg='Scrivi un codice.'; } else { const q=await withTimeout(ref().where('code','==',c).limit(1).get(),15000);
+      if(q.empty){ SUON.list=null; SUON.msg='Nessun pilota con il codice '+c+'.'; } else { const dd=q.docs[0].data(); SUON.list=(dd.list||[]).filter(x=>x&&x.id&&x.v); SUON.owner=dd.name||'?'; SUON.msg=''; } } }
+    if(a==='use'){ const s=SUON.list&&SUON.list[+b.dataset.i]; if(s&&s.id===CAR.id){ const d=suData(CAR.id), clean={}; for(const k in s.v){ const P=SU_P.find(p=>p.k===k)||(k[0]==='g'?suGearP(CAR,+k.slice(1)):null); if(P&&typeof s.v[k]==='number'&&isFinite(s.v[k])) clean[k]=clamp(s.v[k],Math.min(P.min,P.max||P.min),Math.max(P.min,P.max)); else if(k==='fin'&&typeof s.v[k]==='number') clean.fin=clamp(s.v[k],BASE[CAR.id].final*0.75,BASE[CAR.id].final*1.25); }
+      d.cur=clean; suApply(true); toast('Assetto caricato','«'+s.n+'» di '+SUON.owner); } }
+  }catch(e){ console.warn('assetti online',e); SUON.msg='Assetti online non disponibili (connessione?).'; }
+  suRerender(); }
+
+{ const st=document.createElement('style'); st.textContent=`
+.su{display:flex;flex-direction:column;gap:8px}.suhead{display:flex;justify-content:space-between;align-items:baseline}.suhead span{color:var(--mute);font-size:12px}
+.suslots{display:grid;gap:6px}.suslot{display:flex;gap:6px;align-items:center}.suslot input[type=text]{flex:1;min-width:0;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);color:inherit;border-radius:8px;padding:7px 9px;font:inherit}
+.sutabs{flex-wrap:wrap}.surows{display:flex;flex-direction:column;gap:10px}.surow{padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.04)}
+.sut{display:flex;align-items:baseline;gap:10px}.sut b{flex:1}.suv{font-variant-numeric:tabular-nums;color:#f2a21e;font-weight:700}
+.suz{background:none;border:1px solid rgba(255,255,255,.2);color:var(--mute);border-radius:6px;font-size:11px;padding:2px 6px;cursor:pointer}
+.surow input[type=range]{width:100%;margin:6px 0 2px;accent-color:#f2a21e}.sue{font-size:12px;color:var(--mute);line-height:1.35}
+.sugear{width:100%;max-width:560px;background:rgba(0,0,0,.25);border-radius:8px}
+.ken{display:flex;flex-direction:column;gap:6px;padding:8px;border-radius:10px;background:rgba(242,162,30,.08);border:1px solid rgba(242,162,30,.25)}.kenh{font-weight:700}
+.kenr{display:flex;gap:10px;align-items:center}.kenr>div{flex:1;display:flex;flex-direction:column}.kenr span{font-size:12px;color:var(--mute)}
+.suon{padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.04)}
+#tlmBox{position:fixed;inset:0;z-index:60;background:rgba(5,8,12,.82);display:flex;align-items:center;justify-content:center;padding:12px}#tlmBox[hidden]{display:none}
+.tlmin{background:#141a21;border-radius:14px;padding:12px;max-width:1140px;width:100%;max-height:96vh;overflow:auto;color:#e8edf2}.tlmh{display:flex;gap:10px;align-items:center;margin-bottom:6px}.tlmh b{flex:1}
+.tlmin canvas{width:100%;height:auto;border-radius:8px}.tleg{display:flex;gap:14px;font-size:13px;margin-bottom:6px;flex-wrap:wrap}`; document.head.appendChild(st); }
+
 const yen=p=>p?'¥ '+p.toLocaleString('it-IT'):'—';
 function statBar(lbl,cur,base,max,txt){ const a=clamp(base/max,0,1)*100, b=clamp(cur/max,0,1)*100, up=cur>base+1e-6, dn=cur<base-1e-6;
   return `<div class="gstat"><span class="gl">${lbl}</span><span class="gbar"><i class="gbase" style="width:${Math.min(a,b)}%"></i><i class="${up?'gup':dn?'gdn':''}" style="left:${Math.min(a,b)}%;width:${Math.abs(b-a)}%"></i></span><b>${txt}</b></div>`; }
@@ -2424,10 +2627,10 @@ function renderGarageUI(){
   let h=`<div class="ghead"><div><div class="jp">チューニング</div><h2>Kaze Tuning</h2><div class="gcar">${m.name}</div></div><div class="gbtns"><button class="btn" type="button" data-g="dyno">Banco prova</button><button class="btn pri" type="button" data-g="exit">Esci</button></div></div>`;
   h+=`<div class="gstats">${statBar('Potenza',st.cv,bs.cv,1000,st.cv+' CV')}${statBar('Coppia',st.nm,bs.nm,1000,st.nm+' N·m')}${statBar('Peso/potenza',st.pw,bs.pw,1500,(st.kg/Math.max(1,st.cv)).toFixed(2)+' kg/CV')}${statBar('Velocità max',st.vmax,bs.vmax,380,st.vmax+' km/h')}${statBar('Tenuta',st.grip,bs.grip,2,Math.round(st.grip*100)+'%')}${statBar('Frenata',st.brake,bs.brake,2,Math.round(st.brake*100)+'%')}</div>`;
   h+=`<p class="gnote">${free?'Trucco attivo: soldi infiniti e pezzi prototipo.':'Saldo <b>'+yenf(S.money)+'</b>. Ogni pezzo si paga una volta: poi lo monti e lo smonti gratis. La riverniciatura costa '+yenf(PAINT_YEN)+' e si paga all’uscita.'+(S.debt>0?' <b style="color:var(--red)">Hai '+yenf(S.debt)+' di multe non pagate: finché non le saldi il garage non vende niente.</b>':'')}</p>`;
-  const tabs=TUNE.map(c=>c.cat).concat(['Estetica','Interni','Officina']);
+  const tabs=TUNE.map(c=>c.cat).concat(['Estetica','Interni','Officina','Assetto']);
   h+=`<div class="tabs gtabs" role="tablist">${tabs.map((t,i)=>`<button type="button" role="tab" aria-selected="${i===gTab}" data-gt="${i}">${t}</button>`).join('')}</div><div class="gbody">`;
   if(gTab<TUNE.length){
-    for(const part of TUNE[gTab].parts){
+    for(const part of TUNE[gTab].parts){ if(part.k==='height'||part.k==='camber') continue;
       const t=tuneOf(id), cur=t.parts[part.k]||0;
       const opts=part.opts.map((o,i)=>({o,i})).filter(({o})=>(!o.cheat||free));
       const allowedAny=opts.some(({o,i})=>i>0&&partAllowed(BASE[id],o));
@@ -2437,9 +2640,9 @@ function renderGarageUI(){
         h+=`<button type="button" class="chip2${o.cheat?' proto':''}" aria-pressed="${i===cur}" data-part="${part.k}" data-i="${i}"><b>${o.n}</b>${o.b?`<span>${o.b}</span>`:''}${i>0?`<em>${free?'gratis':partOwned(id,part.k,i)?'comprato':yen(Math.round(o.p*partDisc()))}</em>`:''}</button>`; }
       h+=`</div></div>`;
     }
-  } else if(gTab===TUNE.length) h+=cosmeticHTML(id); else if(gTab===TUNE.length+1) h+=interiorHTML(id); else h+=workshopHTML();
+  } else if(gTab===TUNE.length) h+=cosmeticHTML(id); else if(gTab===TUNE.length+1) h+=interiorHTML(id); else if(gTab===TUNE.length+2) h+=workshopHTML(); else h+=suHTML('garage');
   h+=`</div><div class="btns"><button class="btn" type="button" data-g="reset">Torna tutto di serie</button></div>`;
-  $('#garagePanel').innerHTML=h;
+  $('#garagePanel').innerHTML=h; if(gTab===TUNE.length+3) setTimeout(suDrawGears,0);
 }
 function workshopHTML(){ const rc=repairCost(), tc=tyreCost(), wr=tyresWorn(), free=freeMoney();
   let h=`<div class="gpart"><div class="gpt"><b>Riparazione</b><span>Carrozzeria, motore e sospensioni. Il prezzo cresce con i danni e con il valore dell’auto.</span></div><div class="chips"><button type="button" class="chip2" data-g="fix" ${rc>0?'':'disabled'}><b>${rc>0?'Ripara tutto':'Niente da riparare'}</b>${rc>0?`<em>${free?'gratis':yen(rc)}</em>`:''}</button></div></div>`;
@@ -3575,7 +3778,7 @@ function raceHUD(){ const el=$('#race'), cd=$('#cd'); if(!race){ el.hidden=true;
   el.firstChild.textContent=a; el.lastChild.textContent=b; }
 
 /* ---------- finish and results ---------- */
-function finishRace(why){ if(!race||race.phase==='done') return; const d=race.def; race.phase='done'; race.why=why; const tm=race.time;
+function finishRace(why){ if(!race||race.phase==='done') return; const d=race.def; race.phase='done'; try{ if(TLM.rec&&why!=='quit') tlmStore(); }catch(e){} race.why=why; const tm=race.time;
   const rows=[]; let pos=null, prize=0, rec='';
   if(why==='done'){
     if(d.type==='drift'){ race.score+=race.chain*race.combo; race.chain=0; const sc=Math.round(race.score), m=d.medals.filter(x=>sc>=x).length; prize=m?d.prize[m-1]:0; pos=m?['bronzo','argento','oro'][m-1]:null;
@@ -3600,12 +3803,14 @@ function resultsHTML(){ const r=race.result, d=race.def; let h='';
   else h+=`<p class="gnote">${d.type==='drift'?(r.pos?'Medaglia di '+r.pos:'Nessuna medaglia'):'Sei arrivato '+r.pos+'°'}${r.prize?' · premio '+yenf(r.prize):''}${d.type==='clandestina'&&r.pos!==1&&race.bet?' · puntata persa ('+yenf(race.bet)+')':''}${r.rec?' · <b>'+r.rec+'</b>':''}</p>`;
   h+='<div class="fines">'+r.rows.map(([a,b])=>`<div class="fine" style="grid-template-columns:1fr auto"><span>${a}</span><b>${b}</b></div>`).join('')+'</div>';
   try{ h+=mpResultsHTML(); }catch(e){}
+  h+=`<div class="btns"><button class="btn" type="button" data-su="tel">Telemetria</button><button class="btn" type="button" data-su="box">Assetto</button></div>`;
   h+=`<div class="btns"><button class="btn pri" type="button" data-race="again">Riprova${d.fee?' · '+yenf(d.fee):''}</button><button class="btn" type="button" data-race="close">Esci</button></div>`; return h; }
 function quitRace(){ if(!race) return; if(race.phase==='done'){ endRace(); return; } race.phase='done'; race.result={why:'quit',rows:[],prize:0}; endRace(); toast('Gara abbandonata',''); }
 
 /* ---------- picking a race ---------- */
 function raceListHTML(flag){ const list=RACES.filter(r=>!flag||r.flag===flag);
   let h=`<div class="opt"><div class="txt"><div class="t">Difficoltà avversari</div><div class="d">Gli avversari hanno un’auto della tua stessa categoria: più è alta, più guidano al limite.</div></div><select data-k="raceDiff" aria-label="Difficoltà">${[['facile','Facile'],['normale','Normale'],['difficile','Difficile']].map(([v,l])=>`<option value="${v}" ${(S.raceDiff||'normale')===v?'selected':''}>${l}</option>`).join('')}</select></div>`;
+  if(!race) h+=`<div class="btns"><button class="btn" type="button" data-su="box">Ai box: regola l’assetto</button></div>`;
   if(race) h+=`<div class="btns"><button class="btn" type="button" data-race="quit">Abbandona la gara in corso</button></div>`;
   h+='<div class="jobs">'+list.map(r=>{ const rb=(S.raceBest||{})[r.id+':'+CAR.id]; const recTxt=rb==null?'nessun record':r.type==='drift'?'record '+rb+' punti':'record '+fmt(rb);
     const btns=r.bets?r.bets.map(b=>`<button class="btn" type="button" data-start="${r.id}" data-bet="${b}">Punta ${yenf(b)}</button>`).join(''):`<button class="btn pri" type="button" data-start="${r.id}">Partecipa${r.fee?' · '+yenf(r.fee):''}</button>`;
@@ -6078,7 +6283,7 @@ function syncCar(dt){
   carGroup.rotation.order='YZX'; carGroup.rotation.y=c.h;
   carGroup.rotation.z=Math.atan((hAt(c.x+chh*1.4,c.y+shh*1.4)-hAt(c.x-chh*1.4,c.y-shh*1.4))/2.8);
   carGroup.rotation.x=Math.atan((hAt(c.x-shh*0.8,c.y+chh*0.8)-hAt(c.x+shh*0.8,c.y-chh*0.8))/1.6);
-  const rollT=clamp(c.ay*CAR.roll,-0.08,0.08), pitchT=clamp(c.ax*CAR.pitch,-0.06,0.05);
+  const rollT=clamp(c.ay*CAR.roll,-0.08,0.08), pitchT=clamp(c.ax*CAR.pitch,-0.06,0.05)-(CAR.rakeA||0);
   const w=13, z=0.45;
   c.rollV += ((rollT-c.roll)*w*w - 2*z*w*c.rollV)*dt; c.roll += c.rollV*dt;
   c.pitchV += ((pitchT-c.pitch)*w*w - 2*z*w*c.pitchV)*dt; c.pitch += c.pitchV*dt;
@@ -6390,7 +6595,7 @@ function selectCar(id){
 
 /* ============================ MENU ============================ */
 let started=false, paused=false;
-const TABS=[['storia','Storia'],['auto','Auto'],['personaggio','Personaggio'],['lavori','Lavori'],['gare','Gare'],['mondo','Mondo'],['guida','Guida'],['danni','Danni e usura'],['comandi','Comandi'],['grafica','Grafica e audio'],['patente','Patente'],['online','Online'],['trucchi','Trucchi']];
+const TABS=[['storia','Storia'],['auto','Auto'],['assetto','Assetto'],['personaggio','Personaggio'],['lavori','Lavori'],['gare','Gare'],['mondo','Mondo'],['guida','Guida'],['danni','Danni e usura'],['comandi','Comandi'],['grafica','Grafica e audio'],['patente','Patente'],['online','Online'],['trucchi','Trucchi']];
 let tab='storia';
 const FMT={hour:v=>{ const h=Math.floor(v), m=Math.floor((v-h)*60); return (h<10?'0':'')+h+':'+(m<10?'0':'')+m; }, mouseSens:v=>(+v).toFixed(2), steerSens:v=>(+v).toFixed(2), volume:v=>Math.round(v*100)+'%', radioVol:v=>Math.round(v*100)+'%'};
 const OPTS={
@@ -6489,6 +6694,7 @@ function optRow(o){
 function renderPane(){
   const p=$('#pane');
   if(tab==='online'){ p.innerHTML=onlineHTML(); onLbFill(); return; }
+  if(tab==='assetto'){ p.innerHTML=suHTML('pausa'); setTimeout(suDrawGears,0); return; }
   if(tab==='auto'){ p.innerHTML=optRow({k:'freeMode',t:'Modalità libera',d:'Tutte le auto sono tue e si cambiano da qui ovunque, come una volta. Spenta: hai solo le auto comprate e le prendi dal parcheggio di casa (C).',type:'toggle'})+(S.freeMode||!started?'':'<div class="d" style="font-size:12px;color:var(--mute);padding-top:6px">Puoi cambiare auto solo quando sei nel parcheggio di casa.</div>')+'<div class="garage" id="menuGarage"></div>'; renderGarage($('#menuGarage')); return; }
   if(tab==='personaggio'){ const P=S.player;
     const sel=(k,list)=>`<select data-pl="${k}" aria-label="${k}">${list.map(([v,l])=>`<option value="${v}" ${P[k]===v?'selected':''}>${l}</option>`).join('')}</select>`;
@@ -6745,7 +6951,7 @@ function frame(now){
   try{ radioTick(dt); }catch(e){ if(!window.__rdErr){ window.__rdErr=1; console.warn('radio',e); } }
   try{ intClipTick(); }catch(e){}
   try{ naviTick(dt); }catch(e){ if(!window.__nvErr){ window.__nvErr=1; console.warn('navi',e); } }
-  updateKiriLOD(); try{ dtLOD(dt); akLOD(dt); }catch(e){}
+  updateKiriLOD(); try{ dtLOD(dt); akLOD(dt); }catch(e){} try{ tlmTick(dt); }catch(e){}
   wsUpdate(dt); lwTick(dt); lwTraffic();
   updateCamera(dt);
   wsClampCam();
