@@ -1287,6 +1287,21 @@ MODELS.taxi=Object.assign(JSON.parse(JSON.stringify(MODELS.hayate)),{id:'taxi',n
     sound:{cyl:6,mult:[1,0.5,1.5],g:[0.55,0.35,0.22],lp:[360,0.2,1700],noise:0.18,turbo:0.035,pops:0.45,whine:0,vol:1.08},
     paints:[['Rosso','#b0141a'],['Bianco perla','#ecebe6'],['Nero','#0f1012'],['Argento','#a9aeb3'],['Blu notte','#1a2c5a'],['Giallo','#e8b81a']]});
 })();
+(function(){ const cl=o=>JSON.parse(JSON.stringify(o));
+  MODELS.carro=Object.assign(cl(MODELS.furgone),{id:'carro',name:'Mikado Hakobu Soccorso',cat:'Carro attrezzi',line:'4.0 turbodiesel, pianale ribaltabile con verricello. Porta un’auto intera: frena prima quando è carico.',
+    specs:[['Massa','3600 kg'],['Potenza','180 CV'],['Coppia','520 N·m'],['Trazione','Posteriore'],['Cambio','6 marce']],
+    mass:3600,izz:10500,a:2.2,b:2.1,aBase:2.2,bodyX:0,tw:1.78,h:0.86,R:0.38,Iw:2.2,wheelW:[0.235,0.235],
+    brakeF:5200,brakeR:3400,hb:3600,steerMax:0.6,
+    gears:[-4.6,0,4.9,2.8,1.75,1.25,1.0,0.8],final:4.3,eff:0.88,
+    idle:700,redline:3600,limiter:3800,engI:0.4,clutchMax:800,launch:[1000,2000],
+    torque:[[0,200],[800,300],[1300,480],[1700,520],[2600,520],[3200,440],[3600,380],[3800,340],[5000,150]],
+    turbo:true,boostDown:0.2,aero:1.05,down:0,downF:0.5,crr:0.016,susK:52000,fuelMax:100,lsd:20,
+    grip:{asfalto:0.86,bagnato:0.64,sterrato:0.56,neve:0.34,cordolo:0.78,erba:0.44},
+    half:[3.3,1.08],roll:0.012,pitch:0.008,deformY:1.0,
+    cam:{chase:[10.5,3.6],hood:[3.35,1.05,0],hoodLook:[12,1.05,0],cock:[1.67,1.86,0.45],cockLook:[10,1.7,0.45]},
+    sound:{cyl:6,mult:[1,0.5,3],g:[0.5,0.5,0.15],lp:[170,0.2,700],noise:0.55,turbo:0.03,pops:0,whine:0,vol:1.1},
+    paints:[['Arancio soccorso','#e8761a'],['Bianco','#eeefef'],['Giallo','#e8b520'],['Rosso','#a8221f'],['Blu','#2b4f8a']]});
+})();
 for(const id in MODELS){ const g=MODELS[id].grip; g.fango=Math.round(g.sterrato*0.72*100)/100; }
 function applyVanLoad(){
   const v=MODELS.furgone, L=!!S.vanLoad;
@@ -1294,6 +1309,7 @@ function applyVanLoad(){
   v.specs[0][1] = L ? '3300 kg (carico)' : '1950 kg (vuoto)';
   v.bodyX = v.a - v.aBase;
 }
+try{ j2Restore(); }catch(e){} S.towLoaded=false;
 let CAR = MODELS[S.car] || MODELS.hayate;
 
 const TIRE = {};
@@ -2383,7 +2399,7 @@ function rebuildModel(id){
   const cos=tuneOf(id).cos, kit=KITV[id];
   if(kit && cos.kit) { m.down+=0.04*cos.kit; }
   if(kit && cos.wing){ m.down+=[0,0.05,0.25,0.5][cos.wing]; m.aero+=[0,0.005,0.03,0.07][cos.wing]; m.downF=Math.max(0.3,m.downF-0.05*cos.wing); }
-  try{ applySetup(m,id); }catch(e){ console.warn('assetto',e); }
+  try{ j2Model(m,id); }catch(e){} try{ applySetup(m,id); }catch(e){ console.warn('assetto',e); }
   return m;
 }
 function carStats(m){
@@ -2964,7 +2980,7 @@ function aiCollide(){
     const m=CAR.mass, I=CAR.izz, ma=a.T.m, rn=rx*best.ny-ry*best.nx, J=1.25*vn/(1/m+rn*rn/I+1/ma);
     car.vx+=J*best.nx/m; car.vy+=J*best.ny/m; car.r+=rn*J/I;
     a.v=Math.max(0,a.v-J/ma*Math.abs(Math.cos(Math.atan2(best.ny,best.nx)-a.h))); a.stun=Math.max(a.stun,vn>3?4:1.5);
-    if(vn>2){ impact(vn,best.k[0],best.k[1],-best.nx,-best.ny); if(!(a.hitT>0)){ a.hitT=3; if(a.mode!=='chase') offense(a.type==='police'?'policeHit':'crash',{vn}); if(a.type!=='police') playHorn(a); } }
+    if(vn>2){ impact(vn,best.k[0],best.k[1],-best.nx,-best.ny); if(!(a.hitT>0)){ a.hitT=3; if(a.mode!=='chase') offense(a.type==='police'?'policeHit':'crash',{vn}); if(a.type!=='police') playHorn(a); } if(vn>9&&a.mode!=='wreck') try{ j2Crash(a,vn); }catch(e){} }
   }
 }
 
@@ -3027,6 +3043,7 @@ function buildAIMeshesKeep(){ buildAIMeshes(); }
 /* ---------- per-frame ---------- */
 function updateTraffic(dt){
   for(const a of AI){
+    if(a.mode==='wreck') continue;
     if(a.hitT>0) a.hitT-=dt;
     if(a.mode==='race'){ raceAIStep(a,dt); continue; }
     if(a.mode==='rt'){ rtStep(a,dt); continue; }
@@ -3045,7 +3062,7 @@ const _m=new THREE.Matrix4(), _q=new THREE.Quaternion(), _p=new THREE.Vector3(),
 function renderTraffic(){
   const cnt={}; for(const k in aiMesh){ cnt[k]=0; }
   let nl=0, nb=0; const N=world.night, blink=Math.floor(performance.now()/180)%2;
-  for(const a of AI){ const ms=aiMesh[a.type]; if(!ms) continue; const i=cnt[a.type]++; if(i>=ms[0].instanceMatrix.count) continue;
+  for(const a of AI){ if(a.mode==='wreck') continue; const ms=aiMesh[a.type]; if(!ms) continue; const i=cnt[a.type]++; if(i>=ms[0].instanceMatrix.count) continue;
     const y=hAt(a.x,a.y); _q.setFromAxisAngle(_up,a.h); _p.set(a.x,y,-a.y); _s.set(1,1,1); _m.compose(_p,_q,_s);
     ms[0].setMatrixAt(i,_m); ms[1].setMatrixAt(i,_m); _c.set(a.col).convertSRGBToLinear(); ms[0].setColorAt(i,_c);
     if(nl<lampF.instanceMatrix.count){ const c=Math.cos(a.h), s=Math.sin(a.h);
@@ -3076,8 +3093,8 @@ function renderTraffic(){
 
 /* ============================ ECONOMY & JOBS ============================ */
 const yenf=n=>'¥ '+Math.round(n).toLocaleString('it-IT');
-const CARF={taxi:0.8,kei:0.5,hayate:1,rally:1.2,formula:3,supercar:2.5,fuoristrada:1,furgone:0.8,hinotori:2.8};
-const DAILY={taxi:5000,kei:3500,hayate:9000,rally:11000,formula:30000,supercar:26000,fuoristrada:8000,furgone:6000,hinotori:28000};
+const CARF={carro:1.1,taxi:0.8,kei:0.5,hayate:1,rally:1.2,formula:3,supercar:2.5,fuoristrada:1,furgone:0.8,hinotori:2.8};
+const DAILY={carro:9000,taxi:5000,kei:3500,hayate:9000,rally:11000,formula:30000,supercar:26000,fuoristrada:8000,furgone:6000,hinotori:28000};
 const FUEL_YEN=175, SOCCORSO={repair:15000,tyres:10000,fuel:8000}, PAINT_YEN=60000;
 const COSPRICE={rim:{serie:0,cinque:60000,multi:90000,canale:120000,pieni:150000},rimSize:[0,30000,60000,90000],kit:[0,250000,600000],wing:[0,60000,180000,350000],tint:[0,20000,40000],livery:[0,40000,60000,90000],finish:{lucida:0,metal:80000,opaca:120000,perla:150000}};
 function cosPrice(k,v){ if(k==='rimCol') return 15000; const t=COSPRICE[k]; if(!t) return 0; const p=t[v]; return p==null?0:p; }
@@ -3143,14 +3160,14 @@ function loadParcels(){ if(CAR.id!=='furgone'){ toast('Serve il furgone','Scegli
   job.parcels=list; job.phase='consegna'; job.integ=1; toast(list.length+' pacchi caricati','Consegnali dove vuoi, senza fretta: i colpi rovinano il carico'); }
 function startTaxiJob(){ if(suspended()){ toast('Patente sospesa','Niente lavori finché non te la restituiscono'); return; } if(!TAXI_OK.includes(CAR.id)){ toast('Serve un’auto con più posti','Kōun, Tanuki, Hayate, Raijin, Kuma o Hakobu'); return; }
   job={type:'taxi',phase:'cerca',t:2+Math.random()*4,cust:null,dest:null,comfort:100}; toast('Taxi in servizio','Aspetta la chiamata di un cliente'); }
-function endJob(){ if(job&&job.type==='container'&&job.phase==='consegna'){ S.vanLoad=job.prevLoad; applyTuneLive(); } job=null; custMesh&&(custMesh.visible=false); }
+function endJob(){ try{ j2End(); }catch(e){ console.warn(e); } if(job&&job.type==='container'&&job.phase==='consegna'){ S.vanLoad=job.prevLoad; applyTuneLive(); } job=null; custMesh&&(custMesh.visible=false); }
 function jobCarChanged(){ if(!job) return; if((job.type==='corriere'&&job.phase==='consegna'&&CAR.id!=='furgone')||(job.type==='taxi'&&!TAXI_OK.includes(CAR.id))){ endJob(); toast('Lavoro interrotto','Hai cambiato auto'); } }
-function jobImpact(vn){ if(!job||vn<1.5) return; const k=clamp((vn-1.5)/12,0,1);
+function jobImpact(vn){ if(!job||vn<1.5) return; try{ j2Impact(vn); }catch(e){} const k=clamp((vn-1.5)/12,0,1);
   if(job.type==='container'&&job.phase==='consegna') job.integ=Math.max(0,job.integ-k*0.5);
   if(job.type==='corriere'&&job.phase==='consegna') job.integ=Math.max(0,job.integ-k*0.45);
   if(job.type==='taxi'&&job.phase==='ride') job.comfort=Math.max(0,job.comfort-k*60); }
 function jobOffense(kind){ yukiOffense(kind); if(job&&job.type==='taxi'&&job.phase==='ride'&&(kind==='red'||kind==='ped')) job.comfort=Math.max(0,job.comfort-30); }
-function jobTarget(){ const rt=raceTarget(); if(rt) return rt; const stt=storyTarget(); if(stt && !job) return stt; if(!job) return null;
+function jobTarget(){ const rt=raceTarget(); if(rt) return rt; const stt=storyTarget(); if(stt && !job) return stt; if(!job) return null; { const jt=j2Target(); if(jt!==undefined) return jt; }
   if(job.type==='container') return job.phase==='carica'?PORT.crane:job.dest;
   if(job.type==='corriere'){ if(job.phase==='deposito') return DEPOT; let best=null,bd=1e9; for(const p of job.parcels) if(!p.done){ const d=Math.hypot(p.x-car.x,p.y-car.y); if(d<bd){bd=d;best=p;} } return best; }
   if(job.type==='taxi') return job.phase==='pickup'?job.cust:job.phase==='ride'?job.dest:null; return null; }
@@ -3171,7 +3188,7 @@ function updateJob(dt){ if(!job) return; containerUpdate(dt); const spd=Math.hyp
         earn(fare+tip); S.stats.rides++; storyEvent('ride',{comfort:c}); toast('Corsa finita · '+yenf(fare+tip),msg+' · comfort '+Math.round(c)+'%'); job.phase='cerca'; job.t=3+Math.random()*6; job.cust=null; job.dest=null; } }
   }
 }
-function jobLine(){ if(!job) return null; const t=jobTarget(), dist=t?Math.round(Math.hypot(t.x-car.x,t.y-car.y)):0;
+function jobLine(){ if(!job) return null; { const l=j2Line(); if(l) return l; } const t=jobTarget(), dist=t?Math.round(Math.hypot(t.x-car.x,t.y-car.y)):0;
   if(job.type==='container') return job.phase==='carica'?['Porto di Minato','Vai sotto la gru e carica il container · '+dist+' m'+(CAR.id!=='furgone'?' · serve il furgone':'')]:['Container · '+job.dest.name,dist+' m · carico '+Math.round(job.integ*100)+'%'];
   if(job.type==='corriere'){ if(job.phase==='deposito') return ['Corriere','Vai al deposito D e carica i pacchi · '+dist+' m'+(CAR.id!=='furgone'?' · serve il furgone':'')];
     const left=job.parcels.filter(p=>!p.done).length; return ['Corriere · '+left+' pacchi','Prossimo: '+t.addr+' · '+dist+' m · carico '+Math.round(job.integ*100)+'%']; }
@@ -3180,7 +3197,7 @@ function jobLine(){ if(!job) return null; const t=jobTarget(), dist=t?Math.round
   return ['Taxi · cliente a bordo','Destinazione '+t.addr+' · '+dist+' m · comfort '+Math.round(job.comfort)+'%']; }
 
 /* ---------- interactions at the places ---------- */
-function interaction(){ if(onFoot) return lifeInteraction(); if(Math.hypot(car.vx,car.vy)>=3) return null;
+function interaction(){ { const ji=j2Interaction(); if(ji) return ji; } if(onFoot) return lifeInteraction(); if(Math.hypot(car.vx,car.vy)>=3) return null;
   if(inZone(PORT.crane) && (!job||(job.type==='container'&&job.phase==='carica'))) return {t:'Carica il container',fn:loadContainer};
   if(inGarageZone()) return {t:'Entra nel garage',fn:openGarage};
   if(inZone(GASZ)||inZone(AKZ.gas)){ const c=fuelCost(); if(c>=50) return {t:'Fai il pieno · '+(freeMoney()?'gratis':yenf(c)),fn:refuel}; }
@@ -3195,7 +3212,7 @@ function updateEconomy(dt){
   econ.g+=(Math.min(3,Math.hypot(ax,ay)/G)-econ.g)*Math.min(1,dt*4);
   if(S.suspendT>0){ S.suspendT-=dt; if(S.suspendT<=0){ S.suspendT=0; license().points=10; saveSettings(); toast('Patente restituita','10 punti: guida con attenzione'); } }
   if(econ.prevT!=null && world.time<econ.prevT-12) newDay(); econ.prevT=world.time;
-  updateJob(dt);
+  updateJob(dt); try{ j2Update(dt); }catch(e){ console.warn('j2',e); }
   if(moneyFxT>0) moneyFxT-=dt;
   econ.saveT=(econ.saveT||0)+dt; if(econ.saveT>5){ econ.saveT=0; saveCarState(); saveLast(); saveSettings(); }
 }
@@ -3231,7 +3248,7 @@ function benchHTML(){ const B=S.bench; let h='<div class="sect">Prova prestazion
     if(B.low<28) h+='<div class="d" style="color:var(--mute);padding-top:4px">Prova una qualità più bassa o una risoluzione minore, poi rifai la prova.</div>';
     else if(B.low>=55&&B.q!=='alto') h+='<div class="d" style="color:var(--mute);padding-top:4px">Hai margine: puoi provare una qualità più alta.</div>'; }
   h+='<div class="btns"><button type="button" class="btn pri" data-act="bench"'+(started&&!race&&!inGarage?'':' disabled')+'>'+(B?'Rifai la prova':'Avvia la prova')+'</button></div>'; return h; }
-function newDay(){ S.day=(S.day||0)+1; const L=license(); yukiNewDay();
+function newDay(){ S.day=(S.day||0)+1; const L=license(); yukiNewDay(); try{ j2NewDay(); }catch(e){}
   if(!S.offToday && L.points<20 && !suspended()){ L.points=Math.min(20,L.points+2); toast('Giornata pulita','+2 punti patente'); }
   storyEvent('cleanday',{clean:!S.offToday});
   S.offToday=false;
@@ -3381,7 +3398,7 @@ function renderWaypoint(tn){ const chip=$('#wpChip'); const w=started?S.wp:null;
 function navFor(){ const w=S.wp; NAV.for=w; if(!w) return; const r=navSolve(w.x,w.y); NAV.offRoad=r.off>12; return r; }
 function mapMarks(){ const m=[]; if(GASZ) m.push({x:GASZ.x,y:GASZ.y,c:'#3fa3ff',l:'B'}); m.push({x:AKZ.gas.x,y:AKZ.gas.y,c:'#3fa3ff',l:'B'},{x:(AKZ.garage.zone.x0+AKZ.garage.zone.x1)/2,y:AKZ.garage.zone.y1,c:'#f08c3a',l:'G'}); if(DEPOT) m.push({x:DEPOT.x,y:DEPOT.y,c:'#46c98b',l:'D'}); if(GZ) m.push({x:(GZ.zone.x0+GZ.zone.x1)/2,y:(GZ.zone.y0+GZ.zone.y1)/2,c:'#f08c3a',l:'G'});
   if(job&&job.type==='corriere'&&job.phase==='consegna') for(const p of job.parcels) if(!p.done) m.push({x:p.x,y:p.y,c:'#ffb30f',l:'',small:true});
-  lifeMarks(m); raceMarks(m); stationMarks(m); const t=jobTarget(); if(t) m.push({x:t.x,y:t.y,c:'#ffb30f',l:'',main:true}); if(S.wp) m.push({x:S.wp.x,y:S.wp.y,c:'#e04cff',l:'P',wp:true}); return m; }
+  lifeMarks(m); try{ j2Marks(m); }catch(e){} raceMarks(m); stationMarks(m); const t=jobTarget(); if(t) m.push({x:t.x,y:t.y,c:'#ffb30f',l:'',main:true}); if(S.wp) m.push({x:S.wp.x,y:S.wp.y,c:'#e04cff',l:'P',wp:true}); return m; }
 function drawMarks(x,toPx,big){ try{ mpMarks(x,toPx,big); }catch(e){} for(const k of mapMarks()){ let [px,py]=toPx(k.x,k.y); let edge=false;
     if(!big){ const cx=150,cy=150, dx=px-cx, dy=py-cy, lim=140; const s=Math.max(Math.abs(dx),Math.abs(dy))/lim; if(s>1){ if(!k.main&&!k.wp) continue; px=cx+dx/s; py=cy+dy/s; edge=true; } }
     const r=big?(k.l?13:k.main?11:7):(k.l?11:k.main?10:6);
@@ -3389,7 +3406,7 @@ function drawMarks(x,toPx,big){ try{ mpMarks(x,toPx,big); }catch(e){} for(const 
     if(k.l){ x.fillStyle='#0e1216'; x.font='700 '+(big?17:15)+'px "Saira Semi Condensed",sans-serif'; x.textAlign='center'; x.textBaseline='middle'; x.fillText(k.l,px,py+1); } } }
 
 /* ============================ PLAYER LIFE: ON FOOT, HOME, SHOPS, DEALER ============================ */
-const PRICE={kei:600000,hayate:2400000,rally:3200000,formula:25000000,supercar:14000000,fuoristrada:2100000,furgone:1300000,taxi:1500000,hinotori:12000000};
+const PRICE={carro:4200000,kei:600000,hayate:2400000,rally:3200000,formula:25000000,supercar:14000000,fuoristrada:2100000,furgone:1300000,taxi:1500000,hinotori:12000000};
 const RENT=45000;
 const nearLot=(px,py,skip)=>{ let best=null,bd=1e9; for(const p of PARKINGS){ if(skip.includes(p)) continue; const d=Math.hypot((p.x0+p.x1)/2-px,(p.y0+p.y1)/2-py); if(d<bd){bd=d;best=p;} } return best; };
 const lotZone=p=>p?{x0:p.x0,x1:p.x1,y0:p.y0,y1:p.y1,x:(p.x0+p.x1)/2,y:(p.y0+p.y1)/2,front:p.front,lot:p}:null;
@@ -3516,6 +3533,423 @@ function drawPlayerPreview(cv){ if(!cv) return; const x=cv.getContext('2d'), W=c
   x.fillStyle='#16120f'; x.beginPath(); x.arc(cx-0.045*k,Y(1.71),0.016*k,0,TAU); x.arc(cx+0.045*k,Y(1.71),0.016*k,0,TAU); x.fill(); }
 
 /* ---------- places: interactions ---------- */
+/* ============================ FASE 15: LAVORI (meccanico, carro attrezzi, lavori con orari) ============================ */
+// state that must survive a reload lives in S.j2; runtime objects in J2
+function j2S(){ S.j2=S.j2||{}; const s=S.j2; s.mech=s.mech||{lv:1,xp:0,jobs:0,stars:[],earned:0}; s.tow=s.tow||{n:0,earned:0}; if(s.work===undefined) s.work=null; s.wk=s.wk||{owed:0,shifts:0,earned:0}; return s; }
+if(S.shiftStrict==null) S.shiftStrict='realistica';
+const J2={wrecks:[],calls:[],callT:8,mc:null,game:null,crashT:0,last:0,remindDone:{},blinkT:0};
+const WDAY=['Lunedì','Martedì','Mercoledì','Giovedì','Venerdì','Sabato','Domenica'], WD3=['Lun','Mar','Mer','Gio','Ven','Sab','Dom'];
+const wday=d=>((d%7)+7)%7;
+const nowAbs=()=>(S.day||0)*24+world.time;
+/* ---------- places: tow yard, hotel and office ---------- */
+const J2P=(()=>{ const used=[DEPOT&&DEPOT.lot,HOMEZ_H&&HOMEZ_H.lot,DEALERZ&&DEALERZ.lot].filter(Boolean);
+  const yard=lotZone(nearLot(-150,-560,used)); if(yard) used.push(yard.lot);
+  const B=BUILDINGS.filter(b=>b.front&&b.x1-b.x0>=9);
+  const office=B.slice().sort((a,b)=>b.h-a.h)[0];
+  const hot=B.filter(b=>b!==office&&b.h>=14&&b.shop&&Math.abs(((b.x0+b.x1)/2)-((office.x0+office.x1)/2))+Math.abs(b.y0-office.y0)>60).sort((a,b)=>(b.x1-b.x0)*Math.min(b.h,30)-(a.x1-a.x0)*Math.min(a.h,30))[0]||B.find(b=>b!==office);
+  const ent=b=>{ const n=b.front==='n', y=n?b.y1+2+SWW/2:b.y0-2-SWW/2, cx=(b.x0+b.x1)/2; return {x0:cx-5,x1:cx+5,y0:y-4.5,y1:y+4.5,x:cx,y,b,curb:{x:cx+3,y:n?b.y1+2+SWW+1.3:b.y0-2-SWW-1.3,h:n?Math.PI:0}}; };
+  const hotel=ent(hot), oz=ent(office); const lot=lotZone(nearLot(hotel.x,hotel.y,used))||yard; hotel.lot=lot;
+  return {yard,hotel,office:oz}; })();
+/* ---------- borrowing a car (customer cars, the company tow truck) ---------- */
+function j2Restore(){ const B=S.borrow; if(!B) return; for(const id in B.bk){ const k=B.bk[id]; S.carState=S.carState||{}; S.tune=S.tune||{}; if(k.st) S.carState[id]=k.st; else delete S.carState[id]; if(k.tune) S.tune[id]=k.tune; else delete S.tune[id]; if(S.setup){ if(k.setup) S.setup[id]=k.setup; else delete S.setup[id]; } }
+  S.car=B.prev; S.borrow=null; S.towLoaded=false; }
+function j2Borrow(id,pose){ if(!S.borrow) S.borrow={prev:CAR.id,bk:{}}; const B=S.borrow;
+  if(!(id in B.bk)) B.bk[id]={st:(S.carState&&S.carState[id])||null,tune:(S.tune&&S.tune[id])||null,setup:(S.setup&&S.setup[id])||null};
+  if(onFoot) setFoot(false,true);
+  if(S.carState) delete S.carState[id]; if(S.tune) delete S.tune[id]; if(S.setup) delete S.setup[id];
+  selectCar(id); const p=pose||{x:car.x,y:car.y,h:car.h}; setPose(p.x,p.y,p.h); car.vx=car.vy=car.r=0; car.fuel=CAR.fuelMax*0.7; cam.init=false; saveSettings(); }
+function j2Return(pose){ const B=S.borrow; if(!B) return; const p=pose||{x:car.x,y:car.y,h:car.h}; S.towLoaded=false;
+  const keep=saveCarState; saveCarState=function(){}; try{ j2Restore(); selectCar(S.car); }finally{ saveCarState=keep; }
+  setPose(p.x,p.y,p.h); car.vx=car.vy=car.r=0; cam.init=false; saveSettings(); }
+const borrowed=()=>!!S.borrow;
+// physics changes: tow truck with a car on the bed, faults of the customer car
+function j2Model(m,id){ if(id==='carro'&&S.towLoaded){ m.mass+=1300; m.izz*=1.35; m.h+=0.16; m.specs=m.specs.map(s=>s[0]==='Massa'?['Massa',m.mass+' kg (carico)']:s); }
+  const mc=S.j2&&S.j2.mcFault; if(mc&&S.borrow&&mc.id===id){ const F=MFAULT[mc.k]; if(F&&F.mod) F.mod(m); } }
+/* ============================ TOW TRUCK ============================ */
+function buildTow(){ const DX=0.95, acc='#ff8a1a';
+  const lower=shape(new THREE.BoxGeometry(2.25,0.75,2.0,8,3,6),(x,y,z)=>{ if(x>0.7){ const t=(x-0.7)/0.42; if(y>0) y-=0.07*t; z*=1-0.05*t*t; } return [x,y,z]; });
+  addMesh(lower,paintM,2.18,0.78,0,true);
+  const up=shape(new THREE.BoxGeometry(1.95,1.25,2.0,8,3,6),(x,y,z)=>{ const t=(y+0.625)/1.25; if(x>0.2) x-=0.62*t*clamp((x-0.2)/0.775,0,1); return [x,y,z*lerp(1,0.97,t)]; });
+  addMesh(up,paintM,2.05,1.78,0,true);
+  slab([1.64+DX+0.04,1.18,0],[1.04+DX+0.04,2.35,0],1.86,glassM);
+  addMesh(new THREE.BoxGeometry(0.06,1.25,2.0),paintM,1.1,1.78,0);
+  for(const s of [1,-1]){
+    addMesh(new THREE.BoxGeometry(0.85,0.6,0.02),glassM,0.88+DX,1.8,s*1.005);
+    const dec=new THREE.Mesh(new THREE.PlaneGeometry(0.95,0.42),new THREE.MeshStandardMaterial({map:textTex('SOCCORSO KAZE','24 ore su 24',1024,452,'#1b1f24',acc),transparent:true,roughness:0.5}));
+    dec.position.set(2.15,1.02,s*1.012); dec.rotation.y=s>0?0:Math.PI; bodyGroup.add(dec);
+    addMesh(new THREE.BoxGeometry(0.06,0.18,0.32),headM,3.32,0.9,s*0.7);
+    addMesh(new THREE.BoxGeometry(0.06,0.2,0.18),tailM,-3.32,0.82,s*0.95);
+    addMesh(new THREE.BoxGeometry(0.06,0.08,0.18),new THREE.MeshStandardMaterial({color:C(0xf08a12),emissive:C(0xf08a12),emissiveIntensity:0.3}),-3.32,0.68,s*0.95);
+    addMesh(new THREE.BoxGeometry(0.14,0.22,0.08),blackM,2.35,1.85,s*1.07);
+    addMesh(new THREE.BoxGeometry(0.9,0.2,0.36),blackM,-2.0,0.55,s*0.92); addMesh(new THREE.BoxGeometry(0.9,0.2,0.36),blackM,2.25,0.55,s*0.92);
+    addMesh(new THREE.BoxGeometry(0.5,0.32,0.3),C2M(0x8a8f96),0.4,0.55,s*0.75);
+  }
+  addMesh(new THREE.BoxGeometry(0.18,0.22,2.02),blackM,3.3,0.45,0); addMesh(new THREE.BoxGeometry(0.05,0.22,1.0),blackM,3.36,0.78,0);
+  addMesh(new THREE.BoxGeometry(6.2,0.16,0.9),blackM,-0.1,0.5,0);
+  // light bar on the cab roof
+  const lbM=new THREE.MeshStandardMaterial({color:C(0x6a3a08),emissive:C(0xff9a1a),emissiveIntensity:0.2,roughness:0.3}); const lb=addMesh(new THREE.BoxGeometry(0.32,0.13,1.5),lbM,1.75,2.48,0); lb.userData.j2bar=lbM;
+  addMesh(new THREE.BoxGeometry(0.06,0.04,1.6),blackM,1.75,2.41,0);
+  // interior of the cab
+  addMesh(new THREE.BoxGeometry(0.4,0.25,1.8),intM,1.45+DX,1.36,0);
+  addMesh(new THREE.BoxGeometry(0.5,0.6,0.5),intM,0.5+DX,1.43,0.45); addMesh(new THREE.BoxGeometry(0.5,0.6,0.5),intM,0.5+DX,1.43,-0.45);
+  steerWheel=roadSteer(1.15+DX,1.6,0.45); steerWheel.userData.tilt=0.7;
+  // tilting flatbed: pivot at the back, deck from -3.3 to 1.0
+  const bed=new THREE.Group(); bed.position.set(-3.1,1.0,0); bodyGroup.add(bed); bed.userData.j2bed=true;
+  const deckM=new THREE.MeshStandardMaterial({color:C(0x9aa0a6),metalness:0.6,roughness:0.45});
+  addMesh(new THREE.BoxGeometry(4.3,0.12,2.3),deckM,2.15,0.06,0,false,bed);
+  for(let i=0;i<9;i++) addMesh(new THREE.BoxGeometry(0.04,0.02,2.28),blackM,0.25+i*0.48,0.13,0,false,bed);
+  for(const s of [1,-1]){ addMesh(new THREE.BoxGeometry(4.3,0.16,0.08),paintM,2.15,0.16,s*1.15,false,bed); addMesh(new THREE.BoxGeometry(4.3,0.06,0.02),new THREE.MeshStandardMaterial({color:C(0xd42020),roughness:0.5}),2.15,0.16,s*1.195,false,bed);
+    addMesh(new THREE.BoxGeometry(0.5,0.04,0.45),deckM,-0.2,-0.04,s*0.75,false,bed).rotation.z=0.25; }
+  addMesh(new THREE.BoxGeometry(0.12,0.75,2.1),paintM,4.25,0.45,0,false,bed);
+  addMesh(new THREE.CylinderGeometry(0.12,0.12,0.6,14),blackM,4.05,0.32,0,false,bed).rotation.x=Math.PI/2;
+  const cable=addMesh(new THREE.BoxGeometry(1,0.02,0.02),C2M(0x2a2c30),3.5,0.3,0,false,bed); cable.userData.j2cable=true; cable.visible=false;
+  J2.bed=bed; J2.bedLoad=null; J2.cable=cable;
+}
+const C2M=hex=>new THREE.MeshStandardMaterial({color:C(hex),roughness:0.6,metalness:0.3});
+/* ---------- wreck meshes (same shapes as the traffic) ---------- */
+const J2GEO={};
+function j2CarMesh(type,col,hazard){ if(!J2GEO[type]) J2GEO[type]=aiGeos(type); const [gp,gd]=J2GEO[type];
+  const g=new THREE.Group(); const c=C(col); const mp=new THREE.Mesh(gp,new THREE.MeshStandardMaterial({vertexColors:true,color:c,roughness:0.4,metalness:0.4})); mp.castShadow=true; g.add(mp);
+  g.add(new THREE.Mesh(gd,new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.5,metalness:0.2})));
+  if(hazard){ const T=AIT[type], hm=new THREE.MeshStandardMaterial({color:C(0x6a3a08),emissive:C(0xff9a1a),emissiveIntensity:0}); for(const sx of [1,-1]) for(const sz of [1,-1]){ const b=new THREE.Mesh(new THREE.BoxGeometry(0.06,0.1,0.16),hm); b.position.set(sx*(T.L/2+0.02),0.72,sz*(T.W/2-0.22)); g.add(b); } g.userData.haz=hm; }
+  return g; }
+/* ---------- calls ---------- */
+const TOWABLE=['sedan','kei','taxi'];
+function j2Wreck(a,kind){ // turn a traffic car (or a new one) into a car standing still at the side of the road
+  a.j2o={mode:a.mode,turn:a.turn}; a.mode='wreck'; a.v=0; a.turn=null; a.ghost=1e9; a.hitT=1e9; a.stun=0;
+  if(kind!=='rimozione'){ const off=a.R?1.6:1.0; a.x+=-Math.sin(a.h)*off; a.y+=Math.cos(a.h)*off; }
+  const w={a,kind,mesh:j2CarMesh(a.type,a.col,kind!=='rimozione'),yaw:kind==='incidente'?(Math.random()-0.5)*0.6:0}; scene.add(w.mesh); J2.wrecks.push(w); if(!AI.includes(a)) AI.push(a); return w; }
+function j2FreeWreck(w,keepCar){ scene.remove(w.mesh); J2.wrecks=J2.wrecks.filter(x=>x!==w); const a=w.a;
+  if(a.j2new||keepCar===false){ AI=AI.filter(x=>x!==a); return; }
+  a.mode=a.j2o.mode; a.ghost=0; a.hitT=0; a.turn=null; a.v=0; if(!AI.includes(a)) AI.push(a);
+  if(a.mode==='rt'){ a.s=20+Math.random()*(a.R.L-40); rtPlace(a); } else { const sp=rndRoadSpot(160); if(sp){ Object.assign(a,{r:sp.r,dir:sp.dir,lane:sp.lane,s:sp.s,x:sp.x,y:sp.y,h:laneHead(sp.r,sp.dir)}); } else AI=AI.filter(x=>x!==a); } }
+function newAICar(type,x,y,h){ return {type,T:AIT[type],x,y,h,v:0,v0:0,stun:0,hitT:0,honkT:0,col:AICOL[type][Math.floor(Math.random()*AICOL[type].length)],mode:'lane',j2new:true,id:Math.random()}; }
+function pickTraffic(minD,maxD){ const L=AI.filter(a=>(a.mode==='lane'||a.mode==='rt')&&TOWABLE.includes(a.type)&&!a.turn); const ok=L.filter(a=>{ const d=Math.hypot(a.x-car.x,a.y-car.y); return d>minD&&d<maxD; }); return ok.length?ok[Math.floor(Math.random()*ok.length)]:null; }
+function streetName(x,y){ if(inAk({x,y})) return 'Akatsuki'; const r=routeAt(x,y); if(r) return r.R.name||'statale'; let best=0,bd=1e9; AIROADS.forEach((r,i)=>{ const d=r.dir==='h'?Math.abs(y-r.c):Math.abs(x-r.c); if(d<bd){bd=d;best=i;} }); return STREETS[best%STREETS.length]; }
+function towDest(kind,p){ if(kind==='panne'){ const gs=[GZ&&{x0:GZ.zone.x0,x1:GZ.zone.x1,y0:GZ.zone.y0,y1:GZ.zone.y1,x:(GZ.zone.x0+GZ.zone.x1)/2,y:(GZ.zone.y0+GZ.zone.y1)/2,name:'Kaze Tuning'},{x0:AKZ.garage.zone.x0,x1:AKZ.garage.zone.x1,y0:AKZ.garage.zone.y0,y1:AKZ.garage.zone.y1,x:(AKZ.garage.zone.x0+AKZ.garage.zone.x1)/2,y:(AKZ.garage.zone.y0+AKZ.garage.zone.y1)/2,name:'Garage Hinode'}].filter(Boolean);
+    return gs.sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y))[0]; }
+  const Y=J2P.yard; return {x0:Y.x0,x1:Y.x1,y0:Y.y0,y1:Y.y1,x:Y.x,y:Y.y,name:'deposito Soccorso Kaze'}; }
+function newCall(forced){ const r=Math.random(); let kind=forced||(r<0.3?'incidente':r<0.75?'panne':'rimozione'); let w=null, w2=null;
+  if(kind==='rimozione'){ for(let k=0;k<30&&!w;k++){ const sp=rndRoadSpot(160); if(!sp||sp.r.ave) continue; const a=newAICar(['sedan','kei','sedan','taxi'][k%4],sp.x,sp.y,laneHead(sp.r,sp.dir)); a.x+=-Math.sin(a.h)*1.9; a.y+=Math.cos(a.h)*1.9; if(solidAt(a.x,a.y)) continue; w=j2Wreck(a,'rimozione'); } }
+  else { let a=pickTraffic(180,1100); if(!a){ const sp=rndRoadSpot(180); if(sp) a=newAICar('sedan',sp.x,sp.y,laneHead(sp.r,sp.dir)); } if(a) w=j2Wreck(a,kind);
+    if(w&&kind==='incidente'){ const b=newAICar(TOWABLE[Math.floor(Math.random()*3)],w.a.x-Math.cos(w.a.h)*(w.a.T.L+0.6),w.a.y-Math.sin(w.a.h)*(w.a.T.L+0.6),w.a.h+0.5); w2=j2Wreck(b,'incidente'); } }
+  if(!w) return null;
+  const c={id:Math.random(),kind,w:[w,w2].filter(Boolean),t:420,addr:streetName(w.a.x,w.a.y)}; c.x=w.a.x; c.y=w.a.y; J2.calls.push(c);
+  toast({panne:'Chiamata: auto in panne',incidente:'Chiamata: incidente',rimozione:'Polizia: rimozione'}[kind],c.addr+' · '+Math.round(Math.hypot(c.x-car.x,c.y-car.y))+' m'+(kind==='incidente'?' · 2 auto da portare via':''));
+  return c; }
+// a hard hit in traffic stops the other car for real; if you're on the tow truck, it's your call too
+function j2Crash(a,vn){ if(vn<9||!TOWABLE.includes(a.type)||race||a.mode==='race'||a.mode==='chase') return; const w=j2Wreck(a,'incidente'); w.yaw=(Math.random()-0.5)*0.8;
+  if(job&&job.type==='carro'){ const c={id:Math.random(),kind:'incidente',w:[w],t:420,addr:streetName(a.x,a.y),x:a.x,y:a.y}; J2.calls.push(c); setTimeout(()=>toast('Incidente','Te la sei cercata: porta l’auto al deposito'),900); }
+  else w.auto=90; }
+/* ---------- the tow job ---------- */
+function startTowJob(){ if(suspended()){ toast('Patente sospesa','Niente lavori di guida'); return; } endJob(); job={type:'carro',phase:'giro',integ:1,load:null}; J2.callT=4;
+  if(CAR.id!=='carro'&&!owns('carro')) toast('Carro attrezzi','Vai al deposito Soccorso Kaze (R sulla mappa) a prendere il carro della ditta');
+  else if(CAR.id!=='carro') toast('Carro attrezzi','Prendi il tuo carro dal parcheggio di casa, o usa quello della ditta al deposito R');
+  else toast('Carro attrezzi in servizio','Le chiamate arrivano sulla mappa'); }
+const towReady=()=>CAR.id==='carro';
+function towRear(){ return {x:car.x-Math.cos(car.h)*3.2,y:car.y-Math.sin(car.h)*3.2}; }
+function towCandidate(){ if(!towReady()||job.load) return null; const R=towRear(); let best=null,bd=9;
+  for(const c of J2.calls) for(const w of c.w){ if(w.gone) continue; const a=w.a; for(const e of [1,-1]){ const ex=a.x+Math.cos(a.h)*e*a.T.L/2, ey=a.y+Math.sin(a.h)*e*a.T.L/2, d=Math.hypot(ex-R.x,ey-R.y); if(d<bd){ bd=d; best={c,w,e,d}; } } }
+  return best; }
+function towLoad(){ const b=towCandidate(); if(!b) return; const a=b.w.a; let dh=Math.abs(((a.h+(b.e<0?Math.PI:0)-car.h)%TAU+TAU*1.5)%TAU-Math.PI);
+  if(b.d>4.5||dh>0.6){ toast('Mettiti in linea','Col retro del carro a meno di 4 m dall’auto e allineato'+(dh>0.6?' (ora sei storto di '+Math.round(dh*57)+'°)':'')); return; }
+  b.w.loading=true; AI=AI.filter(x=>x!==a); job.phase='carico'; job.anim={t:0,w:b.w,c:b.c,from:{x:a.x,y:a.y,h:a.h},flip:b.e<0}; J2.cable.visible=true; toast('Carico in corso','Il pianale si inclina, il verricello tira l’auto su'); }
+function towUnload(){ const L=job.load; if(!L) return; const d=L.dest; job.phase='scarico'; job.anim={t:0,unload:true};
+  const dist=Math.hypot(L.from.x-d.x,L.from.y-d.y), night=world.time>=22||world.time<6, bad=world.rain>0.3||world.snow>0.3;
+  let pay=({panne:7000,incidente:10000,rimozione:6000}[L.kind])+dist*14; if(night) pay*=1.5; if(bad) pay*=1.25; pay*=Math.max(0.3,job.integ); const ditta=borrowed(); if(ditta) pay*=0.6;
+  setTimeout(()=>{ if(!job||job.type!=='carro') return; earn(pay); const T=j2S().tow; T.n++; T.earned+=Math.round(pay);
+    toast((L.kind==='panne'?'Auto consegnata a '+d.name:'Auto al deposito')+' · '+yenf(pay),'carico '+Math.round(job.integ*100)+'%'+(night?' · notte +50%':'')+(bad?' · maltempo +25%':'')+(ditta?' · 40% alla ditta':'')); job.load=null; job.integ=1; S.towLoaded=false; suApply(false); job.phase='giro'; },3200); }
+function towTick(dt){ const B=J2.bed; if(B&&CAR.id==='carro'){ // bed and load visuals
+    if(job&&job.type==='carro'&&job.anim){ const A=job.anim; A.t+=dt; const k=A.t<1.2?A.t/1.2:A.t<3.4?1:Math.max(0,1-(A.t-3.4)/1.2); B.rotation.z=0.2*k; B.position.y=1.0+0.02*k;
+      if(!A.unload&&A.t>=1.2&&!J2.bedLoad){ const w=A.w; J2.bedLoad=j2CarMesh(w.a.type,w.a.col,false); J2.bedLoad.userData.type=w.a.type; J2.bedLoad.userData.col=w.a.col; scene.remove(w.mesh); w.gone=true; B.add(J2.bedLoad); }
+      if(J2.bedLoad){ const m=J2.bedLoad, T=AIT[m.userData.type]; const tgt=4.0-T.L/2-0.1, f=A.unload?(A.t<1.2?1:A.t<3.4?1-(A.t-1.2)/2.2:0):(A.t<1.2?0:Math.min(1,(A.t-1.2)/2.2)); m.position.set(-T.L/2-0.6+(tgt+T.L/2+0.6)*f,0.14,0); m.rotation.y=A.flip?Math.PI:0; J2.cable.scale.x=Math.max(0.05,4.0-m.position.x-T.L/2); J2.cable.position.x=4.0-J2.cable.scale.x/2; }
+      if(A.t>4.6){ const w=A.w; job.anim=null; J2.cable.visible=false; B.rotation.z=0; B.position.y=1.0;
+        if(A.unload){ if(J2.bedLoad){ B.remove(J2.bedLoad); J2.bedLoad=null; } }
+        else { const c=A.c; j2FreeWreck(w,true); w.gone=true; c.w=c.w.filter(x=>x!==w); if(!c.w.length) J2.calls=J2.calls.filter(x=>x!==c);
+          job.load={kind:c.kind,from:A.from,dest:towDest(c.kind,A.from)}; job.phase='traino'; job.integ=1; S.towLoaded=true; suApply(false);
+          toast('Auto caricata','Portala '+(c.kind==='panne'?'a '+job.load.dest.name:'al deposito Soccorso Kaze')+' · '+Math.round(Math.hypot(job.load.dest.x-car.x,job.load.dest.y-car.y))+' m'+(c.w.length?' · poi torna per l’altra':'')); } } }
+    else if(S.towLoaded&&!J2.bedLoad&&job&&job.load){ J2.bedLoad=j2CarMesh('sedan','#8d949b',false); J2.bedLoad.userData.type='sedan'; const T=AIT.sedan; J2.bedLoad.position.set(4.0-T.L/2-0.1,0.14,0); B.add(J2.bedLoad); }
+    else if(!S.towLoaded&&J2.bedLoad&&!(job&&job.anim)){ B.remove(J2.bedLoad); J2.bedLoad=null; }
+    const lb=bodyGroup&&bodyGroup.children.find(o=>o.userData.j2bar); if(lb){ const on=job&&job.type==='carro'; lb.userData.j2bar.emissiveIntensity=on?((performance.now()/220|0)%2?3:0.25):0.2; } } }
+/* ============================ MECHANIC ============================ */
+const MAREA=[['freni','Freni'],['gomme','Gomme e cerchi'],['sosp','Sospensioni e sterzo'],['motore','Motore'],['scarico','Scarico'],['cambio','Frizione e cambio'],['elettr','Diagnosi elettronica'],['batt','Batteria e avviamento']];
+const MFIX={pastiglie:'Cambia pastiglie e dischi',convergenza:'Fai la convergenza',gomma:'Cambia la gomma ed equilibra',batteria:'Cambia la batteria',candele:'Cambia candele e bobine',ammo:'Cambia gli ammortizzatori',marmitta:'Cambia il silenziatore',cuscinetto:'Cambia il cuscinetto ruota',frizione:'Cambia la frizione',turbo:'Revisiona la turbina',sincro:'Ripara il cambio (sincronizzatori)',sonda:'Cambia la sonda lambda'};
+const MFAULT={
+ pastiglie:{lv:1,area:'freni',pay:9000,say:'Fischia quando freno, e mi sembra che freni meno di prima.',snd:'squeal',clue:'Pastiglie anteriori consumate fino al metallo, dischi rigati.',drive:'In frenata senti un fischio acuto e l’auto ci mette di più a fermarsi.',mod:m=>{ m.brakeF*=0.7; m.brakeR*=0.85; }},
+ convergenza:{lv:1,area:'sosp',pay:7000,say:'Ho preso un marciapiede e adesso tira a destra.',snd:'normal',clue:'Convergenza anteriore fuori di 1,2°, tirante storto.',drive:'Lasciando il volante, l’auto va da sola verso destra.',pull:0.55},
+ gomma:{lv:1,area:'gomme',pay:8000,say:'Sopra gli 80 all’ora il volante trema.',snd:'normal',clue:'Gomma anteriore sinistra con un’ernia sul fianco, cerchio sbilanciato.',drive:'Sopra 80 km/h il volante vibra.',vib:22},
+ batteria:{lv:1,area:'batt',pay:6000,say:'La mattina fa fatica a partire.',snd:'crank',clue:'Batteria a 11,2 V a motore spento, non tiene la carica.',drive:'All’avviamento il motorino gira lento, poi va.'},
+ candele:{lv:2,area:'motore',pay:16000,say:'Al minimo trema tutta e sembra che perda colpi.',snd:'misfire',clue:'Candela del cilindro 3 annerita, bobina con isolamento crepato.',drive:'Ai bassi giri strattona e manca potenza.',mod:m=>{ m.torque=m.torque.map(([r,t])=>[r,t*0.84]); }},
+ ammo:{lv:2,area:'sosp',pay:18000,say:'Sui dossi continua a ondeggiare e in curva si piega tanto.',snd:'normal',clue:'Ammortizzatore posteriore destro che perde olio, scarico.',drive:'Sui dossi la scocca ondeggia, in curva rolla molto.',mod:m=>{ m.roll*=2.0; m.respT=(m.respT||1)*1.35; }},
+ marmitta:{lv:2,area:'scarico',pay:12000,say:'Da qualche giorno fa un rumore da camion.',snd:'exhaust',clue:'Silenziatore posteriore bucato dalla ruggine.',drive:'Lo scarico rimbomba forte.',mod:m=>{ if(m.sound) m.sound.vol=(m.sound.vol||1)*1.7; }},
+ cuscinetto:{lv:2,area:'gomme',pay:14000,say:'Sento un ronzio che cresce con la velocità.',snd:'hum',clue:'Cuscinetto anteriore destro con gioco: la ruota si muove se la scuoti.',drive:'Sopra i 50 km/h c’è un ronzio che sale con la velocità.',hum:14},
+ frizione:{lv:3,area:'cambio',pay:32000,say:'In salita i giri salgono ma la macchina non va.',snd:'normal',clue:'Disco frizione consumato, spingidisco debole.',drive:'Accelerando forte, i giri salgono ma la velocità no.',mod:m=>{ m.clutchMax*=0.42; }},
+ turbo:{lv:3,area:'motore',pay:45000,say:'Fischia, fa fumo blu e non spinge più.',snd:'whistle',clue:'Gioco sull’albero della turbina, olio nel collettore di aspirazione.',drive:'Sopra 3000 giri manca la spinta e senti un sibilo.',mod:m=>{ m.torque=m.torque.map(([r,t])=>[r,r>2500?t*0.72:t*0.95]); }},
+ sincro:{lv:3,area:'cambio',pay:38000,say:'Quando metto la seconda gratta.',snd:'grind',clue:'Sincronizzatore della 2ª consumato, olio del cambio con limatura.',drive:'Mettendo la seconda senti grattare.'},
+ sonda:{lv:3,area:'elettr',pay:22000,say:'Si è accesa la spia motore e consuma tantissimo.',snd:'normal',clue:'Errore P0133: sonda lambda lenta. Miscela troppo ricca.',drive:'La spia motore resta accesa, il motore è un po’ fiacco.',mod:m=>{ m.torque=m.torque.map(([r,t])=>[r,t*0.94]); }}};
+for(const k in MFAULT) MFAULT[k].fix=k;
+const MECH_CARS=['kei','hatch','taxi','hayate','roadster','classic','pickup','muscle','fuoristrada','furgone','gt90'];
+function mechLvNeed(lv){ return lv===1?4:lv===2?12:99; }
+function j2Disc(){ const lv=(S.j2&&S.j2.mech&&S.j2.mech.lv)||1, j=(S.j2&&S.j2.mech&&S.j2.mech.jobs)||0; return j?(lv>=3?0.85:lv>=2?0.9:0.95):1; }
+function mechNew(){ const M=j2S().mech, ks=Object.keys(MFAULT).filter(k=>MFAULT[k].lv<=M.lv); const k=ks[Math.floor(Math.random()*ks.length)];
+  const cars=MECH_CARS.filter(id=>MODELS[id]); const id=cars[Math.floor(Math.random()*cars.length)];
+  const names=['Sig.ra Tanaka','Sig. Watanabe','Sig. Ito','Sig.ra Yamamoto','Sig. Nakamura','Sig.ra Kobayashi','Sig. Kato','Sig.ra Yoshida','Sig. Yamada','Sig.ra Sasaki'];
+  const decoy={}; for(const [a] of MAREA) if(a!==MFAULT[k].area&&Math.random()<0.3) decoy[a]=1;
+  J2.mc={k,id,who:names[Math.floor(Math.random()*names.length)],checks:{},heard:false,drove:false,pick:{},decoy}; }
+function mechStart(){ if(!J2.mc) mechNew(); openShop('j2mech'); }
+function mechHTML(){ const M=j2S().mech, mc=J2.mc, F=MFAULT[mc.k], car0=MODELS[mc.id];
+  const avg=M.stars.length?(M.stars.reduce((a,b)=>a+b,0)/M.stars.length):0;
+  let h=`<div class="lic"><div><span>Livello</span><b>${M.lv}</b></div><div><span>Lavori</span><b>${M.jobs}</b></div><div><span>Recensioni</span><b>${avg?avg.toFixed(1)+' ★':'—'}</b></div><div><span>Sconto pezzi</span><b>${Math.round((1-j2Disc())*100)}%</b></div></div>`;
+  h+=`<div class="sect">Cliente: ${mc.who} · ${car0.name}</div><p class="gnote">«${F.say}»</p>`;
+  h+=`<div class="btns"><button class="btn" type="button" data-j2="listen">🔊 Ascolta il motore</button><button class="btn" type="button" data-j2="drive">🚗 Giro di prova</button></div>`;
+  if(mc.heard) h+=`<p class="gnote">${{squeal:'Al minimo il motore è regolare. Quando premi il freno sul ponte si sente un fischio metallico.',misfire:'Il minimo è irregolare: il motore singhiozza ogni pochi colpi.',hum:'Motore regolare. Girando la ruota a mano si sente un ronzio.',whistle:'Salendo di giri c’è un sibilo acuto e dallo scarico esce fumo azzurro.',grind:'Motore regolare. Inserendo le marce da fermo, la seconda gratta.',crank:'Il motorino d’avviamento gira lento, poi il motore parte.',exhaust:'Lo scarico rimbomba molto più del normale.',normal:'Il motore sembra a posto.'}[F.snd]}</p>`;
+  if(mc.drove) h+=`<p class="gnote">Dal giro di prova: ${F.drive}</p>`;
+  h+='<div class="sect">Sul ponte · controlla</div><div class="mchk">'+MAREA.map(([a,n])=>{ const r=mc.checks[a]; return `<button type="button" class="btn ${r?'':''}" data-j2chk="${a}" ${r?'disabled':''}>${n}</button>${r?`<div class="d">${r}</div>`:''}`; }).join('')+'</div>';
+  h+='<div class="sect">Cosa ripari</div><div class="mfix">'+Object.keys(MFIX).map(k=>`<label class="mfx"><input type="checkbox" data-j2fix="${k}" ${mc.pick[k]?'checked':''}> ${MFIX[k]}</label>`).join('')+'</div>';
+  h+=`<div class="btns"><button class="btn pri" type="button" data-j2="deliver">Riconsegna l’auto</button><button class="btn" type="button" data-j2="mechstop">Basta per oggi</button></div>`;
+  return h; }
+function mechCheck(a){ const mc=J2.mc, F=MFAULT[mc.k]; const ok={freni:'Pastiglie al 60%, dischi a posto.',gomme:'Gomme consumate in modo regolare, cuscinetti senza gioco.',sosp:'Ammortizzatori asciutti, convergenza in tolleranza.',motore:'Candele chiare, nessuna perdita d’olio, turbina senza gioco.',scarico:'Scarico integro.',cambio:'Frizione al 70%, olio del cambio pulito.',elettr:'Nessun errore in centralina.',batt:'Batteria a 12,6 V, avviamento regolare.'};
+  const mild={freni:'Pastiglie al 35%: si possono ancora usare.',gomme:'Gomme posteriori al 40%: niente di urgente.',sosp:'Boccole un po’ secche, ma niente di grave.',motore:'Filtro dell’aria sporco, ma il motore gira bene.',scarico:'Un po’ di ruggine superficiale, nessun buco.',cambio:'Olio del cambio un po’ scuro.',elettr:'Errore vecchio già cancellato, niente di attivo.',batt:'Batteria a 12,3 V: un po’ vecchia ma tiene.'};
+  mc.checks[a]=F.area===a?'⚠ '+F.clue:mc.decoy[a]?mild[a]:ok[a]; renderShop(); }
+function mechDeliver(){ const mc=J2.mc, F=MFAULT[mc.k], M=j2S().mech; const picked=Object.keys(mc.pick).filter(k=>mc.pick[k]);
+  if(!picked.length){ toast('Scegli una riparazione','Spunta cosa hai riparato'); return; }
+  const good=picked.includes(F.fix), extra=picked.filter(k=>k!==F.fix).length, nchk=Object.keys(mc.checks).length;
+  let stars, pay=0, msg;
+  if(!good){ stars=1; msg='Il guasto è ancora lì: il cliente torna arrabbiato e non paga. Era: '+MFIX[F.fix].toLowerCase()+'.'; }
+  else { stars=Math.max(1,5-extra-(nchk>4?1:0)); pay=F.pay*(1+0.25*(M.lv-1))*(0.4+stars*0.12); if(extra) msg='Hai cambiato anche pezzi buoni: il cliente paga ma storce il naso.'; else msg=stars===5?'Lavoro perfetto: il cliente ti lascia 5 stelle.':'Lavoro fatto, ci hai messo un po’ a trovarlo.'; M.xp+=stars>=5?2:1; }
+  M.jobs++; M.stars.push(stars); if(M.stars.length>30) M.stars.shift(); if(pay){ earn(pay); M.earned+=Math.round(pay); }
+  let up=''; if(M.lv<3&&M.xp>=mechLvNeed(M.lv)){ M.lv++; up=' · Livello '+M.lv+': arrivano guasti più difficili e pagati meglio'; }
+  toast(good?'Riparato · '+yenf(pay):'Riparazione sbagliata','★'.repeat(stars)+'☆'.repeat(5-stars)+up); saveSettings();
+  J2.mc=null; S.j2.mcFault=null; mechNew(); J2.lastMsg=msg; renderShop(); }
+function mechDrive(){ const mc=J2.mc; const pp=onFoot?player:car; const z=inZoneP(AKZ.garage.zone,pp)?AKZ.garage.zone:GZ.zone; const pose={x:(z.x0+z.x1)/2,y:(z.y0+z.y1)/2,h:car.h};
+  closeShop(); j2S().mcFault={k:mc.k,id:mc.id}; j2Borrow(mc.id,pose); const F=MFAULT[mc.k]; if(F.pull) car.dmg.pull=F.pull;
+  job={type:'meccanico',phase:'prova',zone:{x0:z.x0,x1:z.x1,y0:z.y0,y1:z.y1,x:(z.x0+z.x1)/2,y:(z.y0+z.y1)/2},t:0,said:{}};
+  toast('Giro di prova · '+MODELS[mc.id].name,'Fai un giro e torna in officina'+(F.k==='batteria'?'':'')); if(mc.k==='batteria') setTimeout(()=>toast('Avviamento','Il motorino gira lento… poi parte'),1400); }
+function mechDriveTick(dt){ const mc=J2.mc; if(!mc) return; const F=MFAULT[mc.k], v=Math.hypot(car.vx,car.vy); job.t+=dt; const say=(k,a,b)=>{ if(!job.said[k]){ job.said[k]=1; toast(a,b); } };
+  if(F.snd==='squeal'&&input.brake>0.4&&v>8) say('b','Fischio in frenata','Un fischio metallico ogni volta che freni');
+  if(F.vib&&v>F.vib) say('v','Il volante trema','Vibra forte sopra gli 80 km/h');
+  if(F.hum&&v>F.hum) say('h','Ronzio','Un ronzio che sale con la velocità');
+  if(F.pull&&v>10&&Math.abs(input.steer)<0.05&&job.t>4) say('p','Tira da una parte','Col volante dritto l’auto va a destra');
+  if(mc.k==='sincro'&&car.gear===3) say('g','Gratta!','La seconda entra grattando');
+  if(mc.k==='sonda'&&job.t>3) say('s','Spia motore accesa','Sul cruscotto c’è la spia gialla del motore');
+  if((mc.k==='frizione')&&input.gas>0.8&&v>3&&v<20) say('f','Slitta','I giri salgono ma la velocità non cresce');
+  if((mc.k==='turbo'||mc.k==='candele'||mc.k==='marmitta'||mc.k==='ammo')&&job.t>6) say('x','Durante il giro',F.drive); }
+function mechBack(){ const mc=J2.mc; mc.drove=true; const p={x:car.x,y:car.y,h:car.h}; j2Return(p); S.j2.mcFault=null; job=null; openShop('j2mech'); }
+// sounds of the faults, made on the spot
+function j2Sound(kind){ if(!AC) return; try{ const t0=AC.currentTime, out=AC.createGain(); out.gain.value=0.25*(S.volume==null?1:S.volume); out.connect(AC.destination);
+  const osc=(type,f)=>{ const o=AC.createOscillator(); o.type=type; o.frequency.value=f; return o; };
+  const noise=()=>{ const b=AC.createBuffer(1,AC.sampleRate*3,AC.sampleRate), d=b.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; const s=AC.createBufferSource(); s.buffer=b; return s; };
+  const eng=osc('sawtooth',kind==='misfire'?34:30), lp=AC.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=kind==='exhaust'?500:260; const eg=AC.createGain(); eg.gain.value=kind==='exhaust'?1.4:0.7; eng.connect(lp); lp.connect(eg); eg.connect(out);
+  if(kind==='misfire'){ for(let i=0;i<10;i++){ const tt=t0+0.25+i*0.27+Math.random()*0.1; eg.gain.setValueAtTime(0.7,tt); eg.gain.setValueAtTime(0.05,tt+0.06); eg.gain.setValueAtTime(0.7,tt+0.12); } }
+  if(kind==='crank'){ eng.frequency.value=9; eg.gain.setValueAtTime(0.9,t0); eng.frequency.setValueAtTime(30,t0+1.8); }
+  eng.start(t0); eng.stop(t0+3);
+  if(kind==='squeal'){ const s=osc('sine',3300), g=AC.createGain(); g.gain.value=0; for(let i=0;i<3;i++){ g.gain.setValueAtTime(0,t0+0.4+i*0.85); g.gain.linearRampToValueAtTime(0.35,t0+0.5+i*0.85); g.gain.linearRampToValueAtTime(0,t0+1.0+i*0.85); } s.connect(g); g.connect(out); s.start(t0); s.stop(t0+3); }
+  if(kind==='whistle'){ const s=osc('sine',4000), g=AC.createGain(); g.gain.value=0.18; s.frequency.linearRampToValueAtTime(7500,t0+2.5); s.connect(g); g.connect(out); s.start(t0); s.stop(t0+3); }
+  if(kind==='hum'){ const s=osc('triangle',90), g=AC.createGain(); g.gain.value=0.5; s.frequency.linearRampToValueAtTime(220,t0+2.8); s.connect(g); g.connect(out); s.start(t0); s.stop(t0+3); }
+  if(kind==='grind'||kind==='exhaust'){ const n=noise(), bp=AC.createBiquadFilter(); bp.type=kind==='grind'?'bandpass':'lowpass'; bp.frequency.value=kind==='grind'?1800:180; const g=AC.createGain(); g.gain.value=0;
+    if(kind==='grind'){ for(let i=0;i<3;i++){ g.gain.setValueAtTime(0,t0+0.5+i*0.8); g.gain.linearRampToValueAtTime(0.9,t0+0.55+i*0.8); g.gain.linearRampToValueAtTime(0,t0+0.9+i*0.8); } } else g.gain.value=0.9;
+    n.connect(bp); bp.connect(g); g.connect(out); n.start(t0); n.stop(t0+3); }
+  out.gain.setValueAtTime(out.gain.value,t0+2.6); out.gain.linearRampToValueAtTime(0,t0+3); }catch(e){} }
+/* ============================ JOBS WITH HOURS ============================ */
+const WJ={
+ konbini:{n:'Commesso al konbini',ic:'🏪',pay:9000,where:'in un konbini qualsiasi (K sulla mappa), a piedi',slots:[[6,8,'Mattina 6–14'],[14,8,'Pomeriggio 14–22'],[22,8,'Notte 22–6 · +25%']],days:[0,2,4,6],req:null,d:'Cassa, resto giusto, bentō da scaldare.'},
+ benzina:{n:'Benzinaio',ic:'⛽',pay:10000,where:'al distributore (B sulla mappa)',slots:[[7,8,'Mattina 7–15'],[15,8,'Sera 15–23']],days:[1,3,5,6],req:null,d:'Carburante giusto e importo esatto; mancia se pulisci il vetro.'},
+ hotel:{n:'Parcheggiatore all’Hotel Hoshi',ic:'🏨',pay:8000,where:'all’ingresso dell’Hotel Hoshi (H sulla mappa)',slots:[[18,6,'Sera 18–24']],days:[2,4,5,6],req:'pts',d:'Porti le auto di lusso dei clienti al parcheggio e le riporti: mance se non le graffi.'},
+ ufficio:{n:'Impiegato alla Torre Mikado',ic:'🏢',pay:14000,where:'all’ingresso della Torre Mikado (U sulla mappa)',slots:[[9,8,'Ufficio 9–17']],days:[0,1,2,3,4],req:'debt',d:'Pratiche da smistare e conti da controllare.'}};
+const strictMode=()=>S.timeMode!=='ciclo'?'spenta':S.shiftStrict;
+function reqOk(j){ if(j.req==='pts') return license().points>=12; if(j.req==='debt') return !(S.debt>0); return true; }
+function reqText(j){ return j.req==='pts'?'servono almeno 12 punti patente':j.req==='debt'?'niente debiti con le multe':''; }
+function shiftAt(W,d){ const J=WJ[W.id], sl=J.slots[W.slot]; if(!J.days.includes(wday(d))) return null; const st=d*24+sl[0]; return {st,en:st+sl[1],d,J,sl}; }
+function nextShift(from){ const W=j2S().work; if(!W) return null; const n=from==null?nowAbs():from; for(let d=Math.floor(n/24)-1;d<Math.floor(n/24)+9;d++){ const s=shiftAt(W,d); if(s&&s.en>n&&s.st>=W.since-0.01&&!(W.done&&W.done[s.st])) return s; } return null; }
+function shiftOpen(){ const W=j2S().work; if(!W) return null; const md=strictMode(), n=nowAbs();
+  if(md==='spenta'){ if(W.lastEnd&&n-W.lastEnd<6&&S.timeMode==='ciclo') return null; return {free:true,st:n,en:n+WJ[W.id].slots[W.slot][1],J:WJ[W.id],sl:WJ[W.id].slots[W.slot]}; }
+  const s=nextShift(); if(s&&n>=s.st-0.5&&n<s.en-1) return s; return null; }
+function hireJob(id,slot){ const J=WJ[id]; if(!reqOk(J)){ toast('Non ti prendono',reqText(J)); return; } const s=j2S(); s.work={id,slot,since:nowAbs(),strikes:0,done:{},lastCheck:nowAbs()}; saveSettings();
+  const ns=nextShift(); toast('Assunto: '+J.n,ns?'Primo turno '+WDAY[wday(ns.d)]+' alle '+clock(ns.st%24)+' · '+J.where:J.where); }
+function quitJob(){ const s=j2S(); if(!s.work) return; const n=WJ[s.work.id].n; s.work=null; saveSettings(); toast('Ti sei licenziato',n); }
+function shiftWatch(){ const s=j2S(), W=s.work; if(!W) return; const md=strictMode(), n=nowAbs(); if(md==='spenta'){ W.lastCheck=n; return; }
+  const ns=nextShift(n); if(ns&&n>=ns.st-1&&n<ns.st-0.4&&!J2.remindDone[ns.st]){ J2.remindDone[ns.st]=1; toast('Tra poco: '+WJ[W.id].n,'Turno alle '+clock(ns.st%24)+' · '+WJ[W.id].where); }
+  for(let d=Math.floor(W.lastCheck/24)-1;d<=Math.floor(n/24);d++){ const sh=shiftAt(W,d); if(!sh||sh.en>n||sh.en<=W.lastCheck||sh.st<W.since-0.01||(W.done&&W.done[sh.st])) continue;
+    if(job&&job.type==='turno') continue;
+    if(md==='realistica'){ W.strikes++; if(W.strikes>=3){ toast('Licenziato',WJ[W.id].n+': hai saltato 3 turni'); s.work=null; saveSettings(); return; } toast('Turno saltato',WJ[W.id].n+' · richiamo '+W.strikes+' di 3'); }
+    else toast('Turno saltato',WJ[W.id].n+' · oggi niente paga'); }
+  W.lastCheck=n; }
+function startShift(){ const sh=shiftOpen(); if(!sh) return; const W=j2S().work, md=strictMode(), n=nowAbs(); const late=sh.free?0:Math.max(0,n-sh.st);
+  let f=1; if(late>0.25) f=md==='realistica'?Math.max(0.5,1-late*0.5):Math.max(0.8,1-late*0.2);
+  W.done=W.done||{}; W.done[sh.st]=1; for(const k in W.done) if(+k<n-24*8) delete W.done[k];
+  job={type:'turno',w:W.id,sh,late,f,score:0,n:0}; if(late>0.25) toast('In ritardo di '+Math.round(late*60)+' minuti','La paga di oggi scende');
+  if(W.id==='hotel') valetStart(); else { J2.game=mkGame(W.id); openShop('j2game'); } }
+function endShift(score){ if(!job||job.type!=='turno') return; const J=WJ[job.w], sh=job.sh, W=j2S().work, wk=j2S().wk;
+  let pay=J.pay*(job.sh.sl[0]===22?1.25:1)*job.f*clamp(0.7+0.5*score,0.6,1.2); pay=Math.round(pay/10)*10; wk.owed+=pay; wk.shifts++;
+  const tips=job.tips||0; if(tips) earn(tips);
+  if(W){ W.lastEnd=sh.free?nowAbs()+sh.sl[1]:sh.en; }
+  if(S.timeMode==='ciclo'){ const end=sh.free?(world.time+sh.sl[1])%24:sh.en%24; world.time=end; }
+  job=null; saveSettings(); toast('Turno finito · '+J.n,yenf(pay)+' in busta paga'+(tips?' · mance '+yenf(tips):'')+' · lo stipendio arriva la domenica notte'); }
+function j2NewDay(){ const wk=j2S().wk; if((S.day%7)===0&&wk.owed>0){ const p=Math.round(wk.owed); wk.owed=0; wk.earned+=p; earn(p); setTimeout(()=>toast('Stipendio della settimana',yenf(p)),3600); } }
+/* ---------- the four mini games ---------- */
+const KITEMS=[['Onigiri al salmone',150],['Bentō karaage',580,1],['Tè verde',140],['Caffè in lattina',130],['Melonpan',160],['Tamago sando',260],['Ramen istantaneo',220],['Gelato',180],['Rivista di auto',650],['Batterie',398],['Ombrello',550],['Bentō sake',640,1]];
+const FUELS=[['Regular',175],['Premium',186],['Gasolio',155]];
+function mkGame(id){ const G={id,i:0,n:id==='ufficio'?9:6,score:0,msg:''}; nextRound(G); return G; }
+function nextRound(G){ G.r=null; if(G.i>=G.n) return;
+  if(G.id==='konbini'){ const n=2+Math.floor(Math.random()*3), items=[]; for(let i=0;i<n;i++) items.push(KITEMS[Math.floor(Math.random()*KITEMS.length)]); const tot=items.reduce((a,b)=>a+b[1],0);
+    const notes=[500,1000,2000,5000,10000].filter(v=>v>=tot); let paid=notes[Math.random()<0.7?0:Math.min(notes.length-1,1)]; const ch=paid-tot; const opts=new Set([ch]); while(opts.size<4){ const d=[10,50,100,40,90,500][Math.floor(Math.random()*6)]*(Math.random()<0.5?-1:1); if(ch+d>=0) opts.add(ch+d); }
+    G.r={items,scanned:items.map(()=>0),tot,paid,ch,opts:[...opts].sort((a,b)=>a-b),heat:items.some(x=>x[2]),heated:false}; }
+  if(G.id==='benzina'){ const f=Math.floor(Math.random()*3), full=Math.random()<0.45, tank=Math.round((30+Math.random()*30)*10)/10; G.r={f,full,tank,amt:full?0:[2000,3000,4000,5000][Math.floor(Math.random()*4)],L:0,fuel:null,glass:Math.random()<0.35,cleaned:false,car:['Kuma nera','Tanuki bianca','Hayate rossa','Kōun gialla','pickup argento','berlina blu'][Math.floor(Math.random()*6)]}; }
+  if(G.id==='ufficio'){ if(Math.random()<0.3){ const a=[Math.round(2+Math.random()*30)*1000+Math.round(Math.random()*9)*100,Math.round(2+Math.random()*30)*1000+Math.round(Math.random()*9)*100,Math.round(2+Math.random()*30)*1000]; const s=a[0]+a[1]+a[2]; const o=new Set([s]); while(o.size<4) o.add(s+[1000,-1000,100,-100,10000,-900][Math.floor(Math.random()*6)]); G.r={sum:a,ans:s,opts:[...o].sort((x,y)=>x-y)}; }
+    else { const T=[['Fatture','Fattura n. '+(1000+Math.floor(Math.random()*8999))+' · Mikado Logistics · '+yenf(Math.round(20+Math.random()*200)*1000)],['Fatture','Ricevuta del distributore Kaze, carburante dei furgoni di aprile'],['Contratti','Contratto di noleggio di 6 furgoni con Hoshi Express, durata 2 anni'],['Contratti','Rinnovo dell’affitto del magazzino al porto di Minato'],['Reclami','Lettera: «Il pacco è arrivato bagnato e il corriere non ha suonato»'],['Reclami','Email: «Il furgone ha bloccato il mio passo carrabile per un’ora»'],['Personale','Richiesta di ferie di Tanaka, ufficio vendite, dal 3 al 10'],['Personale','Certificato medico di Suzuki, magazzino']]; const p=T[Math.floor(Math.random()*T.length)]; G.r={doc:p[1],ans:p[0]}; } }
+  G.t0=performance.now(); }
+function gameHTML(){ const G=J2.game, J=WJ[G.id]; let h=`<div class="lic"><div><span>Turno</span><b>${J.n}</b></div><div><span>${G.id==='ufficio'?'Pratica':'Cliente'}</span><b>${Math.min(G.i+1,G.n)} / ${G.n}</b></div><div><span>Fatti bene</span><b>${G.score}</b></div></div>`;
+  if(G.msg) h+=`<p class="gnote">${G.msg}</p>`;
+  if(G.i>=G.n){ h+=`<p class="gnote">Turno quasi finito: sistemi le ultime cose e puoi andare.</p><div class="btns"><button class="btn pri" type="button" data-j2="gameend">Finisci il turno${S.timeMode==='ciclo'?' (il tempo va avanti)':''}</button></div>`; return h; }
+  const R=G.r;
+  if(G.id==='konbini'){ h+='<div class="sect">Alla cassa</div><div class="mchk">'+R.items.map((it,i)=>`<button type="button" class="btn ${R.scanned[i]?'':'pri'}" data-j2scan="${i}" ${R.scanned[i]?'disabled':''}>${R.scanned[i]?'✓ ':'Scansiona · '}${it[0]}${R.scanned[i]?' · '+yenf(it[1]):''}</button>`).join('')+'</div>';
+    if(R.heat) h+=`<div class="btns"><button type="button" class="btn ${R.heated?'':'pri'}" data-j2="heat" ${R.heated?'disabled':''}>${R.heated?'✓ Bentō scaldato':'«Me lo scaldi?» · Microonde'}</button></div>`;
+    if(R.scanned.every(x=>x)) h+=`<p class="gnote">Totale <b>${yenf(R.tot)}</b> · il cliente ti dà <b>${yenf(R.paid)}</b>. Quanto resto?</p><div class="btns">`+R.opts.map(o=>`<button type="button" class="btn" data-j2ch="${o}">${yenf(o)}</button>`).join('')+'</div>'; }
+  if(G.id==='benzina'){ const F=FUELS[R.f]; h+=`<div class="sect">Pompa 2 · ${R.car}</div><p class="gnote">«${R.full?'Il pieno':yenf(R.amt)} di ${F[0]}, per favore${R.glass?'. E se mi pulisce il vetro…':''}»</p>`;
+    h+='<div class="btns">'+FUELS.map((f,i)=>`<button type="button" class="btn ${R.fuel===i?'pri':''}" data-j2fuel="${i}">${f[0]} · ${f[1]} ¥/L</button>`).join('')+'</div>';
+    if(R.fuel!=null){ const p=FUELS[R.fuel][1]; h+=`<div class="pump"><div><span>Litri</span><b id="j2L">${R.L.toFixed(2)}</b></div><div><span>Importo</span><b id="j2Y">${yenf(R.L*p)}</b></div></div><div class="btns"><button type="button" class="btn pri" id="j2pump" data-j2hold="1">Tieni premuto per erogare</button>${R.glass?`<button type="button" class="btn" data-j2="glass" ${R.cleaned?'disabled':''}>${R.cleaned?'✓ Vetro pulito':'Pulisci il vetro'}</button>`:''}<button type="button" class="btn" data-j2="pumpdone" ${R.L>0?'':'disabled'}>Fatto, incassa</button></div>`; } }
+  if(G.id==='ufficio'){ if(R.sum){ h+=`<div class="sect">Controlla il totale</div><p class="gnote">${R.sum.map(yenf).join(' + ')} = ?</p><div class="btns">`+R.opts.map(o=>`<button type="button" class="btn" data-j2sum="${o}">${yenf(o)}</button>`).join('')+'</div>'; }
+    else h+=`<div class="sect">In quale cartella va?</div><p class="gnote">📄 ${R.doc}</p><div class="btns">`+['Fatture','Contratti','Reclami','Personale'].map(c=>`<button type="button" class="btn" data-j2doc="${c}">${c}</button>`).join('')+'</div>'; }
+  h+=`<div class="btns"><button type="button" class="btn" data-j2="gamequit">Vai via (turno perso)</button></div>`; return h; }
+function gameDone(ok,msg){ const G=J2.game; if(ok) G.score++; G.msg=(ok?'✓ ':'✗ ')+msg; G.i++; nextRound(G); renderShop(); }
+// pump: hold to deliver fuel, 4 L/s, stops by itself when the tank is full
+let j2PumpT=null;
+function pumpStart(){ const G=J2.game; if(!G||!G.r||G.r.fuel==null||j2PumpT) return; const R=G.r; let last=performance.now();
+  j2PumpT=setInterval(()=>{ const t=performance.now(), dt=(t-last)/1000; last=t; R.L=Math.min(R.tank,R.L+dt*4); const a=document.getElementById('j2L'), b=document.getElementById('j2Y'); if(a) a.textContent=R.L.toFixed(2); if(b) b.textContent=yenf(R.L*FUELS[R.fuel][1]); if(R.L>=R.tank){ pumpStop(); toast('Clac!','La pistola scatta: serbatoio pieno'); renderShop(); } },50); }
+function pumpStop(){ if(j2PumpT){ clearInterval(j2PumpT); j2PumpT=null; renderShop(); } }
+function pumpDone(){ const G=J2.game, R=G.r; if(R.fuel!==R.f){ gameDone(false,'Carburante sbagliato! Il cliente chiama il carro attrezzi… e il capo te.'); return; }
+  const Y=R.L*FUELS[R.fuel][1]; let ok, m; if(R.full){ ok=R.L>=R.tank-0.05; m=ok?'Pieno fatto':'Non era pieno: mancano '+(R.tank-R.L).toFixed(1)+' L'; } else { const e=Math.abs(Y-R.amt); ok=e<=60; m=ok?'Importo giusto ('+yenf(Y)+')':'Hai erogato '+yenf(Y)+' invece di '+yenf(R.amt); }
+  if(R.glass&&R.cleaned&&ok){ job&&(job.tips=(job.tips||0)+300); m+=' · mancia ¥ 300'; } gameDone(ok,m); }
+/* ---------- hotel valet: real driving with the guests' cars ---------- */
+const VALET_CARS=['supercar','hinotori','gt2000','gtr72','gt90','muscle','roadster','formula'];
+function valetStart(){ const H=J2P.hotel; job.v={i:0,n:4,pose0:{x:car.x,y:car.y,h:car.h},wasFoot:onFoot}; valetNext(); }
+function valetNext(){ const V=job.v, H=J2P.hotel; if(V.i>=V.n){ const c=H.curb; j2Return({x:c.x-6,y:c.y,h:c.h}); endShift(job.score/V.n); return; }
+  const ids=VALET_CARS.filter(id=>MODELS[id]&&id!=='formula'); const id=ids[Math.floor(Math.random()*ids.length)]; const arrive=V.i%2===0;
+  const lp=parkPose(H.lot), c=H.curb; const from=arrive?{x:c.x,y:c.y,h:c.h}:lp, to=arrive?{x0:H.lot.x0,x1:H.lot.x1,y0:H.lot.y0,y1:H.lot.y1,x:H.lot.x,y:H.lot.y}:{x0:c.x-7,x1:c.x+7,y0:c.y-3,y1:c.y+3,x:c.x,y:c.y};
+  j2Borrow(id,from); V.car=id; V.to=to; V.t=0; V.dmg0=dmgSum(); V.lim=Math.hypot(to.x-from.x,to.y-from.y)/7+25; V.arrive=arrive;
+  toast((arrive?'Arriva un cliente · ':'Un cliente vuole la sua auto · ')+MODELS[id].name,arrive?'Portala al parcheggio dell’hotel, senza un graffio':'Riportala all’ingresso dell’hotel'); }
+const dmgSum=()=>{ const d=car.dmg; return d.front+d.rear+d.left+d.right+d.engine; };
+function valetDeliver(){ const V=job.v; const dd=dmgSum()-V.dmg0, slow=V.t>V.lim; let tip=0, m;
+  if(dd>0.05){ m='Graffiata! Il cliente non lascia la mancia e si lamenta col direttore'; } else { tip=Math.round((slow?600:1500+Math.random()*1500)/100)*100; m=slow?'Ci hai messo un po’ · mancia '+yenf(tip):'Perfetta · mancia '+yenf(tip); job.score++; }
+  job.tips=(job.tips||0)+tip; toast('Auto consegnata',m); V.i++; valetNext(); }
+/* ============================ PER FRAME ============================ */
+function j2Update(dt){ j2S(); J2.last+=dt;
+  // wrecks: keep them in the traffic list, hazard lights, and remove the ones nobody towed
+  const blink=(performance.now()/350|0)%2;
+  for(const w of J2.wrecks.slice()){ const a=w.a; if(!race&&!w.loading&&!AI.includes(a)) AI.push(a); w.mesh.position.set(a.x,hAt(a.x,a.y),-a.y); w.mesh.rotation.y=a.h+w.yaw; if(w.mesh.userData.haz) w.mesh.userData.haz.emissiveIntensity=blink?2.2:0;
+    if(w.auto!=null){ w.auto-=dt; if(w.auto<=0&&Math.hypot(a.x-car.x,a.y-car.y)>60) j2FreeWreck(w,true); } }
+  for(const c of J2.calls.slice()){ c.t-=dt; if(c.t<=0&&Math.hypot(c.x-car.x,c.y-car.y)>80){ c.w.forEach(w=>j2FreeWreck(w,true)); J2.calls=J2.calls.filter(x=>x!==c); if(job&&job.type==='carro') toast('Chiamata scaduta','Se n’è occupato un altro carro'); } }
+  if(job&&job.type==='carro'){ J2.callT-=dt; if(J2.callT<=0){ J2.callT=30+Math.random()*40; if(J2.calls.length<3&&!race) newCall(); }
+    if(job.load&&!job.anim){ if(econ.g>0.75) job.integ=Math.max(0,job.integ-(econ.g-0.75)*0.1*dt); } }
+  else if(J2.calls.length&&!(job&&job.type==='carro')){ for(const c of J2.calls) c.w.forEach(w=>{ if(w.auto==null) w.auto=60; }); J2.calls=[]; }
+  towTick(dt);
+  if(job&&job.type==='meccanico'&&job.phase==='prova') mechDriveTick(dt);
+  if(job&&job.type==='turno'&&job.v){ job.v.t+=dt; }
+  if(J2.last>1){ J2.last=0; shiftWatch(); } }
+function j2Impact(vn){ if(!job||vn<1.5) return; const k=clamp((vn-1.5)/12,0,1); if(job.type==='carro'&&job.load) job.integ=Math.max(0,job.integ-k*0.5); }
+function j2End(){ if(!job) return; if(job.type==='carro'){ for(const c of J2.calls) c.w.forEach(w=>{ if(!w.gone) w.auto=40; }); J2.calls=[]; S.towLoaded=false; if(J2.bedLoad&&J2.bed){ J2.bed.remove(J2.bedLoad); J2.bedLoad=null; } }
+  if(job.type==='meccanico'&&borrowed()){ j2Return(); S.j2.mcFault=null; }
+  if(job.type==='turno'&&job.v&&borrowed()){ j2Return(); } if(job.type==='turno') J2.game=null; }
+function j2Target(){ if(!job) return undefined;
+  if(job.type==='carro'){ if(job.load) return job.load.dest; if(CAR.id!=='carro') return J2P.yard; let b=null,bd=1e9; for(const c of J2.calls){ const d=Math.hypot(c.x-car.x,c.y-car.y); if(d<bd){bd=d;b=c;} } return b; }
+  if(job.type==='meccanico') return job.zone;
+  if(job.type==='turno') return job.v?job.v.to:null;
+  return undefined; }
+function j2Line(){ if(!job) return null; const t=jobTarget(), dist=t?Math.round(Math.hypot(t.x-car.x,t.y-car.y)):0;
+  if(job.type==='carro'){ if(CAR.id!=='carro') return ['Carro attrezzi','Prendi il carro al deposito R · '+dist+' m'];
+    if(job.anim) return ['Carro attrezzi',job.anim.unload?'Scarico…':'Carico…'];
+    if(job.load) return ['Carro attrezzi · traino','Verso '+job.load.dest.name+' · '+dist+' m · carico '+Math.round(job.integ*100)+'%'];
+    return ['Carro attrezzi · '+J2.calls.length+' chiamate',t?(t.kind==='panne'?'Panne':t.kind==='incidente'?'Incidente':'Rimozione')+' in '+t.addr+' · '+dist+' m':'In attesa di chiamate…']; }
+  if(job.type==='meccanico') return ['Giro di prova',MODELS[J2.mc.id].name+' · torna in officina · '+dist+' m'];
+  if(job.type==='turno'&&job.v) return ['Parcheggiatore · auto '+(job.v.i+1)+' di '+job.v.n,(job.v.arrive?'Al parcheggio dell’hotel':'All’ingresso dell’hotel')+' · '+dist+' m · '+Math.max(0,Math.round(job.v.lim-job.v.t))+' s'];
+  if(job.type==='turno') return ['Turno · '+WJ[job.w].n,shopOpen==='j2game'?'In corso':'Premi '+keyLabel(S.keys.garage[0])+' per tornare al lavoro'];
+  return null; }
+function j2Interaction(){ const p=onFoot?player:car, slow=onFoot||Math.hypot(car.vx,car.vy)<2.5;
+  if(!slow) return null; if(onFoot&&nearCar()) return null;
+  // tow truck
+  if(!onFoot&&job&&job.type==='carro'){ if(!job.anim&&job.load&&inZone(job.load.dest)) return {t:'Scarica l’auto',fn:towUnload};
+    if(!job.anim&&!job.load&&towReady()&&towCandidate()) return {t:'Carica l’auto sul carro',fn:towLoad}; }
+  if(!onFoot&&J2P.yard&&inZone(J2P.yard)){ if(job&&job.type==='carro'&&CAR.id!=='carro') return {t:'Prendi il carro della ditta',fn:()=>{ j2Borrow('carro',parkPose(J2P.yard)); toast('Carro della ditta','La ditta tiene il 40% di ogni chiamata'); }};
+    if(borrowed()&&CAR.id==='carro'&&!(job&&job.load)) return {t:'Riporta il carro e finisci',fn:()=>{ const keep=job; endJob(); j2Return(parkPose(J2P.yard)); toast('Carro riconsegnato',''); }};
+    if(!job) return {t:'Soccorso Kaze: lavora col carro attrezzi',fn:startTowJob}; }
+  // mechanic
+  if(!onFoot&&inGarageZone()&&job&&job.type==='meccanico') return {t:'Riporta l’auto in officina',fn:mechBack};
+  if(onFoot&&!job&&!borrowed()&&[GZ&&GZ.zone,AKZ.garage.zone].some(z=>z&&inZoneP(z,p))) return {t:'Lavora come meccanico',fn:mechStart};
+  // valet: delivering a guest's car
+  if(!onFoot&&job&&job.type==='turno'&&job.v&&inZone(job.v.to)) return {t:'Consegna l’auto del cliente',fn:valetDeliver};
+  if(job&&job.type==='turno'&&!job.v&&J2.game) return {t:'Torna al turno · '+WJ[job.w].n,fn:()=>openShop('j2game')};
+  // shifts
+  const W=S.j2&&S.j2.work; if(W&&!job){ const sh=shiftOpen(); if(sh){ const z=W.id==='konbini'?KONBINI.concat([AKZ.konbini]).find(z=>inZoneP(z,p)):W.id==='benzina'?[GASZ,AKZ.gas].find(z=>z&&inZoneP(z,p)):W.id==='hotel'?(inZoneP(J2P.hotel,p)?J2P.hotel:null):(inZoneP(J2P.office,p)?J2P.office:null);
+      if(z&&(W.id!=='konbini'||onFoot)) return {t:'Inizia il turno · '+WJ[W.id].n,fn:startShift}; } }
+  if(onFoot&&inZoneP(J2P.hotel,p)) return {t:'Hotel Hoshi',fn:()=>toast('Hotel Hoshi','Cercano parcheggiatori per la sera: guarda l’app Annunci sul telefono')};
+  if(onFoot&&inZoneP(J2P.office,p)) return {t:'Torre Mikado',fn:()=>toast('Torre Mikado · uffici','Cercano impiegati: guarda l’app Annunci sul telefono')};
+  return null; }
+function j2Marks(m){ if(J2P.yard) m.push({x:J2P.yard.x,y:J2P.yard.y,c:'#ff7a1a',l:'R'}); m.push({x:J2P.hotel.x,y:J2P.hotel.y,c:'#d4b35a',l:'H'},{x:J2P.office.x,y:J2P.office.y,c:'#8fb3d9',l:'U'});
+  if(job&&job.type==='carro'&&!job.load) for(const c of J2.calls) m.push({x:c.x,y:c.y,c:'#ff7a1a',l:'',small:true}); }
+/* ---------- buildings: signs and beams ---------- */
+function j2Build(){ const sign=(E,t1,t2,fg,bg,w)=>{ const b=E.b, n=b.front==='n', tex=textTex(t1,t2,1024,256,fg,bg), m=new THREE.MeshStandardMaterial({map:tex,emissive:C(0xffffff),emissiveMap:tex,emissiveIntensity:0.6,roughness:0.5});
+    const p=new THREE.Mesh(new THREE.PlaneGeometry(w,w/4),m); p.position.set((b.x0+b.x1)/2,Math.min(b.h-1.5,9),-(n?b.y1+0.06:b.y0-0.06)); p.rotation.y=n?Math.PI:0; scene.add(p);
+    const can=new THREE.Mesh(new THREE.BoxGeometry(7,0.25,3.2),new THREE.MeshStandardMaterial({color:C(bg),roughness:0.6})); can.position.set((b.x0+b.x1)/2,3.6,-(n?b.y1+1.5:b.y0-1.5)); scene.add(can); };
+  sign(J2P.hotel,'HOTEL HOSHI','ホテル星 · ★★★★','#f6efe0','#3a2a14',Math.min(12,J2P.hotel.b.x1-J2P.hotel.b.x0-1));
+  sign(J2P.office,'TORRE MIKADO','ミカドタワー · uffici','#e8eef4','#1e2c3c',Math.min(12,J2P.office.b.x1-J2P.office.b.x0-1));
+  const Y=J2P.yard; if(Y){ const tex=textTex('SOCCORSO KAZE','Carro attrezzi 24 ore',1024,256,'#ffffff','#1b1f24'); const bg=new THREE.Mesh(new THREE.BoxGeometry(6.3,1.7,0.12),new THREE.MeshStandardMaterial({color:C(0xe8761a),roughness:0.6})); bg.position.set(Y.x,3.2,-Y.y); scene.add(bg);
+    for(const s2 of [1,-1]){ const pl=new THREE.Mesh(new THREE.PlaneGeometry(6,1.5),new THREE.MeshStandardMaterial({map:tex,transparent:true,roughness:0.5})); pl.position.set(Y.x,3.2,-Y.y+s2*0.07); pl.rotation.y=s2>0?0:Math.PI; scene.add(pl); } for(const s of [-1,1]){ const po=new THREE.Mesh(new THREE.BoxGeometry(0.15,3.2,0.15),blackM); po.position.set(Y.x+s*2.8,1.6,-Y.y); scene.add(po); } } }
+/* ---------- phone app ---------- */
+function annunciHTML(){ const s=j2S(), W=s.work, n=nowAbs(); let h='<div class="tel-h">Annunci · 求人</div><div class="tel-list j2tel">';
+  h+=`<p class="mut">Oggi: ${WDAY[wday(S.day||0)]} · ${clock(world.time)}${strictMode()==='spenta'?' · orari liberi':''}</p>`;
+  if(W){ const J=WJ[W.id], ns=nextShift(), op=shiftOpen(); h+=`<div class="tel-card"><p><b>${J.ic} ${J.n}</b><br>${J.slots[W.slot][2]} · ${J.days.map(d=>WD3[d]).join(' ')}</p>`;
+    h+=`<p>${op?'<b>Puoi iniziare il turno ora</b> · '+J.where:ns?'Prossimo turno: '+WDAY[wday(ns.d)]+' alle '+clock(ns.st%24):''}</p><p>Richiami ${W.strikes||0}/3 · in busta paga ${yenf(s.wk.owed)} (arriva la domenica notte)</p>`;
+    if(strictMode()!=='spenta'){ h+='<p class="mut">Agenda: '; let k=0, t=n; const seen=[]; for(let d=Math.floor(n/24);d<Math.floor(n/24)+8&&k<5;d++){ const sh=shiftAt(W,d); if(sh&&sh.en>n&&sh.st>=W.since-0.01&&!(W.done&&W.done[sh.st])){ seen.push(WD3[wday(d)]+' '+clock(sh.st%24)); k++; } } h+=seen.join(' · ')+'</p>'; }
+    h+=`<button type="button" class="btn" data-j2="quit">Licenziati</button></div>`; }
+  h+='<p class="mut">Lavori con orari'+(W?' (uno alla volta)':'')+'</p>';
+  for(const id in WJ){ const J=WJ[id]; if(W&&W.id===id) continue; const ok=reqOk(J);
+    h+=`<div class="tel-card"><p><b>${J.ic} ${J.n}</b> · ${yenf(J.pay)} a turno</p><p class="mut">${J.d} ${J.days.map(d=>WD3[d]).join(' ')}${J.req?' · '+reqText(J):''}</p>`+(W?'':J.slots.map((sl,i)=>`<button type="button" class="btn" data-j2hire="${id}:${i}" ${ok?'':'disabled'}>${sl[2]}</button>`).join(' '))+'</div>'; }
+  const M=s.mech, avg=M.stars.length?(M.stars.reduce((a,b)=>a+b,0)/M.stars.length).toFixed(1)+' ★':'—';
+  h+=`<p class="mut">Su chiamata</p><div class="tel-card"><p><b>🔧 Meccanico</b> · livello ${M.lv} · ${M.jobs} lavori · ${avg}</p><p class="mut">Vai in auto in un garage (G) e scegli «Lavora come meccanico».</p></div>`;
+  h+=`<div class="tel-card"><p><b>🛻 Carro attrezzi</b> · ${s.tow.n} auto · ${yenf(s.tow.earned)}</p><p class="mut">Al deposito Soccorso Kaze (R) col carro della ditta, o col tuo (Mikado Motors).</p>${job&&job.type==='carro'?'':'<button type="button" class="btn" data-j2="towstart">Mettiti in servizio</button>'}</div>`;
+  return h+'</div>'; }
+/* ---------- the shop window: mechanic and mini games ---------- */
+function j2Shop(t,el){ if(shopOpen==='j2mech'){ t.textContent='Officina · meccanico'; el.innerHTML=(J2.lastMsg?`<p class="gnote">${J2.lastMsg}</p>`:'')+mechHTML(); J2.lastMsg=''; return; }
+  if(shopOpen==='j2game'){ t.textContent=WJ[J2.game.id].n; el.innerHTML=gameHTML(); return; } }
+document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-j2],[data-j2chk],[data-j2hire],[data-j2scan],[data-j2ch],[data-j2fuel],[data-j2sum],[data-j2doc]'); if(!b) return; const d=b.dataset;
+  if(d.j2chk){ mechCheck(d.j2chk); return; }
+  if(d.j2hire){ const [id,i]=d.j2hire.split(':'); hireJob(id,+i); telRender&&telRender(); return; }
+  const G=J2.game;
+  if(d.j2scan!=null&&G){ G.r.scanned[+d.j2scan]=1; renderShop(); return; }
+  if(d.j2ch!=null&&G){ const R=G.r; if(R.heat&&!R.heated){ gameDone(false,'Il bentō era freddo: il cliente torna indietro'); return; } gameDone(+d.j2ch===R.ch,+d.j2ch===R.ch?'Resto giusto, «arigatō gozaimashita!»':'Resto sbagliato: '+yenf(+d.j2ch)+' invece di '+yenf(R.ch)); return; }
+  if(d.j2fuel!=null&&G){ G.r.fuel=+d.j2fuel; renderShop(); return; }
+  if(d.j2sum!=null&&G){ gameDone(+d.j2sum===G.r.ans,+d.j2sum===G.r.ans?'Conto giusto':'Il totale era '+yenf(G.r.ans)); return; }
+  if(d.j2doc&&G){ gameDone(d.j2doc===G.r.ans,d.j2doc===G.r.ans?'Archiviata':'Andava in «'+G.r.ans+'»'); return; }
+  const a=d.j2; if(!a) return;
+  if(a==='listen'){ J2.mc.heard=true; j2Sound(MFAULT[J2.mc.k].snd); renderShop(); }
+  else if(a==='drive') mechDrive();
+  else if(a==='deliver') mechDeliver();
+  else if(a==='mechstop'){ J2.mc=null; closeShop(); }
+  else if(a==='heat'&&G){ G.r.heated=true; renderShop(); }
+  else if(a==='glass'&&G){ G.r.cleaned=true; renderShop(); }
+  else if(a==='pumpdone'&&G) pumpDone();
+  else if(a==='gameend'&&G){ const sc=G.score/G.n; J2.game=null; closeShop(); endShift(sc); }
+  else if(a==='gamequit'){ J2.game=null; closeShop(); if(job&&job.type==='turno') job=null; toast('Turno lasciato a metà','Niente paga per oggi'); }
+  else if(a==='quit'){ quitJob(); telRender&&telRender(); }
+  else if(a==='towstart'){ startTowJob(); closeTel&&closeTel(); try{ if(paused) togglePause(false); }catch(_){} }
+});
+document.addEventListener('change',e=>{ const c=e.target.closest&&e.target.closest('[data-j2fix]'); if(c&&J2.mc){ J2.mc.pick[c.dataset.j2fix]=c.checked; } });
+for(const ev of ['pointerdown','touchstart']) document.addEventListener(ev,e=>{ const b=e.target.closest&&e.target.closest('[data-j2hold]'); if(b){ e.preventDefault(); pumpStart(); } },{passive:false});
+for(const ev of ['pointerup','pointercancel','pointerleave','touchend']) document.addEventListener(ev,e=>{ if(j2PumpT) pumpStop(); },true);
+{ const st=document.createElement('style'); st.textContent=`.mchk{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px;align-items:start}.mchk .d{grid-column:1/-1;font-size:12.5px;color:var(--mute);margin:-2px 0 4px}
+.mfix{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:4px 10px}.mfx{display:flex;gap:8px;align-items:center;font-size:13.5px;padding:4px 0}
+.pump{display:flex;gap:10px;margin:8px 0}.pump>div{flex:1;background:#0b0f13;border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:8px 12px;font-variant-numeric:tabular-nums}.pump span{display:block;font-size:11px;color:var(--mute)}.pump b{font-size:24px;color:#7dff9a}
+#j2pump{touch-action:none;user-select:none;-webkit-user-select:none}.j2tel .tel-card{margin-bottom:8px}.j2tel .btn{margin:2px 0}`; document.head.appendChild(st); }
+
+function j2TabHTML(){ const s=j2S(), W=s.work, on=job&&job.type==='carro', M=s.mech;
+  let h='<div class="sect">Altri lavori</div><div class="jobs">';
+  h+=`<div class="jobcard"><div><div class="t">🛻 Carro attrezzi · Soccorso Kaze</div><div class="d">Chiamate per auto in panne (al garage), incidenti e rimozioni per la polizia (al deposito R). Ti allinei col retro, carichi, porti senza urti. Di notte +50%, col maltempo +25%. Il carro te lo presta la ditta al deposito R (tiene il 40%), oppure lo compri da Mikado Motors. Fatte ${s.tow.n} · ${yenf(s.tow.earned)}.</div></div><button class="btn ${on?'':'pri'}" type="button" data-j2="towstart" ${on?'disabled':''}>${on?'In servizio':'Mettiti in servizio'}</button></div>`;
+  h+=`<div class="jobcard"><div><div class="t">🔧 Meccanico · livello ${M.lv}</div><div class="d">A piedi davanti a un garage (G): «Lavora come meccanico». Ascolti il motore, fai il giro di prova, controlli sul ponte e scegli cosa riparare. Più sali di livello, più i guasti sono difficili e pagati. Sconto sui pezzi per le tue auto: ${Math.round((1-j2Disc())*100)}%.</div></div></div>`;
+  h+=`<div class="jobcard"><div><div class="t">📋 Lavoro con orari</div><div class="d">${W?WJ[W.id].n+' · '+WJ[W.id].slots[W.slot][2]+' · in busta paga '+yenf(s.wk.owed):'Nessuno: konbini, benzinaio, parcheggiatore d’hotel o ufficio. Ti candidi dall’app Annunci sul telefono.'}</div></div><button class="btn" type="button" data-j2="annunci">Apri Annunci</button></div></div>`;
+  h+=optRow({k:'shiftStrict',t:'Orari dei lavori',d:'Realistici: in ritardo la paga scende, 3 turni saltati e ti licenziano. Morbidi: solo meno paga, nessun licenziamento. Spenti: inizi il turno quando vuoi. Con l’ora del giorno fissa gli orari sono sempre spenti.',type:'select',o:[['realistica','Realistici'],['morbida','Morbidi'],['spenta','Spenti']]});
+  return h; }
+document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-j2="annunci"]'); if(!b) return; try{ togglePause(false); }catch(_){} setTimeout(()=>{ if(openTel()) telApp('annunci'); },50); });
+
 function lifeInteraction(){
   if(onFoot){ const yi=yukiInteraction(); if(yi) return yi; }
   { const stn=stationHere(); if(stn && (onFoot||Math.hypot(car.vx,car.vy)<3)) return {t:'Stazione '+stn.name+': treno',fn:()=>{ shopStation=stn.id; openShop('train'); }}; }
@@ -3540,7 +3974,7 @@ let shopOpen=null, shopFlag=null;
 const KONBINI_ITEMS=[['fiori','Mazzo di fiori (regalo per Yuki)',3000,'Li porti a Yuki',1],['torta','Torta al matcha (regalo per Yuki)',900,'Da regalare a Yuki',1],['onigiri','Onigiri al salmone',150,'Hai mangiato un onigiri'],['bento','Bentō karaage',550,'Pranzo fatto'],['melon','Melonpan',180,'Dolce e croccante'],['tea','Tè verde in bottiglia',150,'Rinfrescante'],['coffee','Caffè in lattina',130,'Sveglio per un altro turno'],['sando','Tamago sando',260,'Il panino all’uovo dei konbini']];
 function openShop(kind){ shopOpen=kind; $('#shop').hidden=false; for(const k in keyState) keyState[k]=false; renderShop(); }
 function closeShop(){ if(shopOpen==='results') endRace(); shopOpen=null; $('#shop').hidden=true; focusGame(); }
-function renderShop(){ const el=$('#shopBody'), t=$('#shopTitle'); const fr=freeMoney(), pr=n=>fr?'gratis':yenf(n); let h='';
+function renderShop(){ const el=$('#shopBody'), t=$('#shopTitle'); const fr=freeMoney(), pr=n=>fr?'gratis':yenf(n); let h=''; if(shopOpen&&shopOpen.startsWith('j2')){ j2Shop(t,el); return; }
   if(shopOpen==='results'){ t.textContent='Risultati · '+race.def.name; el.innerHTML=resultsHTML(); return; }
   if(shopOpen==='train'){ t.textContent='Treno · '+STATIONS.find(s=>s.id===shopStation).name; el.innerHTML=trainHTML(); return; }
   if(shopOpen==='races'){ t.textContent='Gare'; el.innerHTML=raceListHTML(shopFlag); return; }
@@ -3877,7 +4311,7 @@ const REPLV=[[0,'Sconosciuto'],[20,'Promessa'],[50,'Pilota noto'],[100,'Leggenda
 function story(){ if(!S.story) S.story={on:true,mi:0,active:false,msg:false,msgT:3,prog:0,base:0,rep:0,f:{ken:0,aiko:0,ryu:0,mori:0},champ:null,done:false,hit:false}; if(S.story.done && S.story.mi<MISSIONS.length){ S.story.done=false; S.story.msgT=6; } return S.story; }
 function repLevel(){ const r=story().rep; let k=0; REPLV.forEach((l,i)=>{ if(r>=l[0]) k=i; }); return k; }
 function repMult(){ return 1+0.1*repLevel(); }
-function partDisc(){ const f=story().f.ken; return f>=3?0.8:f>=2?0.9:1; }
+function partDisc(){ const f=story().f.ken; return (f>=3?0.8:f>=2?0.9:1)*j2Disc(); }
 function addRep(n){ const st=story(), before=repLevel(); st.rep=Math.max(0,st.rep+n); const after=repLevel(); if(after>before) setTimeout(()=>toast('Reputazione: '+REPLV[after][1],'Premi delle gare +'+(after*10)+'%'),1200); saveSettings(); }
 function curMission(){ const st=story(); return st.on&&!st.done?MISSIONS[st.mi]:null; }
 
@@ -5798,6 +6232,7 @@ function buildCarVisual(){ INT.clipLocal=null; INT.clipW=null; if(typeof GLB!=='
   else if(CAR.id==='fuoristrada') buildOffroad();
   else if(CAR.id==='furgone') buildVan(sel===5?'#2b4f8a':'#e8b520');
   else if(CAR.id==='taxi') buildTaxi();
+  else if(CAR.id==='carro') buildTow();
   else if(NEWCARS[CAR.id]) NEWCARS[CAR.id]();
   else if(CAR.glb){ if(GLB.state==='ready') buildGlbCar(); else { buildSuper(); glbLoad(); } }
   else buildHayate();
@@ -6411,7 +6846,7 @@ let mapTouch='wp';
 function mapHints(){ const tp=cheatOn('tp'); if(!tp) mapTouch='wp'; const b=$('#tpMode'); b.hidden=!tp; b.textContent=mapTouch==='tp'?'⚡':'📍'; b.classList.toggle('wpon',mapTouch==='wp'); $('#wpClear').hidden=!S.wp; const hi=$('#tpHint'); hi.hidden=!tp; hi.textContent=mapTouch==='tp'?'Tocco = teletrasporto. Premi ⚡ per passare a «segna punto».':'Tocco = segna punto. Premi 📍 per passare al teletrasporto.'; }
 function toggleMap(force){ mapOpen = typeof force==='boolean'?force:!mapOpen; $('#bigmap').hidden=!mapOpen; mapHints(); if(mapOpen){ bmSize(); if(BM.s==null){ BM.s=Math.max(bmMin(),1.2*BM.sz.d); } BM.cx=onFoot?player.x:car.x; BM.cy=onFoot?player.y:car.y; bmClamp(); renderLegend(); drawBigMap(); } else focusGame(); }
 const BM={cx:null,cy:null,s:null,sel:null,selI:-1,ptrs:new Map(),moved:false,sz:{W:1000,H:760,d:1},pinch:null};
-const LEG=[['me','Tu','#ffb30f','➤'],['P','Punto segnato','#e04cff','P'],['Y','Yuki','#e04c8a','Y'],['dest','Destinazione','#ffb30f','●'],['F','Gare','#eef1f4','F'],['S','Stazioni del treno','#2e8b57','S'],['C','Casa','#c78bff','C'],['M','Concessionaria','#ff6a5a','M'],['G','Garage tuning','#f08c3a','G'],['B','Benzina','#3fa3ff','B'],['D','Deposito corrieri','#46c98b','D'],['K','Konbini','#ff9ec7','K']];
+const LEG=[['me','Tu','#ffb30f','➤'],['P','Punto segnato','#e04cff','P'],['Y','Yuki','#e04c8a','Y'],['dest','Destinazione','#ffb30f','●'],['F','Gare','#eef1f4','F'],['S','Stazioni del treno','#2e8b57','S'],['C','Casa','#c78bff','C'],['M','Concessionaria','#ff6a5a','M'],['G','Garage tuning','#f08c3a','G'],['B','Benzina','#3fa3ff','B'],['D','Deposito corrieri','#46c98b','D'],['K','Konbini','#ff9ec7','K'],['R','Soccorso stradale','#ff7a1a','R'],['H','Hotel Hoshi','#d4b35a','H'],['U','Torre Mikado','#8fb3d9','U']];
 function bmSize(){ const cv=$('#bigmapCv'), r=cv.getBoundingClientRect?cv.getBoundingClientRect():{}, d=Math.min(2,window.devicePixelRatio||1); const W=Math.max(300,Math.round((r.width||1000)*d)), H=Math.max(240,Math.round((r.height||760)*d)); if(cv.width!==W) cv.width=W; if(cv.height!==H) cv.height=H; BM.sz={W,H,d}; return BM.sz; }
 function bmMin(){ const {W,H}=BM.sz; return Math.min(W/WM.w,H/WM.h)*0.92; }
 function bmFit(){ bmSize(); BM.s=bmMin(); BM.cx=(WM.x0+WM.x1)/2; BM.cy=(WM.y0+WM.y1)/2; }
@@ -6720,6 +7155,7 @@ function renderPane(){
     h+=`<div class="jobs"><div class="jobcard"><div><div class="t">Corriere Hakobu</div><div class="d">Col furgone Mikado Hakobu: carica 4 pacchi al deposito D (6 col furgone carico) e consegnali dove vuoi, senza tempo limite. Paga in base alla distanza; urti e manovre brusche rovinano il carico e abbassano la paga.</div></div><button class="btn ${job&&job.type==='corriere'?'':'pri'}" type="button" data-act="jobcourier" ${job&&job.type==='corriere'?'disabled':''}>Inizia</button></div>
       <div class="jobcard"><div><div class="t">Taxi</div><div class="d">Con un’auto a 4 posti (Tanuki, Hayate, Raijin, Kuma) o col furgone: i clienti chiamano, vai a prenderli e portali a destinazione. Guida dolce, senza urti, rossi o eccessi di velocità, e lasciano la mancia.</div></div><button class="btn ${job&&job.type==='taxi'?'':'pri'}" type="button" data-act="jobtaxi" ${job&&job.type==='taxi'?'disabled':''}>Entra in servizio</button></div></div>`;
     h+=`<div class="jobs"><div class="jobcard"><div><div class="t">Porto di Minato · container</div><div class="d">Col furgone: carichi un container leggero sotto la gru al molo e lo porti ai magazzini del porto (¥ 12.000) o al deposito di Hoshigaoka (¥ 32.000). Pesa 1350 kg: frena prima, gli scossoni rovinano il carico.</div></div><button class="btn ${job&&job.type==='container'?'':'pri'}" type="button" data-act="jobcontainer" ${job&&job.type==='container'?'disabled':''}>Inizia</button></div></div>`;
+    h+=j2TabHTML();
     if(job) h+='<div class="btns"><button class="btn" type="button" data-act="jobend">Termina il lavoro</button></div>';
     h+='<div class="sect">Economia</div>'+optRow({k:'economy',t:'Livello di realismo',d:'Semplificata: guadagni e spendi per pezzi, riparazioni, benzina e multe. Realistica: in più ogni giorno di gioco paghi assicurazione, bollo e parcheggio dell’auto che usi (da ¥ 3.500 della Tanuki a ¥ 30.000 della monoposto).',type:'select',o:[['semplificata','Semplificata'],['realistica','Realistica']]});
     p.innerHTML=h; return; }
@@ -7267,10 +7703,10 @@ function telApp(a,o){ if(TEL.app!==a) TEL.back.push(TEL.app); TEL.app=a; o=o||{}
 function telBack(){ if(PHOTO.on){ photoEnd(); TEL.app=TEL.back.pop()||'home'; $('#tel').hidden=false; telRender(); return; } stopGame(); if(!TEL.back.length){ closeTel(); return; } TEL.app=TEL.back.pop(); telRender(); }
 /* ---------- screens ---------- */
 function avatar(who){ const c=PORTRAITS[who==='me'?'makoto':who]; if(c){ try{ return `<img class="av" src="${c._url||(c._url=c.toDataURL('image/jpeg',0.8))}" alt="">`; }catch(e){} } const ch=CHARS[who]; return `<span class="av" style="background:${ch?ch.col:'#555'}">${ch?ch.name[0]:'?'}</span>`; }
-function telRender(){ if(!telOpen) return; $('#telTime').textContent=clock(world.time); const el=$('#telScr'), P=phoneData(); let h='';
+function telRender(){ if(!telOpen) return; $('#telTime').textContent=clock(world.time); const el=$('#telScr'), P=phoneData(); let h=''; if(TEL.app==='annunci'){ el.innerHTML=annunciHTML(); return; }
   if(TEL.app==='home'){ const un=Object.values(P.unread).reduce((a,b)=>a+b,0);
-    const apps=[['msg','Messaggi','💬','#2fa860',un],['camera','Fotocamera','📷','#3b4c66',0],['gallery','Galleria','🖼️','#c0573d',0],['games','Giochi','🎮','#6a4bd8',0],['map','Mappa','🗺️','#2f7fd0',0],['yuki','Yuki','💕','#e04c8a',0]].filter(a=>a[0]!=='yuki'||yukiOn());
-    h=`<div class="tel-wall"><div class="tel-big">${clock(world.time)}</div><div class="tel-date">Giorno ${(S.day||0)+1} · ${world.rain>0.3?'Pioggia':world.snow>0.3?'Neve':'Sereno'}</div></div><div class="tel-apps">`+apps.map(([k,n,ic,c,b])=>`<button type="button" class="tel-app" data-tapp="${k}"><span class="ic" style="background:${c}">${ic}${b?`<i>${b}</i>`:''}</span><span>${n}</span></button>`).join('')+'</div>';
+    const apps=[['msg','Messaggi','💬','#2fa860',un],['camera','Fotocamera','📷','#3b4c66',0],['gallery','Galleria','🖼️','#c0573d',0],['games','Giochi','🎮','#6a4bd8',0],['map','Mappa','🗺️','#2f7fd0',0],['annunci','Annunci','📋','#d0822f',0],['yuki','Yuki','💕','#e04c8a',0]].filter(a=>a[0]!=='yuki'||yukiOn());
+    h=`<div class="tel-wall"><div class="tel-big">${clock(world.time)}</div><div class="tel-date">${WDAY[wday(S.day||0)]} · giorno ${(S.day||0)+1} · ${world.rain>0.3?'Pioggia':world.snow>0.3?'Neve':'Sereno'}</div></div><div class="tel-apps">`+apps.map(([k,n,ic,c,b])=>`<button type="button" class="tel-app" data-tapp="${k}"><span class="ic" style="background:${c}">${ic}${b?`<i>${b}</i>`:''}</span><span>${n}</span></button>`).join('')+'</div>';
     if(story().on&&story().msg){ const m=curMission(); if(m) h+=`<button type="button" class="tel-note" data-tact="story">✉ Nuovo messaggio da ${esc(CHARS[m.from].name.split(' ')[0])} · leggi</button>`; } }
   else if(TEL.app==='msg'){ h='<div class="tel-h">Messaggi</div><div class="tel-list">'+CONTACTS.filter(w=>w!=='yuki'||yukiOn()).map(w=>{ const L=chat(w), last=L[L.length-1], u=P.unread[w]||0;
       return `<button type="button" class="tel-row" data-tthread="${w}">${avatar(w)}<span class="tx"><b>${esc(CHARS[w].name)}</b><span>${last?esc((last.f==='me'?'Tu: ':'')+(last.img&&!last.t?'📷 Foto':last.t)):'<i>Nessun messaggio</i>'}</span></span>${u?`<i class="dot">${u}</i>`:last?`<span class="tm">${last.h}</span>`:''}</button>`; }).join('')+'</div>'; }
@@ -7920,7 +8356,7 @@ renderIntroKeys();
 renderGarage($('#introGarage'));
 $('#camChip').textContent=CAMS[cam.mode];
 const fontsReady = (document.fonts && document.fonts.load) ? Promise.race([Promise.all([document.fonts.load('900 64px "Noto Sans JP"','剣テストコース'),document.fonts.load('700 32px "Saira Semi Condensed"'),document.fonts.load('700 64px "Saira Extra Condensed"')]),new Promise(r=>setTimeout(r,2500))]) : Promise.resolve();
-fontsReady.then(()=>{ buildSigns(); buildCitySigns(); collectEnvMats(); if(CAR.id==='rally'||CAR.id==='formula'||CAR.id==='furgone') buildCarVisual(); else if(NEWCARS[CAR.id]){ for(const k in NC_TEX){ NC_TEX[k].dispose(); delete NC_TEX[k]; } buildCarVisual(); } },()=>{ buildSigns(); buildCitySigns(); });
+fontsReady.then(()=>{ buildSigns(); buildCitySigns(); collectEnvMats(); try{ j2Build(); }catch(e){ console.warn('j2Build',e); } if(CAR.id==='rally'||CAR.id==='formula'||CAR.id==='furgone'||CAR.id==='carro') buildCarVisual(); else if(NEWCARS[CAR.id]){ for(const k in NC_TEX){ NC_TEX[k].dispose(); delete NC_TEX[k]; } buildCarVisual(); } },()=>{ buildSigns(); buildCitySigns(); });
 requestAnimationFrame(frame);
 /* ============================ ONLINE (Firebase: account, salvataggio, classifiche, foto) ============================ */
 const FB_CFG={apiKey:'AIzaSyBeq8V7PG60HQ4mGX_CUCwPtYo7ApzU0Ig',authDomain:'tsurugi-41435.firebaseapp.com',projectId:'tsurugi-41435',storageBucket:'tsurugi-41435.firebasestorage.app',messagingSenderId:'761575154780',appId:'1:761575154780:web:de7c0ab801fed86b2ab299',databaseURL:'https://tsurugi-41435-default-rtdb.europe-west1.firebasedatabase.app'};
