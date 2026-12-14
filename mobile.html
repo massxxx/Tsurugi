@@ -3570,7 +3570,7 @@ function buildTow(){ const DX=0.95, acc='#ff8a1a';
   const lower=shape(new THREE.BoxGeometry(2.25,0.75,2.0,8,3,6),(x,y,z)=>{ if(x>0.7){ const t=(x-0.7)/0.42; if(y>0) y-=0.07*t; z*=1-0.05*t*t; } return [x,y,z]; });
   addMesh(lower,paintM,2.18,0.78,0,true);
   const up=shape(new THREE.BoxGeometry(1.95,1.25,2.0,8,3,6),(x,y,z)=>{ const t=(y+0.625)/1.25, F=lerp(0.64,-0.01,t); if(x>-0.2) x=-0.2+(x+0.2)/1.175*(F+0.2); return [x,y,z*lerp(1,0.97,t)]; });
-  addMesh(up,paintM,2.05,1.78,0,true);
+  addMesh(dropFaces(up,[0,1,4,5]),paintM,2.05,1.78,0,true);
   slab([1.64+DX+0.04,1.18,0],[1.04+DX+0.04,2.35,0],1.86,glassM);
   addMesh(new THREE.BoxGeometry(0.06,0.345,2.0),paintM,1.1,1.33,0); addMesh(new THREE.BoxGeometry(0.06,0.355,2.0),paintM,1.1,2.23,0);
   for(const s of [1,-1]) addMesh(new THREE.BoxGeometry(0.06,0.55,0.4),paintM,1.1,1.775,s*0.8);
@@ -3591,7 +3591,10 @@ function buildTow(){ const DX=0.95, acc='#ff8a1a';
   // light bar on the cab roof
   const xs=y=>2.67-0.522*(y-1.2);
   const win=()=>{ const sh=new THREE.Shape(); sh.moveTo(1.42,1.52); sh.lineTo(xs(1.52)-0.08,1.52); sh.lineTo(xs(2.1)-0.08,2.1); sh.lineTo(1.42,2.1); sh.lineTo(1.42,1.52); return sh; };
-  for(const s of [1,-1]){ const g=new THREE.Mesh(new THREE.ShapeGeometry(win()),glassM); g.position.z=s*1.006; bodyGroup.add(g); }
+  { const fr=y=>2.69-0.65*(y-1.155)/1.25, zf=y=>1.0*lerp(1,0.97,(y-1.155)/1.25);
+    cabSide([[1.075,1.155],[fr(1.155),1.155],[fr(2.405),2.405],[1.075,2.405]],[[[1.42,1.52],[xs(1.52)-0.08,1.52],[xs(2.1)-0.08,2.1],[1.42,2.1]]],zf,paintM,glass2());
+    for(const s of [1,-1]) beam([2.685,1.17,s*0.955],[2.05,2.39,s*0.935],0.075,paintM);
+    addMesh(new THREE.BoxGeometry(0.12,0.06,1.92),paintM,2.06,2.375,0); addMesh(new THREE.BoxGeometry(0.1,0.05,1.96),blackM,2.69,1.17,0); }
   const lbM=new THREE.MeshStandardMaterial({color:C(0x6a3a08),emissive:C(0xff9a1a),emissiveIntensity:0.2,roughness:0.3}); const lb=addMesh(new THREE.BoxGeometry(0.32,0.13,1.5),lbM,1.75,2.48,0); lb.userData.j2bar=lbM;
   addMesh(new THREE.BoxGeometry(0.06,0.04,1.6),blackM,1.75,2.41,0);
   // interior of the cab
@@ -4921,7 +4924,10 @@ const OLDINT={
   furgone:{xt0:0.30,xt1:1.70,yf:0.86,zin:0.99,belt:1.40,yr:2.26,xf0:1.74,int:{style:'truck',seat:0x34373c,acc:0x5b6067,rough:0.85,rmax:5,vmax:180,knob:'black',lever:0.16}},
   hinotori:{xt0:-0.78,xt1:0.92,yf:0.30,zin:0.70,belt:0.88,yr:1.27,xf0:0.86,clipTop:1.08,int:{style:'modern',seat:0x17181a,acc:0xc4121a,rmax:9,vmax:340,bucket:true,dashAcc:'red',knob:'alu'}},
   taxi:{xt0:-1.38,xt1:0.88,yf:0.38,zin:0.83,belt:0.97,yr:1.58,xf0:1.0,int:{style:'classic',seat:0x6f6658,acc:0x8a7d68,rmax:7,vmax:220,knob:'wood',aux:['OLIO','ACQUA','BENZ'],rear:{x:-1.05,w:1.46,bh:0.5}}}};
-function oldCarInterior(){ const O=OLDINT[CAR.id]; if(!O||!bodyGroup) return false;
+function bodySkin(O){ let zp=1e9; try{ const v=new THREE.Vector3(); bodyGroup.updateMatrixWorld(true); const inv=new THREE.Matrix4().copy(bodyGroup.matrixWorld).invert(), M=new THREE.Matrix4(); let a=0,b=0;
+  bodyGroup.traverse(o=>{ if(!o.isMesh||o.material!==paintM) return; const P=o.geometry.attributes.position; M.multiplyMatrices(inv,o.matrixWorld); for(let i=0;i<P.count;i++){ v.fromBufferAttribute(P,i).applyMatrix4(M); if(v.x>O.xt0+0.1&&v.x<O.xt1-0.1&&v.y>O.yf+0.05&&v.y<O.belt-0.05){ if(v.z>a) a=v.z; if(-v.z>b) b=-v.z; } } });
+  zp=Math.min(a,b); }catch(e){} return zp>0.3&&zp<2?zp:null; }
+function oldCarInterior(){ const O0=OLDINT[CAR.id]; if(!O0||!bodyGroup) return false; const sk=bodySkin(O0); const O=sk&&sk-0.025<O0.zin?Object.assign({},O0,{zin:+(sk-0.025).toFixed(3)}):O0;
   // remove the old blocks (dashboard, seats) and the old wheel
   for(const o of bodyGroup.children.slice()){ if(o.isMesh&&o.material===intM){ bodyGroup.remove(o); o.geometry.dispose(); } }
   if(steerWheel){ bodyGroup.remove(steerWheel); disposeTree(steerWheel); steerWheel=null; }
@@ -5504,14 +5510,22 @@ function buildOffroad(){
   addMesh(new THREE.BoxGeometry(0.5,0.65,0.5),intM,-0.25,1.6,-0.42);
   steerWheel=roadSteer(0.6,1.62,0.42);
 }
+function dropFaces(g,drop){ const idx=g.index.array, keep=[]; for(const gr of g.groups){ if(drop.includes(gr.materialIndex)) continue; for(let i=gr.start;i<gr.start+gr.count;i++) keep.push(idx[i]); } g.setIndex(keep); g.clearGroups(); return g; }
+let GLASS2=null; function glass2(){ if(!GLASS2||GLASS2.userData.src!==glassM){ GLASS2=glassM.clone(); GLASS2.side=THREE.DoubleSide; GLASS2.userData.src=glassM; } return GLASS2; }
+function cabSide(outline,holes,zf,mat,glass){ const V=p=>new THREE.Vector2(p[0],p[1]); const mk=(pts,hs)=>{ const sh=new THREE.Shape(pts.map(V)); for(const h of hs) sh.holes.push(new THREE.Path(h.map(V))); return sh; };
+  for(const s of [1,-1]){ const g=new THREE.ShapeGeometry(mk(outline,holes)); const P=g.attributes.position; for(let i=0;i<P.count;i++) P.setZ(i,s*zf(P.getY(i))); if(s<0) g.setIndex(Array.from(g.index.array).reverse()); g.computeVertexNormals(); const m=new THREE.Mesh(g,mat); m.castShadow=true; bodyGroup.add(m);
+    if(glass) for(const h of holes){ const gg=new THREE.ShapeGeometry(mk(h,[])); const Q=gg.attributes.position; for(let i=0;i<Q.count;i++) Q.setZ(i,s*(zf(Q.getY(i))+0.004)); gg.computeVertexNormals(); bodyGroup.add(new THREE.Mesh(gg,glass)); } } }
 function buildVan(accent){
   const lower=shape(new THREE.BoxGeometry(5.0,0.7,1.96,16,3,6),(x,y,z)=>{ if(x>2.0){ const t=(x-2.0)/0.5; if(y>0) y-=0.06*t; z*=1-0.05*t*t; } return [x,y,z]; });
   addMesh(lower,paintM,-0.15,0.72,0,true);
   const up=shape(new THREE.BoxGeometry(4.25,1.25,1.96,14,3,6),(x,y,z)=>{ const t=(y+0.625)/1.25; if(x>1.5) x-=0.62*t*clamp((x-1.5)/0.625,0,1); return [x,y,z*lerp(1,0.97,t)]; });
-  addMesh(up,paintM,-0.52,1.695,0,true);
+  addMesh(dropFaces(up,[0,4,5]),paintM,-0.52,1.695,0,true);
   slab([1.64,1.1,0],[1.04,2.27,0],1.84,glassM);
+  { const fr=y=>1.605-0.62*(y-1.07)/1.25, zf=y=>0.98*lerp(1,0.97,(y-1.07)/1.25);
+    cabSide([[-2.645,1.07],[fr(1.07),1.07],[fr(2.32),2.32],[-2.645,2.32]],[[[0.45,1.45],[fr(1.45)-0.07,1.45],[fr(2.0)-0.07,2.0],[0.45,2.0]]],zf,paintM,glass2());
+    for(const s of [1,-1]) beam([1.635,1.08,s*0.945],[1.0,2.3,s*0.925],0.075,paintM);
+    addMesh(new THREE.BoxGeometry(0.12,0.07,1.9),paintM,1.0,2.285,0); addMesh(new THREE.BoxGeometry(0.1,0.05,1.94),blackM,1.63,1.085,0); }
   for(const s of [1,-1]){
-    addMesh(new THREE.BoxGeometry(0.85,0.55,0.02),glassM,0.88,1.72,s*0.985);
     const dec=new THREE.Mesh(new THREE.PlaneGeometry(2.6,0.75),new THREE.MeshStandardMaterial({map:textTex('MIKADO LOGISTICS','Consegne in tutto il Giappone',1024,296,'#1b1f24',accent),transparent:true,roughness:0.5}));
     dec.position.set(-1.25,1.72,s*0.992); dec.rotation.y=s>0?0:Math.PI; bodyGroup.add(dec);
     addMesh(new THREE.BoxGeometry(0.06,0.16,0.3),headM,2.32,0.86,s*0.68);
