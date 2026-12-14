@@ -3572,7 +3572,10 @@ function buildTow(){ const DX=0.95, acc='#ff8a1a';
   const up=shape(new THREE.BoxGeometry(1.95,1.25,2.0,8,3,6),(x,y,z)=>{ const t=(y+0.625)/1.25; if(x>0.2) x-=0.62*t*clamp((x-0.2)/0.775,0,1); return [x,y,z*lerp(1,0.97,t)]; });
   addMesh(up,paintM,2.05,1.78,0,true);
   slab([1.64+DX+0.04,1.18,0],[1.04+DX+0.04,2.35,0],1.86,glassM);
-  addMesh(new THREE.BoxGeometry(0.06,1.25,2.0),paintM,1.1,1.78,0);
+  addMesh(new THREE.BoxGeometry(0.06,0.345,2.0),paintM,1.1,1.33,0); addMesh(new THREE.BoxGeometry(0.06,0.355,2.0),paintM,1.1,2.23,0);
+  for(const s of [1,-1]) addMesh(new THREE.BoxGeometry(0.06,0.55,0.4),paintM,1.1,1.775,s*0.8);
+  addMesh(new THREE.BoxGeometry(0.02,0.55,1.2),glassM,1.1,1.775,0);
+  for(const s of [1,-1]) addMesh(new THREE.BoxGeometry(0.03,0.6,0.03),blackM,1.06,1.775,s*0.6);
   for(const s of [1,-1]){
     addMesh(new THREE.BoxGeometry(0.85,0.6,0.02),glassM,0.88+DX,1.8,s*1.005);
     const dec=new THREE.Mesh(new THREE.PlaneGeometry(0.95,0.42),new THREE.MeshStandardMaterial({map:textTex('SOCCORSO KAZE','24 ore su 24',1024,452,'#1b1f24',acc),transparent:true,roughness:0.5}));
@@ -3594,13 +3597,13 @@ function buildTow(){ const DX=0.95, acc='#ff8a1a';
   addMesh(new THREE.BoxGeometry(0.5,0.6,0.5),intM,0.5+DX,1.43,0.45); addMesh(new THREE.BoxGeometry(0.5,0.6,0.5),intM,0.5+DX,1.43,-0.45);
   steerWheel=roadSteer(1.15+DX,1.6,0.45); steerWheel.userData.tilt=0.7;
   // tilting flatbed: pivot at the back, deck from -3.3 to 1.0
-  const bed=new THREE.Group(); bed.position.set(-3.1,1.0,0); bodyGroup.add(bed); bed.userData.j2bed=true;
+  const bed=new THREE.Group(); bed.position.set(-3.3,1.0,0); bodyGroup.add(bed); bed.userData.j2bed=true;
   const deckM=new THREE.MeshStandardMaterial({color:C(0x9aa0a6),metalness:0.6,roughness:0.45});
   addMesh(new THREE.BoxGeometry(4.3,0.12,2.3),deckM,2.15,0.06,0,false,bed);
   for(let i=0;i<9;i++) addMesh(new THREE.BoxGeometry(0.04,0.02,2.28),blackM,0.25+i*0.48,0.13,0,false,bed);
   for(const s of [1,-1]){ addMesh(new THREE.BoxGeometry(4.3,0.16,0.08),paintM,2.15,0.16,s*1.15,false,bed); addMesh(new THREE.BoxGeometry(4.3,0.06,0.02),new THREE.MeshStandardMaterial({color:C(0xd42020),roughness:0.5}),2.15,0.16,s*1.195,false,bed);
     addMesh(new THREE.BoxGeometry(0.5,0.04,0.45),deckM,-0.2,-0.04,s*0.75,false,bed).rotation.z=0.25; }
-  addMesh(new THREE.BoxGeometry(0.12,0.75,2.1),paintM,4.25,0.45,0,false,bed);
+  addMesh(new THREE.BoxGeometry(0.12,0.62,2.1),paintM,4.2,0.38,0,false,bed);
   addMesh(new THREE.CylinderGeometry(0.12,0.12,0.6,14),blackM,4.05,0.32,0,false,bed).rotation.x=Math.PI/2;
   const cable=addMesh(new THREE.BoxGeometry(1,0.02,0.02),C2M(0x2a2c30),3.5,0.3,0,false,bed); cable.userData.j2cable=true; cable.visible=false;
   J2.bed=bed; J2.bedLoad=null; J2.cable=cable;
@@ -3670,6 +3673,7 @@ function towTick(dt){ const B=J2.bed; if(B&&CAR.id==='carro'){ // bed and load v
           toast('Auto caricata','Portala '+(c.kind==='panne'?'a '+job.load.dest.name:'al deposito Soccorso Kaze')+' · '+Math.round(Math.hypot(job.load.dest.x-car.x,job.load.dest.y-car.y))+' m'+(c.w.length?' · poi torna per l’altra':'')); } } }
     else if(S.towLoaded&&!J2.bedLoad&&job&&job.load){ J2.bedLoad=j2CarMesh('sedan','#8d949b',false); J2.bedLoad.userData.type='sedan'; const T=AIT.sedan; J2.bedLoad.position.set(4.0-T.L/2-0.1,0.14,0); B.add(J2.bedLoad); }
     else if(!S.towLoaded&&J2.bedLoad&&!(job&&job.anim)){ B.remove(J2.bedLoad); J2.bedLoad=null; }
+    try{ towCabTick(); }catch(e){}
     const lb=bodyGroup&&bodyGroup.children.find(o=>o.userData.j2bar); if(lb){ const on=job&&job.type==='carro'; lb.userData.j2bar.emissiveIntensity=on?((performance.now()/220|0)%2?3:0.25):0.2; } } }
 /* ============================ MECHANIC ============================ */
 const MAREA=[['freni','Freni'],['gomme','Gomme e cerchi'],['sosp','Sospensioni e sterzo'],['motore','Motore'],['scarico','Scarico'],['cambio','Frizione e cambio'],['elettr','Diagnosi elettronica'],['batt','Batteria e avviamento']];
@@ -3949,6 +3953,60 @@ function j2TabHTML(){ const s=j2S(), W=s.work, on=job&&job.type==='carro', M=s.m
   h+=optRow({k:'shiftStrict',t:'Orari dei lavori',d:'Realistici: in ritardo la paga scende, 3 turni saltati e ti licenziano. Morbidi: solo meno paga, nessun licenziamento. Spenti: inizi il turno quando vuoi. Con l’ora del giorno fissa gli orari sono sempre spenti.',type:'select',o:[['realistica','Realistici'],['morbida','Morbidi'],['spenta','Spenti']]});
   return h; }
 document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-j2="annunci"]'); if(!b) return; try{ togglePause(false); }catch(_){} setTimeout(()=>{ if(openTel()) telApp('annunci'); },50); });
+
+/* ---------- tow truck cab: the things a tow driver has around him ---------- */
+function towMonTex(loaded){ return ncTex('towmon'+(loaded?1:0),256,160,(x,w,h)=>{ const g=x.createLinearGradient(0,0,0,h); g.addColorStop(0,'#1c2a33'); g.addColorStop(1,'#3a3f44'); x.fillStyle=g; x.fillRect(0,0,w,h);
+  x.fillStyle='#6d7278'; x.beginPath(); x.moveTo(60,h); x.lineTo(100,40); x.lineTo(156,40); x.lineTo(196,h); x.fill(); x.strokeStyle='#2c2f33'; x.lineWidth=2; for(let i=0;i<7;i++){ const y=44+i*17; x.beginPath(); x.moveTo(128-(30+i*9),y); x.lineTo(128+(30+i*9),y); x.stroke(); }
+  if(loaded){ x.fillStyle='#8d949b'; x.fillRect(92,52,72,90); x.fillStyle='#3d4247'; x.fillRect(100,62,56,22); x.fillStyle='#b8241e'; x.fillRect(96,132,14,7); x.fillRect(146,132,14,7); }
+  x.strokeStyle='#ffb020'; x.lineWidth=3; x.beginPath(); x.moveTo(52,h); x.lineTo(92,30); x.moveTo(204,h); x.lineTo(164,30); x.stroke(); x.strokeStyle='#e33'; x.beginPath(); x.moveTo(62,h-14); x.lineTo(194,h-14); x.stroke(); x.strokeStyle='#ffd34d'; x.beginPath(); x.moveTo(76,96); x.lineTo(180,96); x.stroke();
+  x.fillStyle='rgba(0,0,0,.55)'; x.fillRect(0,0,w,22); x.fillStyle='#fff'; x.font='700 15px sans-serif'; x.textAlign='left'; x.fillText('CAM PIANALE',8,16); x.textAlign='right'; x.fillStyle=loaded?'#7dff9a':'#ffb020'; x.fillText(loaded?'CARICO':'VUOTO',w-8,16); }); }
+function towCab(){ if(CAR.id!=='carro'||!bodyGroup) return; const sd=1, ck=CAR.cam.cock, cab=INT.cabin||{seatTop:1.3}, G=new THREE.Group(); bodyGroup.add(G);
+  const M=(hex,r,m,e,ei)=>new THREE.MeshStandardMaterial({color:C(hex),roughness:r==null?0.6:r,metalness:m||0,emissive:C(e||0),emissiveIntensity:ei||0});
+  const box=(w,h,d,mat,x,y,z,rx,ry,rz)=>{ const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat); o.position.set(x,y,z); o.rotation.set(rx||0,ry||0,rz||0); G.add(o); return o; };
+  const cyl=(r,h,mat,x,y,z,rx,rz)=>{ const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,14),mat); o.position.set(x,y,z); o.rotation.set(rx||0,0,rz||0); G.add(o); return o; };
+  const face=(w,h,tex,x,y,z,tilt)=>{ const o=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshStandardMaterial({map:tex,emissive:C(0xffffff),emissiveMap:tex,emissiveIntensity:0.55,roughness:0.4})); o.position.set(x,y,z); o.rotation.set(0,-Math.PI/2,0); o.rotateX(tilt||0); G.add(o); return o; };
+  const dark=M(0x1b1d20,0.7), grey=M(0x3a3e43,0.6,0.2), orange=M(0xe8761a,0.5);
+  // rear-camera monitor on the dash, looking at the bed
+  const dashTop=Math.max(1.37,ck[1]-0.25), mx=ck[0]+0.66;
+  box(0.05,0.17,0.27,dark,mx+0.03,dashTop+0.1,-0.02,0,0,-0.18); box(0.04,0.08,0.04,dark,mx+0.06,dashTop+0.02,-0.02);
+  J2.mon=face(0.23,0.145,towMonTex(!!S.towLoaded),mx,dashTop+0.105,-0.02,0); J2.monLoaded=!!S.towLoaded;
+  // switch panel in the centre stack: lights, beacons, winch, bed
+  const panel=ncTex('towsw',256,96,(x,w,h)=>{ x.fillStyle='#16181b'; x.fillRect(0,0,w,h); x.font='700 12px sans-serif'; x.textAlign='center'; x.fillStyle='#cfd3d8'; ['LUCI','LAMPEG.','VERRIC.','PIANALE'].forEach((t,i)=>{ const cx=32+i*64; x.fillStyle='#2b2e33'; x.fillRect(cx-16,14,32,44); x.fillStyle='#0d0e10'; x.fillRect(cx-12,18,24,36); x.fillStyle='#cfd3d8'; x.fillText(t,cx,78); }); });
+  face(0.3,0.112,panel,mx-0.06,dashTop-0.15,-0.02,0.25);
+  J2.cabLed=[]; for(let i=0;i<4;i++){ const m=M(0x3a2a10,0.4,0,i===1?0xff9a1a:0xffc040,0); J2.cabLed.push(m); box(0.012,0.012,0.012,m,mx-0.07,dashTop-0.115,-0.02+(-0.1125+i*0.075)); }
+  // overhead console: CB radio with its microphone, tachograph
+  const yr=2.26; box(0.55,0.09,0.62,grey,ck[0]+0.42,yr-0.06,-0.05);
+  const cb=ncTex('towcb',256,72,(x,w,h)=>{ x.fillStyle='#101214'; x.fillRect(0,0,w,h); x.fillStyle='#0b2a12'; x.fillRect(10,12,110,48); x.fillStyle='#62ff7a'; x.font='700 30px monospace'; x.textAlign='left'; x.fillText('CH 19',18,46); x.fillStyle='#9aa1a8'; x.font='700 12px sans-serif'; x.fillText('CB 27 MHz',140,26); x.fillText('KAZE 24h',140,50); x.fillStyle='#c4c9ce'; x.beginPath(); x.arc(228,36,13,0,TAU); x.fill(); });
+  face(0.3,0.085,cb,ck[0]+0.145,yr-0.06,0.12,0);
+  const tg=ncTex('towtg',256,72,(x,w,h)=>{ x.fillStyle='#17191c'; x.fillRect(0,0,w,h); x.fillStyle='#1e3a52'; x.fillRect(10,14,120,40); x.fillStyle='#bfe3ff'; x.font='700 18px monospace'; x.textAlign='left'; x.fillText('TACHIGRAFO',16,40); x.fillStyle='#3a3e43'; x.fillRect(150,30,90,10); });
+  face(0.26,0.075,tg,ck[0]+0.145,yr-0.06,-0.25,0);
+  cyl(0.018,0.05,dark,ck[0]+0.12,yr-0.2,0.15); box(0.03,0.07,0.045,dark,ck[0]+0.12,yr-0.26,0.15);
+  for(let i=0;i<7;i++) box(0.012,0.012,0.012,dark,ck[0]+0.13,yr-0.12-i*0.012,0.12+Math.sin(i)*0.012);
+  // sun visors and the grab handle on the pillar
+  box(0.26,0.015,0.38,M(0x5b6067,0.9),ck[0]+0.68,yr-0.05,0.45,0,0,0.25); box(0.26,0.015,0.38,M(0x5b6067,0.9),ck[0]+0.68,yr-0.05,-0.45,0,0,0.25);
+  const sl=ncTex('towlic',128,64,(x,w,h)=>{ x.fillStyle='#f4f1e8'; x.fillRect(0,0,w,h); x.fillStyle='#1b1f24'; x.font='700 12px sans-serif'; x.fillText('Revisione',8,18); x.fillText('Kaze 2026',8,36); x.fillStyle='#e8761a'; x.fillRect(0,h-10,w,10); });
+  const sv=new THREE.Mesh(new THREE.PlaneGeometry(0.12,0.06),new THREE.MeshStandardMaterial({map:sl})); sv.position.set(ck[0]+0.66,yr-0.066,0.42); sv.rotation.set(Math.PI/2,0,0); sv.rotateY(0); sv.rotation.x=Math.PI/2; G.add(sv);
+  box(0.04,0.03,0.22,dark,ck[0]+0.7,ck[1]+0.12,0.97,0.9,0,0);
+  // passenger side: hi-vis vest, intervention sheet on a clipboard, gloves
+  const px=ck[0]-0.05, st=cab.seatTop||1.3;
+  box(0.32,0.025,0.34,M(0xd8f01e,0.7,0,0xb8d010,0.15),px,st+0.02,-0.45,0,0.2,0); for(const dz of [-0.07,0.07]) box(0.322,0.027,0.035,M(0xd0d4d8,0.2,0.7),px,st+0.021,-0.45+dz,0,0.2,0);
+  const sheet=ncTex('towsheet',160,220,(x,w,h)=>{ x.fillStyle='#f6f3ea'; x.fillRect(0,0,w,h); x.fillStyle='#e8761a'; x.fillRect(0,0,w,26); x.fillStyle='#fff'; x.font='700 13px sans-serif'; x.fillText('SOCCORSO KAZE',10,18); x.fillStyle='#1b1f24'; x.font='600 11px sans-serif';
+    ['Bolla di intervento','Targa: ______','Luogo: ______','Ora: ______','Destinazione:','  deposito / garage','Firma cliente:'].forEach((t,i)=>x.fillText(t,10,46+i*22)); x.strokeStyle='#9aa'; for(let i=0;i<7;i++){ x.beginPath(); x.moveTo(10,52+i*22); x.lineTo(w-10,52+i*22); x.stroke(); } });
+  box(0.2,0.006,0.27,M(0x7a5634,0.8),mx+0.05,dashTop+0.012,-0.55,0,0.15,0); box(0.06,0.012,0.03,M(0x9aa0a6,0.3,0.8),mx+0.15,dashTop+0.02,-0.55,0,0.15,0);
+  const sh=new THREE.Mesh(new THREE.PlaneGeometry(0.18,0.25),new THREE.MeshStandardMaterial({map:sheet,roughness:0.9})); sh.position.set(mx+0.05,dashTop+0.017,-0.55); sh.rotation.set(-Math.PI/2,0,Math.PI/2+0.15); G.add(sh);
+  box(0.12,0.03,0.09,M(0xc98a1a,0.95),mx+0.02,dashTop+0.015,-0.3,0,0.6,0);
+  // floor: fire extinguisher and a small toolbox
+  const yf=0.86; cyl(0.055,0.34,M(0xc4121a,0.35,0.3),ck[0]-0.15,yf+0.18,-0.88); box(0.05,0.04,0.05,dark,ck[0]-0.15,yf+0.37,-0.88); box(0.04,0.1,0.02,dark,ck[0]-0.15,yf+0.33,-0.84);
+  box(0.36,0.17,0.19,orange,ck[0]-0.34,yf+0.1,-0.1); box(0.3,0.03,0.04,dark,ck[0]-0.34,yf+0.2,-0.1);
+  // inside of the back wall: trim around the rear window, a coat hook and a sticker
+  const trim=M(0x3b3f44,0.85); box(0.02,0.66,1.96,trim,1.262,1.2,0); box(0.15,0.025,1.96,trim,1.195,1.52,0); box(0.02,0.2,1.96,trim,1.14,2.16,0); for(const sz of [1,-1]) box(0.02,0.56,0.38,trim,1.14,1.775,sz*0.79);
+  box(0.03,0.04,0.03,M(0x9aa0a6,0.3,0.8),1.16,2.0,0.82);
+  const stk=ncTex('towstk',128,128,(x,w,h)=>{ x.fillStyle='#e8761a'; x.beginPath(); x.arc(64,64,60,0,TAU); x.fill(); x.fillStyle='#1b1f24'; x.font='900 26px sans-serif'; x.textAlign='center'; x.fillText('KAZE',64,58); x.font='700 15px sans-serif'; x.fillText('SOCCORSO',64,82); });
+  const sk=new THREE.Mesh(new THREE.PlaneGeometry(0.14,0.14),new THREE.MeshStandardMaterial({map:stk,transparent:true,roughness:0.6})); sk.position.set(1.274,1.25,-0.6); sk.rotation.y=Math.PI/2; G.add(sk);
+  J2.cab=G; }
+function towCabTick(){ if(CAR.id!=='carro'||!J2.cabLed) return; const on=job&&job.type==='carro', bl=(performance.now()/220|0)%2;
+  J2.cabLed[0].emissiveIntensity=world.time>=19||world.time<6?2:0; J2.cabLed[1].emissiveIntensity=on?(bl?3:0.2):0; J2.cabLed[2].emissiveIntensity=job&&job.anim&&!job.anim.unload?3:0; J2.cabLed[3].emissiveIntensity=job&&job.anim?3:0;
+  if(J2.mon&&J2.monLoaded!==!!S.towLoaded){ J2.monLoaded=!!S.towLoaded; const t=towMonTex(J2.monLoaded); J2.mon.material.map=t; J2.mon.material.emissiveMap=t; J2.mon.material.needsUpdate=true; } }
 
 function lifeInteraction(){
   if(onFoot){ const yi=yukiInteraction(); if(yi) return yi; }
@@ -4849,6 +4907,7 @@ const OLDINT={
   rally:{xt0:-1.2,xt1:0.75,yf:0.30,zin:0.83,belt:0.96,yr:1.50,xf0:0.86,int:{style:'sport',seat:0x15161a,acc:0x1f4fa8,rmax:9,vmax:240,bucket:true,knob:'black'},roll:true},
   supercar:{xt0:-0.85,xt1:0.92,yf:0.11,seatDy:-0.18,clipTop:1.21,zin:0.85,belt:0.74,yr:1.18,xf0:1.25,int:{style:'modern',seat:0x18191b,acc:0xc4121a,rmax:9,vmax:340,bucket:true,dashAcc:'red',knob:'alu'}},
   fuoristrada:{xt0:-1.5,xt1:1.05,yf:0.94,zin:0.98,belt:1.32,yr:2.12,xf0:0.98,int:{style:'truck',seat:0x3a3d42,acc:0x5b6067,rough:0.85,rmax:5,vmax:200,knob:'black',lever:0.16,rear:{x:-0.9,w:1.7,bh:0.52}}},
+  carro:{xt0:1.25,xt1:2.65,yf:0.86,zin:0.99,belt:1.40,yr:2.26,xf0:2.69,int:{style:'truck',seat:0x2e3136,acc:0xe8761a,rough:0.85,rmax:5,vmax:160,knob:'black',lever:0.16}},
   furgone:{xt0:0.30,xt1:1.70,yf:0.86,zin:0.99,belt:1.40,yr:2.26,xf0:1.74,int:{style:'truck',seat:0x34373c,acc:0x5b6067,rough:0.85,rmax:5,vmax:180,knob:'black',lever:0.16}},
   hinotori:{xt0:-0.78,xt1:0.92,yf:0.30,zin:0.70,belt:0.88,yr:1.27,xf0:0.86,clipTop:1.08,int:{style:'modern',seat:0x17181a,acc:0xc4121a,rmax:9,vmax:340,bucket:true,dashAcc:'red',knob:'alu'}},
   taxi:{xt0:-1.38,xt1:0.88,yf:0.38,zin:0.83,belt:0.97,yr:1.58,xf0:1.0,int:{style:'classic',seat:0x6f6658,acc:0x8a7d68,rmax:7,vmax:220,knob:'wood',aux:['OLIO','ACQUA','BENZ'],rear:{x:-1.05,w:1.46,bh:0.5}}}};
@@ -6237,6 +6296,7 @@ function buildCarVisual(){ INT.clipLocal=null; INT.clipW=null; if(typeof GLB!=='
   else if(CAR.glb){ if(GLB.state==='ready') buildGlbCar(); else { buildSuper(); glbLoad(); } }
   else buildHayate();
   if(OLDINT[CAR.id]) oldCarInterior(); else if(CAR.glb&&GLB.state==='ready') glbInterior();
+  if(CAR.id==='carro') try{ towCab(); }catch(e){ console.warn('towCab',e); }
   addCosmetics();
   reshapeSeats();
   try{ lwBuild(); }catch(e){ console.warn('lwBuild',e); }
