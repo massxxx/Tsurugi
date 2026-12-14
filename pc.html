@@ -3569,7 +3569,7 @@ function j2Model(m,id){ if(id==='carro'&&S.towLoaded){ m.mass+=1300; m.izz*=1.35
 function buildTow(){ const DX=0.95, acc='#ff8a1a';
   const lower=shape(new THREE.BoxGeometry(2.25,0.75,2.0,8,3,6),(x,y,z)=>{ if(x>0.7){ const t=(x-0.7)/0.42; if(y>0) y-=0.07*t; z*=1-0.05*t*t; } return [x,y,z]; });
   addMesh(lower,paintM,2.18,0.78,0,true);
-  const up=shape(new THREE.BoxGeometry(1.95,1.25,2.0,8,3,6),(x,y,z)=>{ const t=(y+0.625)/1.25; if(x>0.2) x-=0.62*t*clamp((x-0.2)/0.775,0,1); return [x,y,z*lerp(1,0.97,t)]; });
+  const up=shape(new THREE.BoxGeometry(1.95,1.25,2.0,8,3,6),(x,y,z)=>{ const t=(y+0.625)/1.25, F=lerp(0.64,-0.01,t); if(x>-0.2) x=-0.2+(x+0.2)/1.175*(F+0.2); return [x,y,z*lerp(1,0.97,t)]; });
   addMesh(up,paintM,2.05,1.78,0,true);
   slab([1.64+DX+0.04,1.18,0],[1.04+DX+0.04,2.35,0],1.86,glassM);
   addMesh(new THREE.BoxGeometry(0.06,0.345,2.0),paintM,1.1,1.33,0); addMesh(new THREE.BoxGeometry(0.06,0.355,2.0),paintM,1.1,2.23,0);
@@ -3577,7 +3577,6 @@ function buildTow(){ const DX=0.95, acc='#ff8a1a';
   addMesh(new THREE.BoxGeometry(0.02,0.55,1.2),glassM,1.1,1.775,0);
   for(const s of [1,-1]) addMesh(new THREE.BoxGeometry(0.03,0.6,0.03),blackM,1.06,1.775,s*0.6);
   for(const s of [1,-1]){
-    addMesh(new THREE.BoxGeometry(0.85,0.6,0.02),glassM,0.88+DX,1.8,s*1.005);
     const dec=new THREE.Mesh(new THREE.PlaneGeometry(0.95,0.42),new THREE.MeshStandardMaterial({map:textTex('SOCCORSO KAZE','24 ore su 24',1024,452,'#1b1f24',acc),transparent:true,roughness:0.5}));
     dec.position.set(2.15,1.02,s*1.012); dec.rotation.y=s>0?0:Math.PI; bodyGroup.add(dec);
     addMesh(new THREE.BoxGeometry(0.06,0.18,0.32),headM,3.32,0.9,s*0.7);
@@ -3590,6 +3589,9 @@ function buildTow(){ const DX=0.95, acc='#ff8a1a';
   addMesh(new THREE.BoxGeometry(0.18,0.22,2.02),blackM,3.3,0.45,0); addMesh(new THREE.BoxGeometry(0.05,0.22,1.0),blackM,3.36,0.78,0);
   addMesh(new THREE.BoxGeometry(6.2,0.16,0.9),blackM,-0.1,0.5,0);
   // light bar on the cab roof
+  const xs=y=>2.67-0.522*(y-1.2);
+  const win=()=>{ const sh=new THREE.Shape(); sh.moveTo(1.42,1.52); sh.lineTo(xs(1.52)-0.08,1.52); sh.lineTo(xs(2.1)-0.08,2.1); sh.lineTo(1.42,2.1); sh.lineTo(1.42,1.52); return sh; };
+  for(const s of [1,-1]){ const g=new THREE.Mesh(new THREE.ShapeGeometry(win()),glassM); g.position.z=s*1.006; bodyGroup.add(g); }
   const lbM=new THREE.MeshStandardMaterial({color:C(0x6a3a08),emissive:C(0xff9a1a),emissiveIntensity:0.2,roughness:0.3}); const lb=addMesh(new THREE.BoxGeometry(0.32,0.13,1.5),lbM,1.75,2.48,0); lb.userData.j2bar=lbM;
   addMesh(new THREE.BoxGeometry(0.06,0.04,1.6),blackM,1.75,2.41,0);
   // interior of the cab
@@ -3960,7 +3962,7 @@ function towMonTex(loaded){ return ncTex('towmon'+(loaded?1:0),256,160,(x,w,h)=>
   if(loaded){ x.fillStyle='#8d949b'; x.fillRect(92,52,72,90); x.fillStyle='#3d4247'; x.fillRect(100,62,56,22); x.fillStyle='#b8241e'; x.fillRect(96,132,14,7); x.fillRect(146,132,14,7); }
   x.strokeStyle='#ffb020'; x.lineWidth=3; x.beginPath(); x.moveTo(52,h); x.lineTo(92,30); x.moveTo(204,h); x.lineTo(164,30); x.stroke(); x.strokeStyle='#e33'; x.beginPath(); x.moveTo(62,h-14); x.lineTo(194,h-14); x.stroke(); x.strokeStyle='#ffd34d'; x.beginPath(); x.moveTo(76,96); x.lineTo(180,96); x.stroke();
   x.fillStyle='rgba(0,0,0,.55)'; x.fillRect(0,0,w,22); x.fillStyle='#fff'; x.font='700 15px sans-serif'; x.textAlign='left'; x.fillText('CAM PIANALE',8,16); x.textAlign='right'; x.fillStyle=loaded?'#7dff9a':'#ffb020'; x.fillText(loaded?'CARICO':'VUOTO',w-8,16); }); }
-function towCab(){ if(CAR.id!=='carro'||!bodyGroup) return; const sd=1, ck=CAR.cam.cock, cab=INT.cabin||{seatTop:1.3}, G=new THREE.Group(); bodyGroup.add(G);
+function towCab(){ if(CAR.id!=='carro'||!bodyGroup) return; const YR=2.33; const sd=1, ck=CAR.cam.cock, cab=INT.cabin||{seatTop:1.3}, G=new THREE.Group(); bodyGroup.add(G);
   const M=(hex,r,m,e,ei)=>new THREE.MeshStandardMaterial({color:C(hex),roughness:r==null?0.6:r,metalness:m||0,emissive:C(e||0),emissiveIntensity:ei||0});
   const box=(w,h,d,mat,x,y,z,rx,ry,rz)=>{ const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat); o.position.set(x,y,z); o.rotation.set(rx||0,ry||0,rz||0); G.add(o); return o; };
   const cyl=(r,h,mat,x,y,z,rx,rz)=>{ const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,14),mat); o.position.set(x,y,z); o.rotation.set(rx||0,0,rz||0); G.add(o); return o; };
@@ -3975,7 +3977,7 @@ function towCab(){ if(CAR.id!=='carro'||!bodyGroup) return; const sd=1, ck=CAR.c
   face(0.3,0.112,panel,mx-0.06,dashTop-0.15,-0.02,0.25);
   J2.cabLed=[]; for(let i=0;i<4;i++){ const m=M(0x3a2a10,0.4,0,i===1?0xff9a1a:0xffc040,0); J2.cabLed.push(m); box(0.012,0.012,0.012,m,mx-0.07,dashTop-0.115,-0.02+(-0.1125+i*0.075)); }
   // overhead console: CB radio with its microphone, tachograph
-  const yr=2.26; box(0.55,0.09,0.62,grey,ck[0]+0.42,yr-0.06,-0.05);
+  const yr=YR+0.01; box(0.55,0.09,0.62,grey,ck[0]+0.42,yr-0.06,-0.05);
   const cb=ncTex('towcb',256,72,(x,w,h)=>{ x.fillStyle='#101214'; x.fillRect(0,0,w,h); x.fillStyle='#0b2a12'; x.fillRect(10,12,110,48); x.fillStyle='#62ff7a'; x.font='700 30px monospace'; x.textAlign='left'; x.fillText('CH 19',18,46); x.fillStyle='#9aa1a8'; x.font='700 12px sans-serif'; x.fillText('CB 27 MHz',140,26); x.fillText('KAZE 24h',140,50); x.fillStyle='#c4c9ce'; x.beginPath(); x.arc(228,36,13,0,TAU); x.fill(); });
   face(0.3,0.085,cb,ck[0]+0.145,yr-0.06,0.12,0);
   const tg=ncTex('towtg',256,72,(x,w,h)=>{ x.fillStyle='#17191c'; x.fillRect(0,0,w,h); x.fillStyle='#1e3a52'; x.fillRect(10,14,120,40); x.fillStyle='#bfe3ff'; x.font='700 18px monospace'; x.textAlign='left'; x.fillText('TACHIGRAFO',16,40); x.fillStyle='#3a3e43'; x.fillRect(150,30,90,10); });
@@ -3998,8 +4000,16 @@ function towCab(){ if(CAR.id!=='carro'||!bodyGroup) return; const sd=1, ck=CAR.c
   // floor: fire extinguisher and a small toolbox
   const yf=0.86; cyl(0.055,0.34,M(0xc4121a,0.35,0.3),ck[0]-0.15,yf+0.18,-0.88); box(0.05,0.04,0.05,dark,ck[0]-0.15,yf+0.37,-0.88); box(0.04,0.1,0.02,dark,ck[0]-0.15,yf+0.33,-0.84);
   box(0.36,0.17,0.19,orange,ck[0]-0.34,yf+0.1,-0.1); box(0.3,0.03,0.04,dark,ck[0]-0.34,yf+0.2,-0.1);
+  // headliner and upper side panels (the body is a solid block seen from outside: from inside it needs its own lining)
+  const lin=new THREE.MeshStandardMaterial({color:C(0x4a4e54),roughness:0.95,side:THREE.DoubleSide}), xs=y=>2.67-0.522*(y-1.2);
+  box(xs(YR)-1.13,0.02,1.98,lin,(1.13+xs(YR))/2,YR+0.01,0);
+  const side=new THREE.Shape(); side.moveTo(1.13,1.36); side.lineTo(xs(1.36),1.36); side.lineTo(xs(YR),YR); side.lineTo(1.13,YR); side.lineTo(1.13,1.36);
+  const hole=new THREE.Path(); hole.moveTo(1.42,1.52); hole.lineTo(1.42,2.1); hole.lineTo(xs(2.1)-0.08,2.1); hole.lineTo(xs(1.52)-0.08,1.52); hole.lineTo(1.42,1.52); side.holes.push(hole);
+  for(const sz of [1,-1]){ const p=new THREE.Mesh(new THREE.ShapeGeometry(side),lin); p.position.z=sz*0.985; G.add(p);
+    const pil=box(0.09,1.3,0.06,lin,0,0,sz*0.955); pil.position.set((xs(1.25)+xs(YR))/2-0.03,(1.25+YR)/2,sz*0.955); pil.rotation.z=Math.atan2(1,0.522)-Math.PI/2+Math.PI/2; pil.rotation.z=Math.atan(0.522); }
+  box(0.06,0.06,1.98,lin,xs(YR)-0.02,YR-0.02,0);
   // inside of the back wall: trim around the rear window, a coat hook and a sticker
-  const trim=M(0x3b3f44,0.85); box(0.02,0.66,1.96,trim,1.262,1.2,0); box(0.15,0.025,1.96,trim,1.195,1.52,0); box(0.02,0.2,1.96,trim,1.14,2.16,0); for(const sz of [1,-1]) box(0.02,0.56,0.38,trim,1.14,1.775,sz*0.79);
+  const trim=M(0x3b3f44,0.85); box(0.02,0.66,1.96,trim,1.262,1.2,0); box(0.15,0.025,1.96,trim,1.195,1.52,0); box(0.02,0.28,1.96,trim,1.14,2.19,0); for(const sz of [1,-1]) box(0.02,0.56,0.38,trim,1.14,1.775,sz*0.79);
   box(0.03,0.04,0.03,M(0x9aa0a6,0.3,0.8),1.16,2.0,0.82);
   const stk=ncTex('towstk',128,128,(x,w,h)=>{ x.fillStyle='#e8761a'; x.beginPath(); x.arc(64,64,60,0,TAU); x.fill(); x.fillStyle='#1b1f24'; x.font='900 26px sans-serif'; x.textAlign='center'; x.fillText('KAZE',64,58); x.font='700 15px sans-serif'; x.fillText('SOCCORSO',64,82); });
   const sk=new THREE.Mesh(new THREE.PlaneGeometry(0.14,0.14),new THREE.MeshStandardMaterial({map:stk,transparent:true,roughness:0.6})); sk.position.set(1.274,1.25,-0.6); sk.rotation.y=Math.PI/2; G.add(sk);
