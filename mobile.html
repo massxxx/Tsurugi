@@ -537,6 +537,7 @@ body.photomode .hud,body.photomode #touch,body.photomode #toast{display:none!imp
     <canvas id="dynoCv" width="720" height="520"></canvas>
     <div id="dynoSum" class="dsum"></div>
     <p id="dynoTip" class="maphint"></p>
+    <div id="dynoX"></div>
   </div>
 </div>
 <div id="shop" class="overlay" hidden>
@@ -1439,7 +1440,7 @@ function physicsStep(dt){
     eng = Math.max(engWheel, engRpm);
     eng = Math.min(eng, 1-input.clutch, 1-input.hb);
   }
-  const cap = CAR.clutchMax*eng;
+  const cap = CAR.clutchMax*eng*(c.kick>0?3.5:1);
   const diff = c.engW-wwE;
   const antiStall = !S.clutchPedal && eng<0.97 && rpm<CAR.idle*1.2;
   if(eng<=0.001){ c.locked=false; }
@@ -1526,7 +1527,7 @@ function physicsStep(dt){
     w.Fx=Fx; w.Fy=Fy; w.kappa=kap; w.alpha=Math.atan(tanA);
     w.slipV = Math.hypot(wn*CAR.R-ux,uy);
     w.rot += wn*dt;
-    if(S.tireWear && !cheatOn('god')) w.wear = Math.min(1, w.wear + Math.hypot(Fx,Fy)*w.slipV*4e-8*dt*(w.surf==='erba'||w.surf==='neve'?0.3:1)*(CAR.wearMul||1)*(w.front?(CAR.wearF||1):(CAR.wearR||1)));
+    if(S.tireWear && !cheatOn('god')) w.wear = Math.min(1, w.wear + Math.hypot(Fx,Fy)*w.slipV*4e-8*dt*(w.surf==='erba'||w.surf==='neve'?0.3:1)*(CAR.wearMul||1)*(w.front?(CAR.wearF||1):(CAR.wearR||1))*cmpWear(w.surf));
   }
   c.absAct = absAny;
   c.tcAct = c.tcCut>0.05?1:0;
@@ -1537,7 +1538,7 @@ function physicsStep(dt){
   rpm = c.engW*60/TAU;
   if(S.dmgMech && rpm>CAR.limiter*1.12) c.dmg.engine = Math.min(1,c.dmg.engine+dt*0.4);
   if(cheatOn('god')) c.fuel=CAR.fuelMax;
-  if(S.fuel && running){ const P=Math.max(0,Te)*c.engW; c.fuel=Math.max(0,c.fuel-(P*9.4e-8+0.00025)*dt); }
+  if(S.fuel && running){ const P=Math.max(0,Te)*c.engW; c.fuel=Math.max(0,c.fuel-(P*9.4e-8+0.00025)*dt*(CAR.ev?1.8:1)); }
 
   /* body integration */
   const drag = CAR.aero*spd;
@@ -2337,6 +2338,175 @@ const COMPOUND={
   snow:{asfalto:0.85,bagnato:1.0,sterrato:1.15,neve:1.9,cordolo:0.85,erba:1.25},
   ventosa:{asfalto:1.6,bagnato:1.6,sterrato:1.6,neve:1.6,cordolo:1.6,erba:1.6}};
 for(const k in COMPOUND) COMPOUND[k].fango=COMPOUND[k].sterrato;
+/* ============================ FASE 16: OFFICINA AVANZATA E CAMBIO ============================ */
+// ---------- engine catalogue (names made up, inspired by famous engines) ----------
+const ENG_CAT={
+ rb26:{n:'Kaze RB 2.6 biturbo',d:'6 in linea biturbo, gira fino a 8000',turbo:1,red:7800,lim:8000,idle:900,engI:0.2,mass:265,price:2800000,
+   tq:[[0,180],[2000,250],[3000,330],[4400,390],[6000,380],[7000,345],[8000,290],[8300,250]],snd:{cyl:6,mult:[1,0.5,1.5],g:[0.55,0.35,0.22],lp:[380,0.21,1800],noise:0.17,turbo:0.04,pops:0.55,whine:0,vol:1.08}},
+ jz30:{n:'Mikado JZ 3.0 biturbo',d:'6 in linea biturbo, coppia enorme a medio regime',turbo:1,red:6800,lim:7100,idle:850,engI:0.22,mass:285,price:3200000,
+   tq:[[0,200],[2000,300],[3000,420],[3800,470],[5000,455],[6000,410],[7100,340],[7400,300]],snd:{cyl:6,mult:[1,0.5,1.5],g:[0.55,0.38,0.2],lp:[340,0.2,1700],noise:0.18,turbo:0.045,pops:0.5,whine:0,vol:1.1}},
+ sr20:{n:'Kaze SR 2.0 turbo',d:'4 cilindri turbo leggero, da drift',turbo:1,red:7200,lim:7500,idle:900,engI:0.15,mass:160,price:1200000,
+   tq:[[0,140],[2000,190],[3000,270],[4400,300],[5600,290],[6600,255],[7500,215],[7800,190]],snd:{cyl:4,mult:[1,0.5,1.5],g:[0.5,0.36,0.15],lp:[320,0.17,1600],noise:0.16,turbo:0.035,pops:0.45,whine:0,vol:1.0}},
+ g63:{n:'Mikado 4G 2.0 turbo',d:'4 cilindri turbo da rally, robusto',turbo:1,red:7000,lim:7300,idle:950,engI:0.16,mass:175,price:1500000,
+   tq:[[0,150],[2000,220],[3000,350],[3800,380],[5000,370],[6200,330],[7300,270],[7600,240]],snd:{cyl:4,mult:[1,0.5,2],g:[0.55,0.42,0.2],lp:[340,0.18,1750],noise:0.3,turbo:0.035,pops:0.8,whine:0.3,vol:1.08}},
+ re13:{n:'Ryūjin RE 1.3 rotativo biturbo',d:'Rotativo: leggerissimo, urla fino a 9000',turbo:1,red:8500,lim:9000,idle:1000,engI:0.09,mass:130,price:2400000,
+   tq:[[0,110],[2000,170],[3500,260],[5000,320],[6500,310],[8000,270],[9000,230],[9300,200]],snd:{cyl:4,mult:[1,0.5,3],g:[0.6,0.5,0.3],lp:[520,0.26,2400],noise:0.35,turbo:0.035,pops:0.9,whine:0.1,vol:1.12}},
+ v8na:{n:'Oni 6.2 V8 aspirato',d:'V8 grosso e pieno, borbotta al minimo',turbo:0,red:6600,lim:6900,idle:700,engI:0.26,mass:275,price:2600000,
+   tq:[[0,420],[1500,540],[3000,610],[4600,640],[5600,620],[6400,560],[6900,520],[7200,480]],snd:{cyl:8,mult:[1,0.5,2],g:[0.55,0.52,0.2],lp:[230,0.24,1500],noise:0.22,turbo:0,pops:0.5,whine:0,vol:1.18}},
+ v8sc:{n:'Oni 6.2 V8 compressore',d:'V8 sovralimentato: spinta subito e fischio del compressore',turbo:0,red:6600,lim:6800,idle:750,engI:0.28,mass:305,price:5500000,
+   tq:[[0,520],[1500,700],[3000,840],[4200,880],[5200,860],[6200,800],[6800,740],[7100,690]],snd:{cyl:8,mult:[1,0.5,2],g:[0.55,0.52,0.2],lp:[250,0.25,1600],noise:0.22,turbo:0,pops:0.6,whine:1.2,vol:1.22}},
+ f20c:{n:'Kaze F20 2.0 VTEC',d:'4 cilindri aspirato da 9000 giri, il VTEC attacca a 5800',turbo:0,red:9000,lim:9200,idle:950,engI:0.11,mass:145,price:1800000,vtec:5800,
+   tq:[[0,120],[2000,150],[4000,170],[5700,172],[5900,205],[7500,220],[8300,212],[9200,190],[9500,170]],snd:{cyl:4,mult:[1,0.5,2],g:[0.5,0.32,0.28],lp:[520,0.2,2300],noise:0.14,turbo:0,pops:0.3,whine:0,vol:1.0}},
+ b16:{n:'Kaze B16 1.6 VTEC',d:'Piccolo e cattivo: il VTEC attacca a 5600',turbo:0,red:8800,lim:9000,idle:950,engI:0.1,mass:130,price:900000,vtec:5600,
+   tq:[[0,105],[2000,125],[4000,140],[5500,142],[5700,162],[7000,165],[8200,158],[9000,140],[9300,125]],snd:{cyl:4,mult:[1,0.5,2],g:[0.5,0.3,0.28],lp:[540,0.2,2300],noise:0.14,turbo:0,pops:0.25,whine:0,vol:0.98}},
+ v10:{n:'Ryūjin V10 5.0 da corsa',d:'V10 da corsa: 9500 giri e un suono da Formula',turbo:0,red:9200,lim:9500,idle:1100,engI:0.1,mass:230,price:7500000,
+   tq:[[0,300],[2000,380],[4000,470],[6800,540],[8000,530],[8800,500],[9500,450],[9800,410]],snd:{cyl:10,mult:[1,0.5,2],g:[0.55,0.28,0.3],lp:[700,0.3,2400],noise:0.1,turbo:0,pops:0.45,whine:0.15,vol:1.1}},
+ ev:{n:'Denshin E-Motor 400 kW',d:'Elettrico: coppia piena da fermo, un solo rapporto, autonomia corta',turbo:0,red:15500,lim:16000,idle:300,engI:0.05,mass:380,price:6000000,ev:1,
+   tq:[[0,700],[5400,700],[7000,545],[9000,425],[11000,348],[13000,294],[15000,255],[16000,239],[16500,200]],snd:{cyl:2,mult:[1,0.5,2],g:[0,0,0],lp:[300,0.1,500],noise:0,turbo:0,pops:0,whine:9,vol:0.7}}};
+const SWAP_LABOR=120000;
+function engMassOf(m){ let pk=0; for(const p of m.torque) pk=Math.max(pk,p[1]); return Math.round(60+((m.sound&&m.sound.cyl)||4)*12+(m.turbo?25:0)+pk*0.08); }
+function engDef(key){ if(!key) return null; if(ENG_CAT[key]) return ENG_CAT[key]; if(key.startsWith('car:')){ const b=BASE[key.slice(4)]; if(!b) return null;
+    return {n:'Motore '+b.name,d:'Il motore originale della '+b.name,turbo:b.turbo?1:0,red:b.redline,lim:b.limiter,idle:b.idle,engI:b.engI,mass:engMassOf(b),price:Math.round((PRICE[key.slice(4)]||2000000)*0.35/1000)*1000,tq:b.torque,snd:b.sound,launch:b.launch,src:key.slice(4)}; }
+  return null; }
+function engPeak(E){ let pk=0,tq=0; for(let r=1000;r<=E.lim;r+=100){ const t=torqueAt({torque:E.tq},r); tq=Math.max(tq,t); pk=Math.max(pk,t*r*TAU/60/1000*1.36); } return {cv:Math.round(pk),nm:Math.round(tq)}; }
+// applied in rebuildModel, before the tuning parts (so parts work on the new engine)
+function applySwap(m,id){ const key=S.swap&&S.swap[id]; const E=engDef(key); if(!E||key==='car:'+id) return;
+  const oldMass=engMassOf(m); m.torque=JSON.parse(JSON.stringify(E.tq)); m.idle=E.idle; m.redline=E.red; m.limiter=E.lim; m.engI=E.engI; m.turbo=!!E.turbo; if(E.turbo) m.boostDown=m.boostDown||0.2;
+  m.sound=JSON.parse(JSON.stringify(E.snd)); m.vtec=E.vtec||0; m.ev=!!E.ev;
+  m.launch=E.launch?E.launch.slice():[Math.round(E.idle*2.6),Math.round(E.idle*5)]; if(E.ev) m.launch=[350,700];
+  const pk=engPeak(E); m.clutchMax=Math.max(m.clutchMax,pk.nm*1.7);
+  const dm=E.mass-oldMass; m.mass=Math.max(500,m.mass+dm); m.izz*=m.mass/(m.mass-dm);
+  if(E.ev){ const vmax=72, ov=E.lim*TAU/60/(vmax/m.R); m.gears=[-1,0,1]; m.final=ov; }
+  m.swapped=key; }
+// ---------- ECU tuning (from the dyno) ----------
+function ecuOf(id){ S.ecu=S.ecu||{}; return S.ecu[id]||{b:0,a:0,l:0}; }
+function applyEcu(m,id){ const E=ecuOf(id); m.ecuRisk=0; if(!E.b&&!E.a&&!E.l) return;
+  const bf=m.turbo?E.b:0, af=E.a>0?(Math.min(E.a,6)*0.01+Math.max(0,E.a-6)*0.004):E.a*0.012;
+  m.torque=m.torque.map(([r,t])=>[r,t*(1+af)*(r>=(m.spoolRpm||1800)-500?1+0.008*bf:1)]);
+  if(bf) m.spool=(m.spool||0.45)*(1+0.006*bf);
+  if(E.l){ const L0=m.limiter; m.limiter+=E.l; m.redline+=E.l; if(E.l>0){ const last=m.torque.filter(p=>p[0]<=L0).pop(), lt=last?last[1]:m.torque[m.torque.length-1][1];
+      m.torque=m.torque.filter(p=>p[0]<=L0+50); m.torque.push([m.limiter,lt*Math.max(0.6,1-E.l/4000)],[m.limiter+300,lt*Math.max(0.5,1-E.l/3000)]); } }
+  m.ecuRisk=(m.turbo?E.b/40*0.6:0)+Math.max(0,E.a-3)/5*0.5+Math.max(0,E.l)/1500*0.4; }
+// ---------- tyres: wear by compound and surface ----------
+const CMP_WEAR={sport:{d:1.25},semi:{d:1.9},slick:{d:2.6},dirt:{d:0.9,asfalto:1.9,cordolo:1.9},snow:{d:1.0,asfalto:2.4,cordolo:2.4,bagnato:1.6}};
+function cmpWear(surf){ const c=CMP_WEAR[CAR.cmp]; if(!c) return 1; return c[surf]!=null?c[surf]:c.d; }
+/* ---------- acceleration test: 1D simulation of the car on flat dry asphalt ---------- */
+function accelTest(model){ const keepCAR=CAR, snap=JSON.parse(JSON.stringify(car)), keepS={gearbox:S.gearbox,tc:S.tc,esc:S.esc,clutchPedal:S.clutchPedal,fuel:S.fuel,tireWear:S.tireWear,dmgMech:S.dmgMech}, keepIn=Object.assign({},input), keepCol=collide;
+  const out={t100:null,t400:null,v400:0};
+  try{ CAR=model; setupTires(); collide=function(){}; Object.assign(S,{gearbox:'auto',tc:true,esc:true,clutchPedal:false,fuel:false,tireWear:false,dmgMech:false});
+    const c=car; Object.assign(c,{x:0,y:0,h:0,vx:0,vy:0,r:0,ax:0,ay:0,gear:2,shiftT:0,nextGear:2,engW:model.idle*TAU/60,locked:false,boost:0,revCut:0,stalled:false,low:false,tcCut:0,sinceShift:0,kick:0});
+    for(const k in c.dmg) if(typeof c.dmg[k]==='number') c.dmg[k]=0; for(const w of c.wheels){ w.omega=0; w.surf='asfalto'; w.wear=0; w.susp=0; w.kappa=0; w.alpha=0; }
+    const dt=1/120; let t=0;
+    for(let i=0;i<40/dt;i++){ input.gas=input.rawGas=1; input.brake=input.rawBrake=0; input.steer=0; input.hb=0; input.clutch=0; input.analog=false; physicsStep(dt); gearbox(dt); t+=dt;
+      const v=Math.hypot(c.vx,c.vy); if(out.t100==null&&v>=27.78) out.t100=t; if(out.t400==null&&Math.hypot(c.x,c.y)>=402.3){ out.t400=t; out.v400=Math.round(v*3.6); break; } } }
+  catch(e){ console.warn('accelTest',e); }
+  finally{ CAR=keepCAR; setupTires(); collide=keepCol; Object.assign(S,keepS); Object.assign(input,keepIn);
+    for(const k in snap){ if(k==='wheels') snap.wheels.forEach((w,i)=>Object.assign(car.wheels[i],w)); else if(k==='dmg') Object.assign(car.dmg,snap.dmg); else car[k]=snap[k]; } }
+  return out; }
+/* ---------- dyno panel extras ---------- */
+function dynoSaved(){ const s=S.dynoSave&&S.dynoSave[CAR.id]; return s?{torque:s.tq,limiter:s.lim}:null; }
+const DYX={acc:null,lb:null,lbMsg:''};
+function dynoXRender(){ const el=document.getElementById('dynoX'); if(!el) return; const id=CAR.id, E=ecuOf(id), st=carStats(CAR), risk=CAR.ecuRisk||0, sv=S.dynoSave&&S.dynoSave[id];
+  let h='<div class="dxrow"><button class="btn" type="button" data-dx="save">Salva questa prova per il confronto</button><button class="btn" type="button" data-dx="acc">Prova 0-100 e 400 m</button><button class="btn" type="button" data-dx="pub">Classifica dyno online</button></div>';
+  if(sv) h+=`<p class="gnote"><i class="lg sav"></i> Prova salvata: ${sv.cv} CV · ${sv.nm} N·m (linea azzurra tratteggiata)</p>`;
+  if(DYX.acc){ const A=DYX.acc; h+=`<div class="dxacc"><div><span>0-100 km/h</span><b>${A.cur.t100?A.cur.t100.toFixed(2)+' s':'—'}</b><em>di serie ${A.st.t100?A.st.t100.toFixed(2)+' s':'—'}</em></div><div><span>400 m</span><b>${A.cur.t400?A.cur.t400.toFixed(2)+' s':'—'}</b><em>${A.cur.v400} km/h · di serie ${A.st.t400?A.st.t400.toFixed(2)+' s':'—'}</em></div></div>`; }
+  h+='<div class="sect">Taratura centralina</div><p class="gnote">Più potenza, ma più rischio: con il rischio alto il motore batte in testa e si rovina quando lo tiri ad alti giri. Il motore rotto si ripara in Officina.</p>';
+  const row=(k,n,min,max,st,u,dis,e)=>`<div class="surow"><div class="sut"><b>${n}</b><span class="suv" id="dxv_${k}">${(E[k]>0?'+':'')+E[k]+u}</span></div><input type="range" min="${min}" max="${max}" step="${st}" value="${E[k]}" data-dxr="${k}" ${dis?'disabled':''} aria-label="${n}"><div class="sue">${e}</div></div>`;
+  h+=row('b','Pressione turbo',0,40,2,' %',!CAR.turbo,CAR.turbo?'Più pressione = più coppia sopra il regime in cui la turbina spinge, ma la turbina ci mette un po’ di più a caricarsi.':'Questo motore non ha il turbo.');
+  h+=row('a','Anticipo di accensione',-4,8,1,'°',false,'Più anticipo = più coppia a tutti i giri. Oltre +3° il motore inizia a battere in testa.');
+  h+=row('l','Limitatore',-500,1500,100,' giri',false,'Sposti il limitatore: più giri per marcia, ma oltre il regime originale il motore soffre.');
+  h+=`<div class="dxrisk"><span>Rischio per il motore</span><div class="bar"><i style="width:${Math.min(100,risk/1.5*100)}%;background:${risk<0.3?'#5fd38a':risk<0.7?'#ffb30f':'#ff5a4e'}"></i></div><b>${risk<0.05?'nessuno':risk<0.3?'basso':risk<0.7?'medio':'alto'}</b></div>`;
+  h+=`<div class="dxrow"><button class="btn" type="button" data-dx="ecu0">Centralina di serie</button></div>`;
+  if(DYX.lb){ h+='<div class="sect">Classifica dyno (CV)</div>'+(DYX.lb.length?'<ol class="dxlb">'+DYX.lb.map(r=>`<li><b>${Math.round(-r.v)} CV</b> ${r.name||'?'} · ${r.car||''}${r.cheat?' · trucchi':''}</li>`).join('')+'</ol>':'<p class="gnote">Nessuno in classifica.</p>'); }
+  if(DYX.lbMsg) h+=`<p class="gnote">${DYX.lbMsg}</p>`;
+  el.innerHTML=h; }
+async function dynoPublish(){ DYX.lbMsg=''; if(typeof ON==='undefined'||!ON.user||!ON.db){ DYX.lbMsg='Per la classifica online entra con l’account (Opzioni → Online).'; dynoXRender(); return; }
+  const st=carStats(CAR), ref=ON.db.collection('lb').doc('dyno').collection('runs');
+  try{ const me=ref.doc(ON.user.uid), s=await withTimeout(me.get(),15000); const cheat=!!(S.cheatOk&&S.cheats&&Object.values(S.cheats).some(Boolean));
+    if(!s.exists||-s.data().v<st.cv) await withTimeout(me.set({v:-st.cv,name:String((S.player&&S.player.name)||'Pilota').slice(0,24),car:String(CAR.name).slice(0,40),cheat,nm:st.nm,ms:Date.now()}),15000);
+    const q=await withTimeout(ref.orderBy('v').limit(15).get(),15000); DYX.lb=q.docs.map(d=>d.data()); DYX.lbMsg='La tua prova migliore è in classifica: '+st.cv+' CV con la '+CAR.name+'.'; }
+  catch(e){ DYX.lbMsg='Classifica non disponibile (connessione?).'; }
+  dynoXRender(); }
+document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-dx]'); if(!b) return; const a=b.dataset.dx, id=CAR.id;
+  if(a==='save'){ const st=carStats(CAR); S.dynoSave=S.dynoSave||{}; S.dynoSave[id]={tq:JSON.parse(JSON.stringify(CAR.torque)),lim:CAR.limiter,cv:st.cv,nm:st.nm}; saveSettings(); toast('Prova salvata','Modifica l’auto e confronta le curve'); drawDyno(); }
+  if(a==='acc'){ const cur=accelTest(CAR); const keep={tune:S.tune&&S.tune[id],swap:S.swap&&S.swap[id],ecu:S.ecu&&S.ecu[id],setup:S.setup&&S.setup[id]};
+    let stm=null; try{ if(S.tune) delete S.tune[id]; if(S.swap) delete S.swap[id]; if(S.ecu) delete S.ecu[id]; if(S.setup) delete S.setup[id]; stm=JSON.parse(JSON.stringify(rebuildModel(id))); }
+    finally{ for(const k of ['tune','swap','ecu','setup']){ if(keep[k]!==undefined){ S[k]=S[k]||{}; S[k][id]=keep[k]; } } rebuildModel(id); CAR=MODELS[id]; setupTires(); }
+    DYX.acc={cur,st:accelTest(stm)}; }
+  if(a==='pub'){ dynoPublish(); return; }
+  if(a==='ecu0'){ S.ecu=S.ecu||{}; delete S.ecu[id]; applyTuneLive(); drawDyno(); DYX.acc=null; }
+  dynoXRender(); });
+document.addEventListener('input',e=>{ const r=e.target.closest&&e.target.closest('[data-dxr]'); if(!r) return; const el=document.getElementById('dxv_'+r.dataset.dxr); if(el){ const v=+r.value; el.textContent=(v>0?'+':'')+v+(r.dataset.dxr==='b'?' %':r.dataset.dxr==='a'?'°':' giri'); } });
+document.addEventListener('change',e=>{ const r=e.target.closest&&e.target.closest('[data-dxr]'); if(!r) return; S.ecu=S.ecu||{}; const E=Object.assign({b:0,a:0,l:0},S.ecu[CAR.id]); E[r.dataset.dxr]=+r.value; S.ecu[CAR.id]=E; applyTuneLive(); drawDyno(); DYX.acc=null; dynoXRender(); });
+/* ---------- engine swap tab in the garage ---------- */
+function swapHTML(id){ const cur=(S.swap&&S.swap[id])||('car:'+id), own=S.engOwned||[], free=freeMoney(), gw=(S.gbw&&S.gbw[id])||0;
+  const keys=Object.keys(ENG_CAT).concat(Object.keys(BASE).filter(k=>k!==id).map(k=>'car:'+k));
+  let h=`<p class="gnote">Qualsiasi motore su qualsiasi auto. Il motore si compra una volta; ogni montaggio costa ${yenf(SWAP_LABOR)} di manodopera. Peso e baricentro cambiano la guida; i pezzi di Motore e Sovralimentazione si applicano al motore montato.</p>`;
+  h+=`<div class="gpart"><div class="gpt"><b>Montato ora</b><span>${engDef(cur)?engDef(cur).n:'Motore originale'}</span></div>${cur!=='car:'+id?`<div class="chips"><button type="button" class="chip2" data-sw="stock"><b>Rimonta l’originale</b><em>${free?'gratis':yen(SWAP_LABOR)}</em></button></div>`:''}</div>`;
+  h+='<div class="swlist">';
+  for(const k of keys){ const E=engDef(k); if(!E) continue; const pk=engPeak(E), has=own.includes(k), on=cur===k;
+    h+=`<div class="swcard${on?' on':''}"><div><b>${E.n}</b><span>${E.d}</span><em>${pk.cv} CV · ${pk.nm} N·m · ${E.lim} giri · ${E.ev?'elettrico':E.turbo?'turbo':E.snd.whine>1?'compressore':'aspirato'} · ${E.mass} kg${E.vtec?' · VTEC':''}</em></div>
+      <button type="button" class="btn${on?'':' pri'}" data-sw="${k}" ${on?'disabled':''}>${on?'Montato':has||free?'Monta · '+(free?'gratis':yen(SWAP_LABOR)):'Compra e monta · '+yen(E.price+SWAP_LABOR)}</button></div>`; }
+  h+='</div>';
+  h+=`<div class="sect">Cambio</div><p class="gnote">Usura del cambio: <b>${Math.round(gw*100)}%</b>${gw>0.5?' — gratta quando cambi':''}${gw>0.85?', a volte le marce non entrano':''}.</p>${gw>0.02?`<div class="btns"><button type="button" class="btn" data-sw="gbfix">Revisione del cambio · ${free?'gratis':yen(Math.round(30000+gw*180000))}</button></div>`:''}`;
+  return h; }
+document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-sw]'); if(!b) return; const id=CAR.id, k=b.dataset.sw, free=freeMoney();
+  if(k==='gbfix'){ const gw=(S.gbw&&S.gbw[id])||0, cost=Math.round(30000+gw*180000); if(!free&&!spend(cost)) return; S.gbw[id]=0; saveSettings(); toast('Cambio revisionato',free?'':yenf(cost)); renderGarageUI(); return; }
+  if(k==='stock'){ if(!free&&!spend(SWAP_LABOR)) return; S.swap=S.swap||{}; delete S.swap[id]; applyTuneLive(); toast('Motore originale rimontato',''); renderGarageUI(); return; }
+  const E=engDef(k); if(!E) return; S.engOwned=S.engOwned||[]; const has=S.engOwned.includes(k), cost=(has?0:E.price)+SWAP_LABOR;
+  if(!free&&!spend(cost)){ return; } if(!has) S.engOwned.push(k); S.swap=S.swap||{}; S.swap[id]=k; S.ecu&&delete S.ecu[id];
+  applyTuneLive(); const pk=engPeak(E); toast('Motore montato: '+E.n,pk.cv+' CV · '+(free?'gratis':yenf(cost))); renderGarageUI(); });
+/* ============================ REAL SHIFTING (wheel only): double clutch, heel-and-toe ============================ */
+const realShiftOn=()=>!!(S.realShift&&S.pad==='wheel'&&S.gearbox==='manual'&&S.clutchPedal&&S.wClutch>=0);
+const RS={pressed:false,g0:0,chain:0,blip:false,brk:false,hSel:null,hTried:false,grindT:0};
+function gbWear(){ S.gbw=S.gbw||{}; return S.gbw[CAR.id]||0; }
+function gbAdd(x){ S.gbw=S.gbw||{}; S.gbw[CAR.id]=Math.min(1,(S.gbw[CAR.id]||0)+x); }
+function grindSnd(){ if(!AC) return; try{ const t0=AC.currentTime, n=AC.sampleRate*0.35|0, buf=AC.createBuffer(1,n,AC.sampleRate), d=buf.getChannelData(0); for(let i=0;i<n;i++) d[i]=(Math.random()*2-1)*(0.5+0.5*Math.sin(i/9)); const s=AC.createBufferSource(); s.buffer=buf; const bp=AC.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=1700; bp.Q.value=3; const g=AC.createGain(); g.gain.value=0.5*(S.volume==null?1:S.volume); s.connect(bp); bp.connect(g); g.connect(AC.destination); s.start(t0); }catch(e){} }
+// called by shift(): with the realistic gearbox a gear goes in only with the clutch down
+function realShiftOk(g){ if(g===1) return true; const c=car;
+  if(input.clutch<0.6){ grindSnd(); gbAdd(0.01); if(RS.grindT<=0){ toast('Gratta!','Premi la frizione per cambiare'); RS.grindT=2; } return false; }
+  const w=gbWear(); if(w>0.5&&Math.random()<(w-0.5)*0.9){ grindSnd(); if(w>0.85&&Math.random()<0.5){ toast('La marcia non entra','Il cambio è consumato: revisione in Officina'); return false; } toast('Il cambio gratta','È consumato: revisione in Officina'); }
+  return true; }
+// H shifter: the lever position decides the gear
+function hShiftRead(btn){ if(!S.wH||S.gearbox!=='manual') return; let sel=null; for(const k in S.wH){ const i=S.wH[k]; if(i!=null&&i>=0&&btn(i)>0.5) sel=k; }
+  const want=sel==null?1:sel==='R'?0:(+sel)+1; if(want>CAR.gears.length-1) return;
+  if(sel!==RS.hSel){ RS.hSel=sel; RS.hTried=false; if(realShiftOn()&&car.gear!==want&&car.gear!==1){ car.gear=1; car.shiftT=0; } }
+  if(car.gear===want||car.shiftT>0) return;
+  if(!RS.hTried||(realShiftOn()&&input.clutch>0.6)){ RS.hTried=true; shift(want,true); } }
+function rsUpdate(dt){ if(RS.grindT>0) RS.grindT-=dt; if(car.kick>0) car.kick=Math.max(0,car.kick-dt); if(!realShiftOn()) { RS.pressed=false; return; }
+  const cl=input.clutch, c=car, u=Math.hypot(c.vx,c.vy);
+  if(cl>0.6&&!RS.pressed){ RS.pressed=true; RS.g0=(c.gear===1&&RS.chain)?RS.chain:c.gear; RS.brk=false; }
+  if(RS.pressed){ if(input.brake>0.3) RS.brk=true; }
+  if(c.gear===1&&cl<0.35&&input.gas>0.45&&RS.chain) RS.blip=true;
+  if(RS.pressed&&cl<0.25){ RS.pressed=false;
+    if(c.gear===1){ RS.chain=RS.g0>=2?RS.g0:RS.chain; return; }
+    const g0=RS.g0; RS.chain=0; const blip=RS.blip; RS.blip=false;
+    if(c.gear<2||g0<2||c.gear===g0||u<4) return;
+    const target=wheelRpm(), rpm=c.engW*60/TAU, mis=target-rpm, down=c.gear<g0;
+    if(down){
+      if(Math.abs(mis)<350){ const nm=blip?'Doppietta perfetta':(RS.brk?'Punta-tacco perfetto':'Scalata perfetta'); let bonus=''; if(race&&race.phase==='run'&&race.def&&race.def.type==='drift'){ race.score+=blip?400:250; bonus=' · +'+(blip?400:250)+' punti'; } toast(nm,'Giri allineati'+bonus); }
+      else if(mis>1500){ c.kick=0.35; gbAdd(Math.min(0.12,mis/25000)); toast('Scalata brusca','Le ruote motrici bloccano: dai un colpo di gas prima di lasciare la frizione');
+        if(target>CAR.limiter*1.08){ c.dmg.engine=Math.min(1,c.dmg.engine+0.06); toast('Fuorigiri!','Il motore è andato oltre il limitatore'); } }
+    } else if(Math.abs(mis)>2500) gbAdd(0.01); } }
+// H shifter detection wizard
+let HD=null;
+function hDetect(){ const el=document.getElementById('hDet'); if(!el) return; if(HD&&HD.t) clearInterval(HD.t); const steps=['1','2','3','4','5','6','R'];
+  HD={i:0,got:{},prev:{},t:null}; const say=()=>{ const k=steps[HD.i]; el.innerHTML=HD.i>=steps.length?'':`<div class="d"><b>${k==='R'?'Inserisci la retromarcia':'Inserisci la '+k+'ª'}</b> con la leva del cambio a H (frizione premuta), poi torna in folle.</div><div class="btns"><button type="button" class="btn" data-act="hskip">Salta</button><button type="button" class="btn" data-act="hstop">Annulla</button></div>`; };
+  const fin=()=>{ clearInterval(HD.t); S.wH=HD.got; saveSettings(); el.innerHTML=`<div class="d"><b>Cambio a H pronto.</b> ${Object.keys(HD.got).map(k=>k+': pulsante '+HD.got[k]).join(' · ')}</div>`; HD=null; };
+  HD.skip=()=>{ HD.i++; if(HD.i>=steps.length) fin(); else say(); }; HD.stop=()=>{ clearInterval(HD.t); HD=null; el.innerHTML=''; };
+  say(); HD.t=setInterval(()=>{ const pads=navigator.getGamepads?navigator.getGamepads():[]; for(const p of pads){ if(!p||!p.connected) continue; p.buttons.forEach((b,i)=>{ const k=p.index+':'+i, on=b.pressed||b.value>0.5;
+      if(on&&!HD.prev[k]&&i!==S.wUp&&i!==S.wDown&&!Object.values(HD.got).includes(i)){ HD.got[steps[HD.i]]=i; HD.i++; if(HD.i>=steps.length){ fin(); return; } say(); } HD.prev[k]=on; }); } },50); }
+document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-act="hdetect"],[data-act="hskip"],[data-act="hstop"]'); if(!b) return; const a=b.dataset.act; if(a==='hdetect') hDetect(); else if(HD){ if(a==='hskip') HD.skip(); else HD.stop(); } });
+/* ---------- per frame: engine knock with risky ECU, shifting ---------- */
+let knockT=0;
+function f16Update(dt){ rsUpdate(dt);
+  const r=CAR.ecuRisk||0; if(r>0.05&&!car.stalled){ const rpm=car.engW*60/TAU; if(rpm>CAR.redline*0.85&&car.thrUsed>0.8){ car.dmg.engine=Math.min(1,car.dmg.engine+r*r*0.006*dt); knockT-=dt; if(r>0.4&&knockT<=0){ knockT=25; toast('Battito in testa!','La centralina è tirata: il motore si sta rovinando'); } } } }
+{ const st=document.createElement('style'); st.textContent=`.dynocard{max-height:96vh;overflow:auto}#dynoX{padding:4px 18px 16px}.dxrow{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.dxacc{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}.dxacc>div{background:rgba(255,255,255,.05);border-radius:10px;padding:8px 12px}.dxacc span{display:block;font-size:12px;color:var(--mute)}.dxacc b{font-size:22px;color:#ffb30f;font-variant-numeric:tabular-nums}.dxacc em{display:block;font-style:normal;font-size:12px;color:var(--mute)}
+.dxrisk{display:flex;align-items:center;gap:10px;margin:8px 0}.dxrisk .bar{flex:1;height:8px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden}.dxrisk .bar i{display:block;height:100%}
+.dxlb{margin:4px 0 0 18px;padding:0;font-size:13.5px}.dxlb li{margin:2px 0}.lg.sav{background:#5fb3ff}
+.swlist{display:grid;gap:6px;margin:8px 0}.swcard{display:flex;gap:10px;align-items:center;background:rgba(255,255,255,.04);border-radius:10px;padding:8px 10px}.swcard.on{outline:1px solid #ffb30f}.swcard>div{flex:1;display:flex;flex-direction:column}.swcard span{font-size:12.5px;color:var(--mute)}.swcard em{font-style:normal;font-size:12px;color:#cfd6de}`; document.head.appendChild(st); }
+
 const TUNE=[
  {cat:'Motore',parts:[
   {k:'intake',n:'Aspirazione',opts:[{n:'Di serie'},{n:'Filtro sportivo',b:'Hayabusa Air',p:28000,e:'+3% coppia',tq:1.03},{n:'Airbox in carbonio',b:'Hayabusa Air',p:96000,e:'+6% coppia',tq:1.06}]},
@@ -2378,6 +2548,7 @@ function rebuildModel(id){
   const m=MODELS[id], b=BASE[id];
   for(const k in b) m[k]=JSON.parse(JSON.stringify(b[k]));
   if(id==='furgone') applyVanLoad();
+  try{ applySwap(m,id); }catch(e){ console.warn('swap',e); }
   const base=JSON.parse(JSON.stringify(m)); // after the load, before the parts
   let tq=1, rev=0, lag=0, sndLvl=0, alag=false;
   m.spoolRpm=1800; m.spool=0.45; m.wearMul=(id==='formula'?1.6:1); m.drop=0; m.camber=0; m.calLvl=0; m.wide=0; m.gripMul=1;
@@ -2395,11 +2566,11 @@ function rebuildModel(id){
   m.redline+=rev; m.limiter+=rev;
   if(m.turbo){ m.spool=0.45*(1+0.45*lag); m.spoolRpm=1800+500*lag; if(alag) m.boostDown=Math.max(m.boostDown,1.2); }
   const s=m.sound; s.vol*=1+0.15*sndLvl; s.lp[0]+=60*sndLvl; s.lp[2]+=250*sndLvl; s.noise+=0.05*sndLvl; s.pops=Math.max(s.pops,[0,0.25,0.6,1][sndLvl]); if(alag) s.pops=Math.max(s.pops,0.8);
-  for(const k in m.grip){ let g=m.grip[k]*(cmp?COMPOUND[cmp][k]:1); if(k==='asfalto'||k==='cordolo') g*=m.gripMul; m.grip[k]=Math.min(cmp==='ventosa'?2.4:1.75,g); }
+  m.cmp=cmp; for(const k in m.grip){ let g=m.grip[k]*(cmp?COMPOUND[cmp][k]:1); if(k==='asfalto'||k==='cordolo') g*=m.gripMul; m.grip[k]=Math.min(cmp==='ventosa'?2.4:1.75,g); }
   const cos=tuneOf(id).cos, kit=KITV[id];
   if(kit && cos.kit) { m.down+=0.04*cos.kit; }
   if(kit && cos.wing){ m.down+=[0,0.05,0.25,0.5][cos.wing]; m.aero+=[0,0.005,0.03,0.07][cos.wing]; m.downF=Math.max(0.3,m.downF-0.05*cos.wing); }
-  try{ j2Model(m,id); }catch(e){} try{ applySetup(m,id); }catch(e){ console.warn('assetto',e); }
+  try{ applyEcu(m,id); }catch(e){ console.warn('ecu',e); } try{ j2Model(m,id); }catch(e){} try{ applySetup(m,id); }catch(e){ console.warn('assetto',e); }
   return m;
 }
 function carStats(m){
@@ -2643,7 +2814,7 @@ function renderGarageUI(){
   let h=`<div class="ghead"><div><div class="jp">チューニング</div><h2>Kaze Tuning</h2><div class="gcar">${m.name}</div></div><div class="gbtns"><button class="btn" type="button" data-g="dyno">Banco prova</button><button class="btn pri" type="button" data-g="exit">Esci</button></div></div>`;
   h+=`<div class="gstats">${statBar('Potenza',st.cv,bs.cv,1000,st.cv+' CV')}${statBar('Coppia',st.nm,bs.nm,1000,st.nm+' N·m')}${statBar('Peso/potenza',st.pw,bs.pw,1500,(st.kg/Math.max(1,st.cv)).toFixed(2)+' kg/CV')}${statBar('Velocità max',st.vmax,bs.vmax,380,st.vmax+' km/h')}${statBar('Tenuta',st.grip,bs.grip,2,Math.round(st.grip*100)+'%')}${statBar('Frenata',st.brake,bs.brake,2,Math.round(st.brake*100)+'%')}</div>`;
   h+=`<p class="gnote">${free?'Trucco attivo: soldi infiniti e pezzi prototipo.':'Saldo <b>'+yenf(S.money)+'</b>. Ogni pezzo si paga una volta: poi lo monti e lo smonti gratis. La riverniciatura costa '+yenf(PAINT_YEN)+' e si paga all’uscita.'+(S.debt>0?' <b style="color:var(--red)">Hai '+yenf(S.debt)+' di multe non pagate: finché non le saldi il garage non vende niente.</b>':'')}</p>`;
-  const tabs=TUNE.map(c=>c.cat).concat(['Estetica','Interni','Officina','Assetto']);
+  const tabs=TUNE.map(c=>c.cat).concat(['Estetica','Interni','Officina','Assetto','Motori']);
   h+=`<div class="tabs gtabs" role="tablist">${tabs.map((t,i)=>`<button type="button" role="tab" aria-selected="${i===gTab}" data-gt="${i}">${t}</button>`).join('')}</div><div class="gbody">`;
   if(gTab<TUNE.length){
     for(const part of TUNE[gTab].parts){ if(part.k==='height'||part.k==='camber') continue;
@@ -2656,7 +2827,7 @@ function renderGarageUI(){
         h+=`<button type="button" class="chip2${o.cheat?' proto':''}" aria-pressed="${i===cur}" data-part="${part.k}" data-i="${i}"><b>${o.n}</b>${o.b?`<span>${o.b}</span>`:''}${i>0?`<em>${free?'gratis':partOwned(id,part.k,i)?'comprato':yen(Math.round(o.p*partDisc()))}</em>`:''}</button>`; }
       h+=`</div></div>`;
     }
-  } else if(gTab===TUNE.length) h+=cosmeticHTML(id); else if(gTab===TUNE.length+1) h+=interiorHTML(id); else if(gTab===TUNE.length+2) h+=workshopHTML(); else h+=suHTML('garage');
+  } else if(gTab===TUNE.length) h+=cosmeticHTML(id); else if(gTab===TUNE.length+1) h+=interiorHTML(id); else if(gTab===TUNE.length+2) h+=workshopHTML(); else if(gTab===TUNE.length+3) h+=suHTML('garage'); else h+=swapHTML(id);
   h+=`</div><div class="btns"><button class="btn" type="button" data-g="reset">Torna tutto di serie</button></div>`;
   $('#garagePanel').innerHTML=h; if(gTab===TUNE.length+3) setTimeout(suDrawGears,0);
 }
@@ -2708,7 +2879,7 @@ function garageInputUI(e){
 }
 // dyno: two charts sharing the rpm axis (power and torque are never drawn on a shared y axis)
 let dynoOpen=false;
-function openDyno(){ dynoOpen=true; $('#dyno').hidden=false; drawDyno(); }
+function openDyno(){ dynoOpen=true; $('#dyno').hidden=false; DYX.acc=null; drawDyno(); dynoXRender(); }
 function closeDyno(){ dynoOpen=false; $('#dyno').hidden=true; }
 function drawDyno(hoverX){
   const cv=$('#dynoCv'), x=cv.getContext('2d'), W=cv.width, H=cv.height;
@@ -2729,7 +2900,7 @@ function drawDyno(hoverX){
     const rs=rmax>12000?2000:1000; x.textAlign='center'; x.textBaseline='top';
     for(let r=0;r<=rmax;r+=rs){ x.fillText(String(r/1000),X(r),P.top+ph+6); }
     const line=(m,col,dash)=>{ x.strokeStyle=col; x.lineWidth=2; x.setLineDash(dash?[6,5]:[]); x.beginPath(); let first=true; for(let r=1000;r<=m.limiter;r+=100){ const v=P.f(m,r); first?x.moveTo(X(r),Y(v)):x.lineTo(X(r),Y(v)); first=false; } x.stroke(); x.setLineDash([]); };
-    line(stock,base,true); line(cur,acc,false);
+    line(stock,base,true); { const sv=dynoSaved(); if(sv){ sv.limiter=Math.min(sv.limiter,rmax); line(sv,'#5fb3ff',true); } } line(cur,acc,false);
     // peak label on the current curve only
     let pr=1000, pv=0; for(let r=1000;r<=cur.limiter;r+=100){ const v=P.f(cur,r); if(v>pv){pv=v;pr=r;} }
     x.fillStyle=acc; x.beginPath(); x.arc(X(pr),Y(pv),4,0,TAU); x.fill();
@@ -3212,7 +3383,7 @@ function updateEconomy(dt){
   econ.g+=(Math.min(3,Math.hypot(ax,ay)/G)-econ.g)*Math.min(1,dt*4);
   if(S.suspendT>0){ S.suspendT-=dt; if(S.suspendT<=0){ S.suspendT=0; license().points=10; saveSettings(); toast('Patente restituita','10 punti: guida con attenzione'); } }
   if(econ.prevT!=null && world.time<econ.prevT-12) newDay(); econ.prevT=world.time;
-  updateJob(dt); try{ j2Update(dt); }catch(e){ console.warn('j2',e); }
+  updateJob(dt); try{ j2Update(dt); }catch(e){ console.warn('j2',e); } try{ f16Update(dt); }catch(e){ console.warn('f16',e); }
   if(moneyFxT>0) moneyFxT-=dt;
   econ.saveT=(econ.saveT||0)+dt; if(econ.saveT>5){ econ.saveT=0; saveCarState(); saveLast(); saveSettings(); }
 }
@@ -6446,9 +6617,9 @@ function updateAudio(dt){
   au.o3.frequency.setTargetAtTime(f*P.mult[2],t,0.015);
   au.g1.gain.setTargetAtTime(P.g[0],t,0.05); au.g2.gain.setTargetAtTime(P.g[1],t,0.05); au.g3.gain.setTargetAtTime(P.g[2],t,0.05);
   const load=Math.max(c.thrUsed, c.revCut>0?0.3:0);
-  au.lp.frequency.setTargetAtTime(P.lp[0]+rpm*P.lp[1]+load*P.lp[2]-rough*400+lwOpen()*700,t,0.03);
+  au.lp.frequency.setTargetAtTime(P.lp[0]+rpm*P.lp[1]+load*P.lp[2]-rough*400+lwOpen()*700+(CAR.vtec&&rpm>CAR.vtec?1300:0),t,0.03);
   const rn=rpm/CAR.redline;
-  au.engGain.gain.setTargetAtTime(running?(0.10+load*0.22+rn*0.08)*P.vol*(S.extMusic?0.6:1):0,t,0.04);
+  au.engGain.gain.setTargetAtTime(running?(0.10+load*0.22+rn*0.08)*P.vol*(S.extMusic?0.6:1)*(CAR.vtec&&rpm>CAR.vtec?1.3:1):0,t,0.04);
   au.ng.gain.setTargetAtTime((P.noise*0.5+load*P.noise+rough*0.25),t,0.05);
   au.tb.frequency.setTargetAtTime(1800+c.boost*3800,t,0.05);
   au.tbg.gain.setTargetAtTime(c.boost*c.boost*P.turbo,t,0.05);
@@ -6601,7 +6772,7 @@ function readPads(acc){
       const ax=i=>p.axes[i]||0;
       const pedal=(i,nm)=>{ if(i<0||i>=p.axes.length) return 0; const k=p.index+'a'+i; const v=ax(i); if(!axisSeen[k]){ if(Math.abs(v)>0.02) axisSeen[k]=v; return 0; } const cal=S.wCal&&S.wCal[nm]; if(cal&&cal.i===i&&Math.abs(cal.peak-cal.rest)>0.2) return clamp((v-cal.rest)/(cal.peak-cal.rest)*1.04,0,1); return clamp(S.wInvert?(1-v)/2:(v+1)/2,0,1); };
       acc.steer+=ax(S.wSteer); acc.gas=Math.max(acc.gas,pedal(S.wGas,'gas')); acc.brake=Math.max(acc.brake,pedal(S.wBrake,'brake')); acc.clutch=Math.max(acc.clutch,pedal(S.wClutch,'clutch')); acc.analog=true;
-      if(press(S.wUp)) shiftUp(); if(press(S.wDown)) shiftDown();
+      if(press(S.wUp)) shiftUp(); if(press(S.wDown)) shiftDown(); try{ hShiftRead(b); }catch(e){}
     } else {
       let s=p.axes[0]||0; const a=Math.abs(s); s = a<0.08?0:Math.sign(s)*Math.pow((a-0.08)/0.92,1.4);
       acc.steer+=s; acc.gas=Math.max(acc.gas,b(7)); acc.brake=Math.max(acc.brake,b(6)); acc.hb=Math.max(acc.hb,b(0)); acc.clutch=Math.max(acc.clutch,b(4));
@@ -6659,13 +6830,14 @@ function pollInput(dt){
 function shift(g,quiet){
   const c=car, top=CAR.gears.length-1;
   if(g<0||g>top||g===c.gear||c.shiftT>0) return false;
+  if(realShiftOn()&&!realShiftOk(g)) return false;
   const u=c.vx*Math.cos(c.h)+c.vy*Math.sin(c.h);
   if(g===0 && u>2){ if(!quiet) toast('Retro bloccata','Fermati prima di inserirla'); return false; }
-  if(c.gear>=2 && g>=2 && g<c.gear){
+  if(!realShiftOn() && c.gear>=2 && g>=2 && g<c.gear){
     const after=wheelRpm()*CAR.gears[g]/CAR.gears[c.gear];
     if(after>CAR.limiter*1.2){ if(!quiet) toast('Scalata negata','Il motore andrebbe a '+Math.round(after/100)*100+' giri'); return false; }
   }
-  c.nextGear=g; c.shiftT=S.gearbox==='auto'?(CAR.id==='formula'?0.06:0.16):(CAR.id==='formula'?0.05:CAR.id==='rally'?0.08:0.12); c.locked=false; return true;
+  c.nextGear=g; c.shiftT=S.gearbox==='auto'?(CAR.id==='formula'?0.06:0.16):(CAR.id==='formula'?0.05:CAR.id==='rally'?0.08:0.12); c.locked=false; if(realShiftOn()) c.shiftT=0.03; return true;
 }
 function shiftUp(){ if(S.gearbox==='auto'){ if(car.gear===0) shift(2); return; } shift(car.gear+1); }
 function shiftDown(){ if(S.gearbox==='auto') return; shift(car.gear-1); }
@@ -7273,6 +7445,8 @@ function renderPane(){
     h+=optRow({k:'pad',t:'Tipo di controller',d:'Gamepad: grilletti per gas e freno. Volante: assi separati per sterzo e pedali.',type:'select',o:[['standard','Gamepad'],['wheel','Volante con pedali']]});
     if(S.pad==='wheel'){
       h+='<div class="btns"><button type="button" class="btn pri" data-act="wdetect">Rileva volante e pedali</button></div><div class="opt" id="wDet" style="display:block"><div class="d">Consigliato per Logitech G29, G920, Thrustmaster e altri: trova da solo gli assi e il verso di ogni pedale.</div></div>';
+      h+='<div class="btns"><button type="button" class="btn" data-act="hdetect">Rileva cambio a H</button></div><div class="opt" id="hDet" style="display:block">'+(S.wH?'<div class="d">Cambio a H configurato ('+Object.keys(S.wH).length+' marce).</div>':'<div class="d">Per il cambio a H del G29 (e simili): inserisci una marcia alla volta.</div>')+'</div>';
+      h+=optRow({k:'realShift',t:'Cambio realistico (doppietta e punta-tacco)',d:'Solo col volante, con Cambio manuale e Frizione manuale attivi. Le marce entrano solo con la frizione premuta; scalando devi dare un colpo di gas per allineare i giri (punta-tacco, doppietta): se sbagli le ruote bloccano e il cambio si consuma. Cambiate perfette = punti extra nel drift.',type:'toggle'});
       h+=optRow({k:'wSteer',t:'Asse sterzo',type:'num'});
       h+=optRow({k:'wGas',t:'Asse acceleratore',type:'num'});
       h+=optRow({k:'wBrake',t:'Asse freno',type:'num'});
