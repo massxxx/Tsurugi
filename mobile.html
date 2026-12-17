@@ -614,7 +614,7 @@ const ACTIONS = [['gas','Acceleratore'],['brake','Freno'],['left','Sterza a sini
 const DEFKEYS = {radio:['KeyX','',''],gas:['ArrowUp','KeyW','Mouse0'],brake:['ArrowDown','KeyS','Mouse2'],left:['ArrowLeft','KeyA',''],right:['ArrowRight','KeyD',''],hb:['Space','','Mouse1'],up:['KeyE','','WheelUp'],down:['KeyQ','','WheelDown'],clutch:['ShiftLeft','',''],cam:['KeyC','',''],reset:['KeyR','',''],range:['KeyL','',''],map:['KeyM','',''],garage:['KeyG','',''],repair:['KeyH','',''],exit:['KeyF','',''],phone:['KeyN','',''],tel:['KeyT','',''],indL:['KeyJ','',''],indR:['KeyK','',''],haz:['KeyI','',''],lights:['KeyB','',''],high:['KeyY','',''],fog:['KeyV','',''],wiper:['KeyU','',''],winD:['KeyO','',''],winP:['KeyP','','']};
 const DEF = {gearbox:'auto',clutchPedal:false,abs:true,tc:true,esc:true,steerAssist:true,steerSens:1,
   dmgBody:true,dmgMech:true,tireWear:true,fuel:true,quality:isTouch?'basso':'medio',units:'kmh',volume:0.7,radioVol:0.6,radioVoice:true,extMusic:false,spUrl:'',radioSt:{},
-  smoke:true,skids:true,car:'hayate',paint:{},vanLoad:false,mouseSteer:false,mouseSens:1,renderScale:'1',showFps:false,timeMode:'ciclo',hour:16.5,dayLen:'24',weather:'variabile',tune:{},cheatOk:false,cheats:{},traffic:'normale',peds:'normali',police:'normale',speedcams:true,license:{points:20,fines:[]},money:300000,debt:0,economy:'semplificata',owned:{},ownInit:false,suspendT:0,day:0,offToday:false,tSteer:'cursore',tGas:'pulsante',tBrake:'pulsante',tClutch:'cursore',freeMode:false,model3d:true,yukiOn:true,wp:null,navTrail:true,dynRes:true,qualDone:false,raceDiff:'normale',voice:true,
+  smoke:true,skids:true,car:'hayate',paint:{},vanLoad:false,mouseSteer:false,mouseSens:1,renderScale:'1',showFps:false,timeMode:'ciclo',hour:16.5,dayLen:'24',seasonLen:'7',weather:'variabile',tune:{},cheatOk:false,cheats:{},traffic:'normale',peds:'normali',police:'normale',speedcams:true,license:{points:20,fines:[]},money:300000,debt:0,economy:'semplificata',owned:{},ownInit:false,suspendT:0,day:0,offToday:false,tSteer:'cursore',tGas:'pulsante',tBrake:'pulsante',tClutch:'cursore',freeMode:false,model3d:true,yukiOn:true,wp:null,navTrail:true,dynRes:true,qualDone:false,raceDiff:'normale',voice:true,
   pad:'standard',wSteer:0,wGas:2,wBrake:3,wClutch:1,wInvert:true,wUp:4,wDown:5,keys:DEFKEYS};
 const S = loadSettings();
 function loadSettings(){
@@ -2216,9 +2216,9 @@ buildCity3D();
 /* ============================ TIME OF DAY & WEATHER ============================ */
 const WEATHERS={sereno:{cloud:0,rain:0,fog:0,snow:0,name:'Sereno'},nuvoloso:{cloud:0.75,rain:0,fog:0.1,snow:0,name:'Nuvoloso'},pioggia:{cloud:0.92,rain:1,fog:0.3,snow:0,name:'Pioggia'},nebbia:{cloud:0.55,rain:0,fog:1,snow:0,name:'Nebbia'},neve:{cloud:0.85,rain:0,fog:0.35,snow:1,name:'Neve'}};
 const world={time:16.5,cur:'sereno',timer:240,cloud:0,rain:0,fog:0,snow:0,wet:0,cover:0,day:1,night:0,sigT:0,crossT:0};
-function weatherKey(){ try{ const w=mpWeather(); if(w) return w; }catch(e){} return S.weather==='variabile'?world.cur:S.weather; }
+function weatherKey(){ { const fw=f17ForceW(); if(fw) return fw; } try{ const w=mpWeather(); if(w) return w; }catch(e){} return S.weather==='variabile'?world.cur:S.weather; }
 function snapWeather(){ const w=WEATHERS[weatherKey()]; world.cloud=w.cloud; world.rain=w.rain; world.fog=w.fog; world.snow=w.snow; world.wet=w.rain?1:0; world.cover=w.snow?1:0; }
-function pickWeather(){ const opts=[['sereno',35],['nuvoloso',25],['pioggia',20],['nebbia',10],['neve',10]]; let t=Math.random()*100; for(const [k,w] of opts){ if((t-=w)<=0) return k; } return 'sereno'; }
+function pickWeather(){ const opts=(S.weather==='variabile'&&f17WeatherOpts())||[['sereno',35],['nuvoloso',25],['pioggia',20],['nebbia',10],['neve',10]]; let t=Math.random()*100; for(const [k,w] of opts){ if((t-=w)<=0) return k; } return 'sereno'; }
 function updateWorld(dt){
   if(S.timeMode==='ciclo') world.time=(world.time+dt*24/((parseFloat(S.dayLen)||24)*60))%24;
   else world.time=S.hour;
@@ -2239,9 +2239,9 @@ function updateGrip(){
     else if(k==='erba'){ mu=lerp(mu,Math.min(mu,g.neve),s); }
     else if(k==='sterrato'||k==='fango'){ mu*=1-0.15*w; mu=lerp(mu,g.neve,s*0.8); }
     else if(k==='bagnato'){ mu=lerp(mu,g.neve,s*0.9); }
-    TIRE[k].mu = cheatOn('grip') ? Math.max(mu*1.6,1.6) : mu; }
+    TIRE[k].mu = cheatOn('grip') ? Math.max(mu*1.6,1.6) : mu*f17Grip(k); }
 }
-function surfName(k){ if((k==='asfalto'||k==='cordolo') && world.cover>0.5) return 'Asfalto innevato'; if(k==='asfalto' && world.wet>0.5) return 'Asfalto bagnato'; if(k==='sterrato' && world.wet>0.5) return 'Fango'; return SURF[k].name; }
+function surfName(k){ if((k==='asfalto'||k==='cordolo'||k==='bagnato')&&f17Ice()>0.3) return 'Ghiaccio'; if((k==='asfalto'||k==='cordolo') && world.cover>0.5) return 'Asfalto innevato'; if(k==='asfalto' && world.wet>0.5) return 'Asfalto bagnato'; if(k==='sterrato' && world.wet>0.5) return 'Fango'; return SURF[k].name; }
 const envMats=[]; let skyBase=null;
 function collectEnvMats(){ const set=new Set(); scene.traverse(o=>{ if(!o.material) return; (Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{ if(m.isMeshStandardMaterial){ if(m.userData.env0==null) m.userData.env0=m.envMapIntensity; set.add(m); } }); }); envMats.length=0; set.forEach(m=>envMats.push(m)); }
 // stars, rain, snow, headlights
@@ -2309,8 +2309,8 @@ function applyWorld(dt){
     const b=roadBase[k]; m.color.copy(b.c).multiplyScalar(1-0.38*world.wet).lerp(new THREE.Color(1,1,1),world.cover*0.85); m.roughness=lerp(lerp(b.r,0.12,world.wet),0.75,world.cover); }
   for(const m of ROADMATS){ if(m.userData.base==='asfalto'){ m.color.copy(MAT.asfalto.color); m.roughness=MAT.asfalto.roughness; } else if(m.userData.base==='sterrato'){ m.color.copy(MAT.sterrato.color); } }
   if(!roadBase.g){ roadBase.g=groundMat.color.clone(); roadBase.p=cityMats.park?cityMats.park.color.clone():null; roadBase.d=MAT.sterrato.color.clone(); }
-  groundMat.color.copy(roadBase.g).lerp(new THREE.Color(1.6,1.6,1.65),world.cover);
-  if(roadBase.p) cityMats.park.color.copy(roadBase.p).lerp(new THREE.Color(1.6,1.6,1.65),world.cover);
+  groundMat.color.copy(roadBase.g); if(F17){ groundMat.color.multiply(F17.gt); } groundMat.color.lerp(new THREE.Color(1.6,1.6,1.65),Math.max(world.cover,F17?F17.gw:0));
+  if(roadBase.p){ cityMats.park.color.copy(roadBase.p); if(F17) cityMats.park.color.multiply(F17.gt); cityMats.park.color.lerp(new THREE.Color(1.6,1.6,1.65),Math.max(world.cover,F17?F17.gw:0)); }
   MAT.sterrato.color.copy(roadBase.d).multiplyScalar(1-0.3*world.wet).lerp(new THREE.Color(1.5,1.5,1.55),world.cover*0.9);
   // headlights
   const hl=clamp(Math.max(N,world.fog*0.7,world.rain*0.5,cl*0.3*N),0,1);
@@ -2850,7 +2850,7 @@ function cosmeticHTML(id){
     h+=`<div class="gpart"><div class="gpt"><b>Kit carrozzeria</b><span>Il widebody allarga i parafanghi; i kit aggiungono un po’ di deportanza</span></div>${chips('kit',COSMETIC_DEF.kit,cos.kit||0)}</div>`;
     h+=`<div class="gpart"><div class="gpt"><b>Alettone</b><span>Le ali più grandi schiacciano l’auto a terra ma frenano in rettilineo</span></div>${chips('wing',COSMETIC_DEF.wing,cos.wing||0)}</div>`;
     h+=`<div class="gpart"><div class="gpt"><b>Vetri oscurati</b><span></span></div>${chips('tint',COSMETIC_DEF.tint,cos.tint||0)}</div>`;
-    h+=`<div class="gpart"><div class="gpt"><b>Livrea</b><span>Strisce laterali e numero di gara sulle portiere</span></div>${chips('livery',COSMETIC_DEF.livery,cos.livery||0)}<div class="chips"><label class="numpick">Numero <input type="number" id="gNum" min="0" max="99" value="${cos.number!=null?cos.number:8}"></label></div></div>`;
+    h+=`<div class="gpart"><div class="gpt"><b>Livrea</b><span>Strisce laterali e numero di gara sulle portiere</span></div>${chips('livery',f17Liv(),cos.livery||0)}<div class="chips"><label class="numpick">Numero <input type="number" id="gNum" min="0" max="99" value="${cos.number!=null?cos.number:8}"></label></div></div>`;
   } else h+=`<p class="gnote">Sulla monoposto non si montano kit, alettoni, vetri oscurati o livree: restano vernice e cerchi.</p>`;
   return h;
 }
@@ -3319,7 +3319,7 @@ const inAk=p=>p.x>AKA.x0-60&&p.x<AKA.x1+20&&p.y>AKA.y0-20&&p.y<AKA.y1+20;
 function akCurbSpot(from,minD){ const A=AKA;
   for(let k=0;k<200;k++){ const vert=Math.random()<0.5, L=vert?A.NS:A.EW, i=Math.floor(Math.random()*L.length), [c,w]=L[i], side=Math.random()<0.5?1:-1, off=side*(w/2-1.1);
     const a=vert?A.y0+12+Math.random()*(A.y1-A.y0-20):A.x0+8+Math.random()*(A.x1-A.x0-16), x=vert?c+off:a, y=vert?a:c+off;
-    if((vert?A.EW:A.NS).some(([c2,w2])=>Math.abs((vert?y:x)-c2)<w2/2+5)) continue; if(!vert&&x>A.river.x0-3&&x<A.river.x1+3) continue; if(areaSolidAt(x,y)) continue;
+    if((vert?A.EW:A.NS).some(([c2,w2])=>Math.abs((vert?y:x)-c2)<w2/2+5)) continue; if(!vert&&x>A.river.x0-3&&x<A.river.x1+3) continue; if(areaSolidAt(x,y)||f17InZone(x,y,3)) continue;
     if(from&&minD&&Math.hypot(x-from.x,y-from.y)<minD) continue;
     return {x,y,h:vert?(side>0?Math.PI:0):(side>0?-Math.PI/2:Math.PI/2),addr:'Akatsuki, '+(vert?AK_NAMES.ns:AK_NAMES.ew)[i]+' '+(1+Math.floor(Math.random()*40))}; }
   return null; }
@@ -3368,7 +3368,7 @@ function jobLine(){ if(!job) return null; { const l=j2Line(); if(l) return l; } 
   return ['Taxi · cliente a bordo','Destinazione '+t.addr+' · '+dist+' m · comfort '+Math.round(job.comfort)+'%']; }
 
 /* ---------- interactions at the places ---------- */
-function interaction(){ { const ji=j2Interaction(); if(ji) return ji; } if(onFoot) return lifeInteraction(); if(Math.hypot(car.vx,car.vy)>=3) return null;
+function interaction(){ { const fi=f17Interaction(); if(fi) return fi; } { const ji=j2Interaction(); if(ji) return ji; } if(onFoot) return lifeInteraction(); if(Math.hypot(car.vx,car.vy)>=3) return null;
   if(inZone(PORT.crane) && (!job||(job.type==='container'&&job.phase==='carica'))) return {t:'Carica il container',fn:loadContainer};
   if(inGarageZone()) return {t:'Entra nel garage',fn:openGarage};
   if(inZone(GASZ)||inZone(AKZ.gas)){ const c=fuelCost(); if(c>=50) return {t:'Fai il pieno · '+(freeMoney()?'gratis':yenf(c)),fn:refuel}; }
@@ -3383,7 +3383,7 @@ function updateEconomy(dt){
   econ.g+=(Math.min(3,Math.hypot(ax,ay)/G)-econ.g)*Math.min(1,dt*4);
   if(S.suspendT>0){ S.suspendT-=dt; if(S.suspendT<=0){ S.suspendT=0; license().points=10; saveSettings(); toast('Patente restituita','10 punti: guida con attenzione'); } }
   if(econ.prevT!=null && world.time<econ.prevT-12) newDay(); econ.prevT=world.time;
-  updateJob(dt); try{ j2Update(dt); }catch(e){ console.warn('j2',e); } try{ f16Update(dt); }catch(e){ console.warn('f16',e); }
+  updateJob(dt); try{ j2Update(dt); }catch(e){ console.warn('j2',e); } try{ f16Update(dt); }catch(e){ console.warn('f16',e); } try{ f17Update(dt); }catch(e){ console.warn('f17',e); }
   if(moneyFxT>0) moneyFxT-=dt;
   econ.saveT=(econ.saveT||0)+dt; if(econ.saveT>5){ econ.saveT=0; saveCarState(); saveLast(); saveSettings(); }
 }
@@ -3569,7 +3569,7 @@ function renderWaypoint(tn){ const chip=$('#wpChip'); const w=started?S.wp:null;
 function navFor(){ const w=S.wp; NAV.for=w; if(!w) return; const r=navSolve(w.x,w.y); NAV.offRoad=r.off>12; return r; }
 function mapMarks(){ const m=[]; if(GASZ) m.push({x:GASZ.x,y:GASZ.y,c:'#3fa3ff',l:'B'}); m.push({x:AKZ.gas.x,y:AKZ.gas.y,c:'#3fa3ff',l:'B'},{x:(AKZ.garage.zone.x0+AKZ.garage.zone.x1)/2,y:AKZ.garage.zone.y1,c:'#f08c3a',l:'G'}); if(DEPOT) m.push({x:DEPOT.x,y:DEPOT.y,c:'#46c98b',l:'D'}); if(GZ) m.push({x:(GZ.zone.x0+GZ.zone.x1)/2,y:(GZ.zone.y0+GZ.zone.y1)/2,c:'#f08c3a',l:'G'});
   if(job&&job.type==='corriere'&&job.phase==='consegna') for(const p of job.parcels) if(!p.done) m.push({x:p.x,y:p.y,c:'#ffb30f',l:'',small:true});
-  lifeMarks(m); try{ j2Marks(m); }catch(e){} raceMarks(m); stationMarks(m); const t=jobTarget(); if(t) m.push({x:t.x,y:t.y,c:'#ffb30f',l:'',main:true}); if(S.wp) m.push({x:S.wp.x,y:S.wp.y,c:'#e04cff',l:'P',wp:true}); return m; }
+  lifeMarks(m); try{ j2Marks(m); }catch(e){} try{ f17Marks(m); }catch(e){} raceMarks(m); stationMarks(m); const t=jobTarget(); if(t) m.push({x:t.x,y:t.y,c:'#ffb30f',l:'',main:true}); if(S.wp) m.push({x:S.wp.x,y:S.wp.y,c:'#e04cff',l:'P',wp:true}); return m; }
 function drawMarks(x,toPx,big){ try{ mpMarks(x,toPx,big); }catch(e){} for(const k of mapMarks()){ let [px,py]=toPx(k.x,k.y); let edge=false;
     if(!big){ const cx=150,cy=150, dx=px-cx, dy=py-cy, lim=140; const s=Math.max(Math.abs(dx),Math.abs(dy))/lim; if(s>1){ if(!k.main&&!k.wp) continue; px=cx+dx/s; py=cy+dy/s; edge=true; } }
     const r=big?(k.l?13:k.main?11:7):(k.l?11:k.main?10:6);
@@ -4081,6 +4081,7 @@ function annunciHTML(){ const s=j2S(), W=s.work, n=nowAbs(); let h='<div class="
     h+=`<p>${op?'<b>Puoi iniziare il turno ora</b> · '+J.where:ns?'Prossimo turno: '+WDAY[wday(ns.d)]+' alle '+clock(ns.st%24):''}</p><p>Richiami ${W.strikes||0}/3 · in busta paga ${yenf(s.wk.owed)} (arriva la domenica notte)</p>`;
     if(strictMode()!=='spenta'){ h+='<p class="mut">Agenda: '; let k=0, t=n; const seen=[]; for(let d=Math.floor(n/24);d<Math.floor(n/24)+8&&k<5;d++){ const sh=shiftAt(W,d); if(sh&&sh.en>n&&sh.st>=W.since-0.01&&!(W.done&&W.done[sh.st])){ seen.push(WD3[wday(d)]+' '+clock(sh.st%24)); k++; } } h+=seen.join(' · ')+'</p>'; }
     h+=`<button type="button" class="btn" data-j2="quit">Licenziati</button></div>`; }
+  h+=f17AnnHTML();
   h+='<p class="mut">Lavori con orari'+(W?' (uno alla volta)':'')+'</p>';
   for(const id in WJ){ const J=WJ[id]; if(W&&W.id===id) continue; const ok=reqOk(J);
     h+=`<div class="tel-card"><p><b>${J.ic} ${J.n}</b> · ${yenf(J.pay)} a turno</p><p class="mut">${J.d} ${J.days.map(d=>WD3[d]).join(' ')}${J.req?' · '+reqText(J):''}</p>`+(W?'':J.slots.map((sl,i)=>`<button type="button" class="btn" data-j2hire="${id}:${i}" ${ok?'':'disabled'}>${sl[2]}</button>`).join(' '))+'</div>'; }
@@ -4360,6 +4361,7 @@ function startRace(id,bet){
   const def=RACES.find(r=>r.id===id); if(!def) return;
   if(race){ toast('Sei già in gara',''); return; }
   if(def.type==='clandestina'){ if(!isNight()){ toast('Solo di notte','Torna tra le 21:00 e le 5:00, o dormi a casa fino a sera'); return; } }
+  if(def.avail){ const why=def.avail(); if(why){ toast(def.name,why); return; } }
   if(def.fee && shopBlocked()) return;
   const cost=def.fee+(bet||0); if(cost>0 && !spend(cost)) return;
   if(job){ endJob(); toast('Lavoro sospeso','Sei passato alla gara'); }
@@ -4490,7 +4492,7 @@ function raceListHTML(flag){ const list=RACES.filter(r=>!flag||r.flag===flag);
   if(race) h+=`<div class="btns"><button class="btn" type="button" data-race="quit">Abbandona la gara in corso</button></div>`;
   h+='<div class="jobs">'+list.map(r=>{ const rb=(S.raceBest||{})[r.id+':'+CAR.id]; const recTxt=rb==null?'nessun record':r.type==='drift'?'record '+rb+' punti':'record '+fmt(rb);
     const btns=r.bets?r.bets.map(b=>`<button class="btn" type="button" data-start="${r.id}" data-bet="${b}">Punta ${yenf(b)}</button>`).join(''):`<button class="btn pri" type="button" data-start="${r.id}">Partecipa${r.fee?' · '+yenf(r.fee):''}</button>`;
-    return `<div class="jobcard"><div><div class="t">${r.name}</div><div class="d">${r.desc} Premi: ${r.prize.map(yenf).join(' / ')}. Con la ${CAR.name}: ${recTxt}.${r.type==='clandestina'&&!isNight()?' <b>Ora è giorno.</b>':''}</div></div><div class="btns" style="flex-direction:column">${btns}</div></div>`; }).join('')+'</div>';
+    return `<div class="jobcard"><div><div class="t">${r.name}</div><div class="d">${r.desc} Premi: ${r.prize.map(yenf).join(' / ')}. Con la ${CAR.name}: ${recTxt}.${r.type==='clandestina'&&!isNight()?' <b>Ora è giorno.</b>':''}${r.avail&&r.avail()?' <b>'+r.avail()+'.</b>':''}</div></div><div class="btns" style="flex-direction:column">${btns}</div></div>`; }).join('')+'</div>';
   return h; }
 function raceFlagHere(){ const p=onFoot?player:car; for(const k in FLAGS){ const f=FLAGS[k]; if(Math.hypot(p.x-f.x,p.y-f.y)<f.r) return k; } return null; }
 function raceMarks(m){ for(const k in FLAGS){ const f=FLAGS[k]; m.push({x:f.x,y:f.y,c:k==='notte'?'#7a3fb0':'#eef1f4',l:'F'}); } }
@@ -4862,6 +4864,286 @@ RACES.push(
   {id:'aknight',type:'clandestina',name:'Lanterne di Akatsuki',desc:'Solo di notte, nei vicoli tra i templi contro 2 avversari. Puntata doppia se vinci.',fee:0,bets:[20000,50000,100000],prize:[25000],opp:2,flag:'akatsuki',legal:false,nodes:AK_NIGHT_NODES},
   {id:'akdrift',type:'drift',name:'Drift del castello',desc:'In discesa dal castello: punti per angolo, velocità e durata delle derapate nei tornanti. Bronzo 1.500, argento 3.000, oro 5.500 punti.',fee:3000,medals:[1500,3000,5500],prize:[15000,30000,50000],flag:'akcastle',legal:true,route:'cast',dir:-1});
 CHARS.sora={name:'Sora Kagami',role:'regina dei vicoli di Akatsuki',skin:'#f0cfae',hair:'#3a1e14',top:'#6b2a4a',hat:'lunghi',col:'#d9648f'};
+/* ============================ FASE 17: stagioni e matsuri ============================ */
+var F17=null;
+const SEAS=[{k:'primavera',n:'Primavera'},{k:'estate',n:'Estate'},{k:'autunno',n:'Autunno'},{k:'inverno',n:'Inverno'}];
+function f17Len(){ const v=+(S.seasonLen||'7'); return isNaN(v)?7:Math.max(1,v); }
+function f17Info(){ const v=S.seasonLen||'7', day=S.day||0, fx=SEAS.findIndex(s=>s.k===v), L=f17Len(), d=day%L, p=clamp((d+world.time/24)/L,0,1);
+  const i=fx>=0?fx:Math.floor(day/L)%4; return {i,k:SEAS[i].k,n:SEAS[i].n,d,L,p,fixed:fx>=0}; }
+function f17SeasonName(){ try{ const I=f17Info(); return I.n+(I.fixed?'':' '+(I.d+1)+'/'+I.L); }catch(e){ return ''; } }
+// what the season does today
+function f17Bloom(I){ return I.k==='primavera'?sstep(0,0.12,I.p)*(1-sstep(0.55,0.78,I.p)):0; }
+function f17Autumn(I){ return I.k==='autunno'?sstep(0,0.3,I.p)*(1-0.45*sstep(0.85,1,I.p)):0; }
+function f17Bare(I){ return I.k==='inverno'?sstep(0,0.1,I.p)*(1-sstep(0.9,1,I.p)):0; }
+function f17RoofSnow(I){ return I.k==='inverno'?0.8*sstep(0,0.15,I.p)*(1-sstep(0.85,1,I.p)):0; }
+function f17Tsuyu(I){ return I.k==='estate'&&I.p<0.35; }
+function f17MatsuriDay(I){ I=I||f17Info(); return I.k==='estate'&&I.d===Math.min(I.L-1,Math.floor(I.L*0.6)); }
+function f17MatsuriNow(){ return f17MatsuriDay()&&world.time>=17&&world.time<24; }
+function f17Hanami(I){ I=I||f17Info(); return I.k==='primavera'&&I.p>0.1&&I.p<0.65; }
+function f17DateTxt(){ try{ const I=f17Info(); let e=''; if(f17MatsuriDay(I)) e=world.time<17?' · 🏮 stasera matsuri':world.time<24?' · 🏮 matsuri':''; else if(f17Hanami(I)) e=' · 🌸 hanami'; else if(f17Tsuyu(I)) e=' · ☔ tsuyu'; else if(I.k==='autunno') e=' · 🍁 kōyō';
+  return f17SeasonName()+e; }catch(e){ return ''; } }
+// seasonal weather
+function f17WeatherOpts(){ try{ const I=f17Info();
+  if(f17MatsuriDay(I)) return [['sereno',60],['nuvoloso',30],['pioggia',8],['nebbia',2]];
+  if(I.k==='primavera') return [['sereno',40],['nuvoloso',27],['pioggia',20],['nebbia',13]];
+  if(I.k==='estate') return f17Tsuyu(I)?[['sereno',12],['nuvoloso',30],['pioggia',53],['nebbia',5]]:[['sereno',58],['nuvoloso',24],['pioggia',14],['nebbia',4]];
+  if(I.k==='autunno') return [['sereno',42],['nuvoloso',25],['pioggia',16],['nebbia',14],['neve',3]];
+  return [['sereno',28],['nuvoloso',25],['pioggia',5],['nebbia',10],['neve',32]]; }catch(e){ return null; } }
+function f17ForceW(){ try{ if(race&&race.def&&race.def.id==='yuki') return 'neve'; }catch(e){} return null; }
+function f17Temp(){ const I=f17Info(), p=I.p;
+  const base=[12+p*8,26+3*Math.sin(p*Math.PI),19-p*11,3-3*Math.sin(p*Math.PI)][I.i];
+  const off={sereno:1.5,nuvoloso:0,pioggia:-3,nebbia:-2,neve:-4}[weatherKey()]||0;
+  return base+off+4.5*Math.sin((world.time-9)/24*TAU); }
+// grip: cold tyres and black ice when it is wet or snowy below about one degree
+function f17Grip(k){ if(!F17||!(k==='asfalto'||k==='cordolo'||k==='bagnato')) return 1; const t=F17.temp; let m=1;
+  if(t<6) m*=1-0.04*clamp((6-t)/8,0,1); if(F17.ice>0) m*=1-0.42*F17.ice; return m; }
+function f17Ice(){ return F17?F17.ice:0; }
+
+/* ---------- landscape ---------- */
+const F17C={pink:C(0xf6b3c9),pink2:C(0xffd6e2),fresh:C(0x7fb85a),warm:[C(0xc8321e),C(0xe0661c),C(0xe8a21e),C(0xa82a2a)],bare:C(0x5e5048),snow:C(0xf2f5f8)};
+function f17Hash(i,s){ const x=Math.sin(i*127.1+s*311.7)*43758.5453; return x-Math.floor(x); }
+function f17Patch(m){ if(!m||m.userData.f17p||!m.isMeshStandardMaterial||m.transparent) return; m.userData.f17p=1; const prev=m.onBeforeCompile;
+  m.onBeforeCompile=function(sh,r){ if(prev) prev.call(this,sh,r); sh.uniforms.uSnow17=F17.snowU;
+    sh.vertexShader=sh.vertexShader.replace('void main() {','varying vec3 vWN17;\nvoid main() {').replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\n vec3 wn17=mat3(modelMatrix)*objectNormal;\n#ifdef USE_INSTANCING\n wn17=mat3(modelMatrix)*mat3(instanceMatrix)*objectNormal;\n#endif\n vWN17=wn17;');
+    sh.fragmentShader=sh.fragmentShader.replace('void main() {','uniform float uSnow17;\nvarying vec3 vWN17;\nvoid main() {').replace('#include <color_fragment>','#include <color_fragment>\n { float s17=smoothstep(0.6,0.9,normalize(vWN17).y)*uSnow17; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.93,0.95,0.98),s17); }'); };
+  const pk=m.customProgramCacheKey; m.customProgramCacheKey=function(){ return (pk?pk.call(this):'')+'|f17'; }; m.needsUpdate=true; }
+function f17InitWorld(){
+  // materials that already whiten on their own (roads, ground) and flat ground meshes stay as they are
+  const skip=new Set([groundMat,cityMats.lot,cityMats.walk,cityMats.park].filter(Boolean)); for(const k in MAT) skip.add(MAT[k]); for(const m of ROADMATS) skip.add(m);
+  try{ for(const m of pedMesh||[]) skip.add(m.material); }catch(e){}
+  const flat=new Set(), cand=new Set(), bb=new THREE.Box3();
+  scene.traverse(o=>{ if(!o.isMesh||o.isSkinnedMesh) return; let p=o; while(p){ if(p===carGroup) return; p=p.parent; } const mats=Array.isArray(o.material)?o.material:[o.material];
+    if(!o.isInstancedMesh&&o.geometry){ if(!o.geometry.boundingBox) o.geometry.computeBoundingBox(); bb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); if(bb.max.y-bb.min.y<0.6&&bb.max.y<1.2){ mats.forEach(m=>flat.add(m)); return; } }
+    mats.forEach(m=>cand.add(m)); });
+  const green=m=>m&&m.color&&m.color.g>m.color.r*1.1&&m.color.g>m.color.b*1.1;
+  let n=0; for(const m of cand) if(m&&!skip.has(m)&&(!flat.has(m)||green(m))){ f17Patch(m); n++; }
+  for(const m of flat) if(m&&!skip.has(m)&&!cand.has(m)&&green(m)){ f17Patch(m); n++; }
+  // trees: one colour per instance, kept from the original so the seasons can tint it
+  const tc={cone:[C(0x2f4a33).getHex(),C(0x2f4a2c).getHex()],crown:[C(0x3f6b3a).getHex()]}, c=new THREE.Color();
+  scene.traverse(o=>{ if(!o.isInstancedMesh||!o.material||!o.material.color) return; const hx=o.material.color.getHex(); const kind=tc.cone.includes(hx)?'cone':tc.crown.includes(hx)?'crown':null; if(!kind) return;
+    const N=o.instanceMatrix.count, base=new Float32Array(N*3), mc=o.material.color.clone();
+    for(let i=0;i<N;i++){ if(o.instanceColor) c.fromArray(o.instanceColor.array,i*3); else c.setRGB(1,1,1); c.multiply(mc); c.toArray(base,i*3); }
+    if(!o.instanceColor) o.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(N*3),3);
+    o.material.color.setRGB(1,1,1); o.material.needsUpdate=true;
+    const pos=[], m4=new THREE.Matrix4(), v=new THREE.Vector3(); for(let i=0;i<o.count;i+=Math.max(1,Math.floor(o.count/160))){ o.getMatrixAt(i,m4); v.setFromMatrixPosition(m4).applyMatrix4(o.matrixWorld); pos.push([v.x,-v.z,i]); }
+    F17.trees.push({o,kind,base,N,seed:F17.trees.length+1,pos}); });
+  // cherry trees baked into the town's detail meshes: find their pink vertices once
+  F17.vc=[]; scene.traverse(o=>{ if(!o.isMesh||!o.geometry||!o.geometry.attributes.color||!o.material||!o.material.vertexColors) return; const A=o.geometry.attributes.color, a=A.array, idx=[];
+    for(let i=0;i<A.count;i++){ const r=a[i*3],g=a[i*3+1],b=a[i*3+2]; if(r>0.7&&g/r>0.4&&g/r<0.8&&b/r>0.55&&b/r<0.92&&b>g) idx.push(i); }
+    if(idx.length){ const orig=new Float32Array(idx.length*3); idx.forEach((v,k)=>{ orig[k*3]=a[v*3]; orig[k*3+1]=a[v*3+1]; orig[k*3+2]=a[v*3+2]; }); F17.vc.push({A,idx,orig}); } });
+  F17.patched=n; }
+function f17TreeColors(){ const I=F17.I, bl=f17Bloom(I), au=f17Autumn(I), ba=f17Bare(I), sn=Math.max(world.cover,f17RoofSnow(I)*0.7), c=new THREE.Color();
+  for(const t of F17.trees){ const a=t.o.instanceColor.array, b=t.base, crown=t.kind==='crown';
+    for(let i=0;i<t.N;i++){ c.setRGB(b[i*3],b[i*3+1],b[i*3+2]); const h=f17Hash(i,t.seed);
+      if(bl>0){ if(crown?h<0.78:h<0.16) c.lerp(h<0.08?F17C.pink2:F17C.pink,bl*(crown?1:0.92)); else c.lerp(F17C.fresh,0.3*bl); }
+      if(au>0){ if(crown||h<0.42) c.lerp(F17C.warm[Math.floor(f17Hash(i,t.seed+7)*4)],au*(crown?1:0.88)); }
+      if(ba>0&&crown) c.lerp(F17C.bare,ba*0.9);
+      if(sn>0) c.lerp(F17C.snow,sn*(crown?0.5:0.42));
+      c.toArray(a,i*3); }
+    t.o.instanceColor.needsUpdate=true; }
+  // town sakura: pink in spring, green in summer, red in autumn, bare and snowy in winter
+  const sp=I.k==='primavera'?Math.max(bl,0.25):0, G=[C(0x5f8f45),C(0x4f7f3c),C(0x6f9a4e)], W=[C(0xc8321e),C(0xe0661c),C(0xd8901e)], o=new THREE.Color();
+  for(const V of F17.vc||[]){ const a=V.A.array; V.idx.forEach((v,k)=>{ o.fromArray(V.orig,k*3); const g=f17Hash(k>>4,33);
+      if(I.k==='primavera') c.copy(G[k%3]).lerp(o,sp); else if(I.k==='estate') c.copy(G[Math.floor(g*3)]); else if(I.k==='autunno') c.copy(G[1]).lerp(W[Math.floor(g*3)],0.35+0.65*au); else c.copy(F17C.bare).lerp(G[1],1-ba);
+      if(sn>0) c.lerp(F17C.snow,sn*0.5); c.toArray(a,v*3); }); V.A.needsUpdate=true; } }
+function f17GroundTint(I){ const t=F17.gt, au=f17Autumn(I);
+  if(I.k==='primavera') t.setRGB(0.96,1.07,0.93); else if(I.k==='estate') t.setRGB(1.04,1.02,0.88); else if(I.k==='autunno') t.setRGB(1+0.14*au,1-0.05*au,1-0.26*au); else t.setRGB(0.93,0.92,0.9);
+  F17.gw=I.k==='inverno'?0.1+0.62*f17RoofSnow(I):0; }
+
+/* ---------- clothes ---------- */
+const F17P={inverno:[0x2b2f3a,0x3a2a24,0x8a6a48,0x5a1f2a,0x1f2a3a,0x444a50,0x6a6e72],estate:[0xf2f2ee,0x9cc8e8,0xf0d070,0xe89a9a,0xa8d8b0,0xffffff,0x6fa8dc],yukata:[0x1f2f6a,0xc03040,0xe88aa8,0x2a6a8a,0xf0e6d8,0x6a3a8a,0x2a2a3a]};
+function f17PedColors(){ const pm=pedMesh&&pedMesh[0]; if(!pm||!PEDS.length) return; const I=F17.I, mat=F17.mOn, c=new THREE.Color();
+  PEDS.forEach((p,i)=>{ const b=p.b, ak=b&&b.x0>=AKA.x0-1&&b.x1<=AKA.x1+1&&b.y0>=AKA.y0-1&&b.y1<=AKA.y1+1, h=f17Hash(i,3);
+    let pal=null; if(mat&&ak&&h<0.7) pal=F17P.yukata; else if(I.k==='inverno') pal=F17P.inverno; else if(I.k==='estate'&&h<0.75) pal=F17P.estate;
+    if(pal) c.set(pal[Math.floor(f17Hash(i,9)*pal.length)]).convertSRGBToLinear(); else c.copy(p.col);
+    if(i<pm.count) pm.setColorAt(i,c); });
+  if(pm.instanceColor) pm.instanceColor.needsUpdate=true; F17.pedRef=pm; }
+function f17Makoto(){ const I=ch3('makoto'); const want=F17.I.k==='inverno'?2:F17.I.k==='autunno'&&F17.temp<14?1:0;
+  if(!I||!I.bones.head||!I.bones.neck){ return; }
+  if(F17.mk&&F17.mk.I!==I){ F17.mk=null; }
+  if(!F17.mk){ if(!I.root.parent) return; I.root.updateMatrixWorld(true);
+    const mk={I,hat:new THREE.Group(),scarf:new THREE.Group()}; const wool=new THREE.MeshStandardMaterial({color:C(0xa8323a),roughness:1}), wool2=new THREE.MeshStandardMaterial({color:C(0x3c4a63),roughness:1}), white=new THREE.MeshStandardMaterial({color:C(0xeeeae2),roughness:1});
+    const H=I.H/1.75, hb=I.bones.head, nb=I.bones.neck, wp=new THREE.Vector3(), ws=new THREE.Vector3(), q=new THREE.Quaternion(), qr=new THREE.Quaternion();
+    const cap=new THREE.Mesh(new THREE.SphereGeometry(0.138*H,16,8,0,TAU,0,Math.PI*0.56).scale(1,1.22,1.05),wool); cap.castShadow=true; mk.hat.add(cap);
+    const rim=new THREE.Mesh(new THREE.TorusGeometry(0.133*H,0.026*H,6,18),wool); rim.rotation.x=Math.PI/2; rim.position.y=0.005*H; mk.hat.add(rim);
+    const pom=new THREE.Mesh(new THREE.SphereGeometry(0.035*H,8,6),white); pom.position.y=0.17*H; mk.hat.add(pom);
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(0.072*H,0.032*H,6,16),wool2); ring.rotation.x=Math.PI/2; mk.scarf.add(ring);
+    const tail=new THREE.Mesh(new THREE.BoxGeometry(0.07*H,0.26*H,0.025*H),wool2); tail.position.set(0.03*H,-0.12*H,0.07*H); tail.rotation.z=0.12; mk.scarf.add(tail);
+    const put=(g,bone,up,fw)=>{ bone.getWorldPosition(wp); I.root.getWorldQuaternion(qr); const f=new THREE.Vector3(1,0,0).applyQuaternion(qr); f.y=0; f.normalize();
+      wp.y+=up; wp.addScaledVector(f,fw); bone.getWorldScale(ws); bone.getWorldQuaternion(q); bone.add(g); g.position.copy(bone.worldToLocal(wp.clone())); g.quaternion.copy(q.clone().invert().multiply(qr)); g.scale.set(1/ws.x,1/ws.y,1/ws.z); };
+    // the hat follows the head, the scarf sits on the neck; both are placed in the current pose and then ride the bones
+    put(mk.hat,hb,0.1*H,0.02*H); put(mk.scarf,nb,0.0,0.012*H);
+    mk.scarf.children.forEach(o=>o.castShadow=true); F17.mk=mk; }
+  F17.mk.hat.visible=want>=2; F17.mk.scarf.visible=want>=1; }
+
+/* ---------- matsuri ad Akatsuki ---------- */
+// closed streets: Higashi-kawabata between Shijō and Gojō, and the end of Bukkōji that leads to it; both are closed whole, from junction to junction,
+// so no street is left with a dead end (checked on the navigation grid)
+const F17Z=[{x0:1332.5,x1:1339.5,y0:-784,y1:-708},{x0:1339.5,x1:1390,y0:-748,y1:-742}];
+const F17B=[{x0:1333,x1:1340,y0:-709,y1:-708.4,kind:'barrier',h:1.1},{x0:1333,x1:1340,y0:-784.6,y1:-784,kind:'barrier',h:1.1},{x0:1388.4,x1:1389,y0:-748.5,y1:-742.6,kind:'barrier',h:1.1}];
+const F17DROP={x:1392,y:-756,r:6}, F17STALL={x:1362,y:-746.2};
+function f17InZone(x,y,m){ m=m||0; return F17Z.some(z=>x>z.x0-m&&x<z.x1+m&&y>z.y0-m&&y<z.y1+m); }
+function f17SetBarriers(on){ const has=AKA.boxes.includes(F17B[0]); if(on===has) return;
+  if(on) AKA.boxes.push(...F17B); else AKA.boxes=AKA.boxes.filter(b=>!F17B.includes(b));
+  NAVG=null; try{ if(typeof NAV!=='undefined') NAV.cur=-1; }catch(e){} }
+function f17BuildMatsuri(){ const g=new THREE.Group(); g.visible=false; scene.add(g); F17.mg=g;
+  const stalls=[]; for(let y=-778;y<=-714;y+=6.5){ stalls.push([1338.7,y,Math.PI]); stalls.push([1333.3,y,0]); } for(let x=1346;x<=1382;x+=6.5){ stalls.push([x,-747.2,Math.PI/2]); stalls.push([x,-742.8,-Math.PI/2]); }
+  const n=stalls.length, mk=(geo,mat,cnt)=>{ const m=new THREE.InstancedMesh(geo,mat,cnt); m.castShadow=true; m.frustumCulled=false; g.add(m); return m; };
+  const wood=new THREE.MeshStandardMaterial({color:C(0x8a5a34),roughness:0.9}), cloth=new THREE.MeshStandardMaterial({roughness:0.8}), pole=new THREE.MeshStandardMaterial({color:C(0x5a3a22)});
+  const lamM=new THREE.MeshStandardMaterial({color:C(0xd0402a),emissive:C(0xff8a3a),emissiveIntensity:0.4,roughness:0.6}); nightMats.lamp.push(lamM); F17.lamM=lamM;
+  const counter=mk(new THREE.BoxGeometry(0.9,0.95,2.2).translate(0,0.475,0),wood,n), roof=mk(new THREE.BoxGeometry(1.5,0.09,2.5).translate(0,2.35,0),cloth,n), back=mk(new THREE.BoxGeometry(0.06,2.35,2.2).translate(-0.62,1.175,0),cloth,n);
+  const posts=mk(new THREE.CylinderGeometry(0.04,0.04,2.35,6).translate(0,1.175,0),pole,n*2), noren=mk(new THREE.PlaneGeometry(2.1,0.45).rotateY(Math.PI/2).translate(0.6,2.07,0),cloth,n);
+  const LN=n+Math.ceil(76/9)*5+Math.ceil(44/9)*4+4, lan=mk(new THREE.SphereGeometry(0.2,10,8).scale(1,1.35,1),lamM,LN);
+  const m4=new THREE.Matrix4(), q=new THREE.Quaternion(), e=new THREE.Euler(), p=new THREE.Vector3(), s=new THREE.Vector3(1,1,1), col=new THREE.Color(), RC=[0xc8302a,0x2a4a9a,0xe8e2d4,0xc8302a,0x2a7a4a];
+  const tl=new THREE.Matrix4(), rot=new THREE.Matrix4();
+  const putL=(m,i,x,y,h,yaw,lx,ly,lz,sc)=>{ rot.makeRotationY(yaw); tl.makeTranslation(lx,ly,lz); m4.makeTranslation(x,h,-y).multiply(rot).multiply(tl); if(sc) m4.scale(s.setScalar(sc)); m.setMatrixAt(i,m4); };
+  let li=0; const put=(m,i,x,y,z,yaw,sc)=>{ q.setFromEuler(e.set(0,yaw,0)); p.set(x,z,-y); s.setScalar(sc||1); m4.compose(p,q,s); m.setMatrixAt(i,m4); };
+  stalls.forEach(([x,y,yaw],i)=>{ const h=hAt(x,y); put(counter,i,x,y,h,yaw); put(roof,i,x,y,h,yaw); put(back,i,x,y,h,yaw); put(noren,i,x,y,h,yaw);
+    putL(posts,i*2,x,y,h,yaw,0.4,0,-1.05); putL(posts,i*2+1,x,y,h,yaw,0.4,0,1.05);
+    col.set(RC[i%RC.length]).convertSRGBToLinear(); roof.setColorAt(i,col); noren.setColorAt(i,col.clone().multiplyScalar(0.85)); back.setColorAt(i,col.set(0xe9e3d6).convertSRGBToLinear());
+    putL(lan,li++,x,y,h,yaw,0.55,1.95,0,0.9); });
+  // strings of lanterns across the streets
+  for(let y=-780;y<=-712;y+=9) for(let k=0;k<5;k++){ const x=1333.4+k*1.3; put(lan,li++,x,y,hAt(x,y)+4.1-0.25*Math.sin(k/4*Math.PI),0,1); }
+  for(let x=1344;x<=1386;x+=9) for(let k=0;k<4;k++){ const y=-747.3+k*1.5; put(lan,li++,x,y,hAt(x,y)+4.1-0.25*Math.sin(k/3*Math.PI),0,1); }
+  for(let i=0;i<li;i++){ col.set(f17Hash(i,5)<0.75?0xd0402a:0xf2ead8).convertSRGBToLinear(); lan.setColorAt(i,col); } lan.count=li;
+  // barriers, red and white
+  const bar=mk(new THREE.BoxGeometry(1,1.1,1).translate(0,0.55,0),new THREE.MeshStandardMaterial({roughness:0.6}),40); let bi=0;
+  for(const b of F17B){ const L=Math.max(b.x1-b.x0,b.y1-b.y0), along=b.x1-b.x0>b.y1-b.y0, k=Math.ceil(L); for(let j=0;j<k;j++){ const f=(j+0.5)/k, x=along?b.x0+f*(b.x1-b.x0):(b.x0+b.x1)/2, y=along?(b.y0+b.y1)/2:b.y0+f*(b.y1-b.y0);
+      q.identity(); p.set(x,hAt(x,y),-y); s.set(along?L/k*0.98:0.5,1,along?0.5:L/k*0.98); m4.compose(p,q,s); bar.setMatrixAt(bi,m4); col.set(j%2?0xf2f2f2:0xd02a2a).convertSRGBToLinear(); bar.setColorAt(bi,col); bi++; } } bar.count=bi;
+  // the crowd in yukata
+  const CN=BUILD==='mobile'?55:110; const body=mk(new THREE.CylinderGeometry(0.17,0.27,1.3,8).translate(0,0.65,0),new THREE.MeshStandardMaterial({roughness:0.85}),CN), head=mk(new THREE.SphereGeometry(0.12,10,8).translate(0,1.47,0),new THREE.MeshStandardMaterial({color:C(0xd9b18e),roughness:0.7}),CN);
+  const hair=mk(new THREE.SphereGeometry(0.125,10,6,0,TAU,0,Math.PI*0.55).translate(0,1.5,0),new THREE.MeshStandardMaterial({color:C(0x15110e),roughness:0.9}),CN);
+  F17.crowd=[]; for(let i=0;i<CN;i++){ const z=f17Hash(i,11)<0.62?0:1, Z=F17Z[z]; const c={z,s:z?Z.x0+2+f17Hash(i,12)*(Z.x1-Z.x0-4):Z.y0+2+f17Hash(i,12)*(Z.y1-Z.y0-4),o:(f17Hash(i,13)-0.5)*(z?2.2:3.2),v:0.5+f17Hash(i,14)*0.7,d:f17Hash(i,15)<0.5?1:-1,w:0,sc:0.88+f17Hash(i,16)*0.22};
+    F17.crowd.push(c); col.set(F17P.yukata[Math.floor(f17Hash(i,17)*F17P.yukata.length)]).convertSRGBToLinear(); body.setColorAt(i,col); }
+  F17.cm=[body,head,hair];
+  // drop point beacon for the deliveries
+  const bc=new THREE.Mesh(new THREE.CylinderGeometry(1.2,1.2,6,16,1,true).translate(0,3,0),new THREE.MeshBasicMaterial({color:0xffb30f,transparent:true,opacity:0.3,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,fog:false})); bc.visible=false; scene.add(bc); F17.beacon=bc; }
+function f17Crowd(dt){ const [body,head,hair]=F17.cm, m4=new THREE.Matrix4(), q=new THREE.Quaternion(), p=new THREE.Vector3(), s=new THREE.Vector3(), up=new THREE.Vector3(0,1,0);
+  F17.crowd.forEach((c,i)=>{ const Z=F17Z[c.z], lo=c.z?Z.x0+1.5:Z.y0+1.5, hi=c.z?Z.x1-1.5:Z.y1-1.5;
+    if(c.w>0) c.w-=dt; else { c.s+=c.d*c.v*dt; if(c.s<lo||c.s>hi){ c.d=-c.d; c.s=clamp(c.s,lo,hi); } if(Math.random()<dt*0.08) c.w=2+Math.random()*6; }
+    const x=c.z?c.s:(Z.x0+Z.x1)/2+c.o, y=c.z?(Z.y0+Z.y1)/2+c.o:c.s, yaw=c.w>0?(c.z?(c.o>0?0:Math.PI):(c.o>0?-Math.PI/2:Math.PI/2)):(c.z?(c.d>0?-Math.PI/2:Math.PI/2):(c.d>0?Math.PI:0));
+    const bob=c.w>0?0:Math.abs(Math.sin((F17.t+i)*c.v*5))*0.04; q.setFromAxisAngle(up,yaw); p.set(x,hAt(x,y)+bob,-y); s.setScalar(c.sc); m4.compose(p,q,s); body.setMatrixAt(i,m4); head.setMatrixAt(i,m4); hair.setMatrixAt(i,m4); });
+  for(const m of F17.cm) m.instanceMatrix.needsUpdate=true; }
+
+/* ---------- fireworks over the river, falling petals and leaves ---------- */
+function f17BuildFx(){ const N=1600, g=new THREE.BufferGeometry(), pos=new Float32Array(N*3), col=new Float32Array(N*3); g.setAttribute('position',new THREE.BufferAttribute(pos,3)); g.setAttribute('color',new THREE.BufferAttribute(col,3));
+  const pts=new THREE.Points(g,new THREE.PointsMaterial({size:3.2,map:(()=>{ const cv=document.createElement('canvas'); cv.width=cv.height=32; const x=cv.getContext('2d'), g=x.createRadialGradient(16,16,0,16,16,16); g.addColorStop(0,'rgba(255,255,255,1)'); g.addColorStop(0.35,'rgba(255,255,255,0.8)'); g.addColorStop(1,'rgba(255,255,255,0)'); x.fillStyle=g; x.fillRect(0,0,32,32); return new THREE.CanvasTexture(cv); })(),vertexColors:true,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,fog:false})); pts.frustumCulled=false; pts.visible=false; scene.add(pts);
+  F17.fw={pts,g,pos,col,N,vel:new Float32Array(N*3),life:new Float32Array(N),l0:new Float32Array(N),base:new Float32Array(N*3),next:0,t:2};
+  const PN=BUILD==='mobile'?140:260, pg=new THREE.BufferGeometry(), pp=new Float32Array(PN*3); for(let i=0;i<PN;i++){ pp[i*3]=(Math.random()-0.5)*70; pp[i*3+1]=Math.random()*18; pp[i*3+2]=(Math.random()-0.5)*70; }
+  pg.setAttribute('position',new THREE.BufferAttribute(pp,3)); const pm=new THREE.PointsMaterial({size:0.16,color:0xf6b3c9,transparent:true,opacity:0,depthWrite:false});
+  const pe=new THREE.Points(pg,pm); pe.frustumCulled=false; pe.visible=false; scene.add(pe); F17.pe={pts:pe,pos:pp,N:PN,m:pm,cx:0,cz:0}; }
+function f17Boom(dist,big){ if(!AC) return; try{ const t0=AC.currentTime+dist/343, n=AC.sampleRate*1.2|0, buf=AC.createBuffer(1,n,AC.sampleRate), d=buf.getChannelData(0);
+  for(let i=0;i<n;i++){ const k=i/n; d[i]=(Math.random()*2-1)*Math.exp(-k*(big?5:7))*(k<0.01?k*100:1); }
+  const s=AC.createBufferSource(); s.buffer=buf; const lp=AC.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=big?420:700; const gn=AC.createGain(); gn.gain.value=clamp(1.4*180/(dist+60),0.03,1)*0.5*(S.volume==null?1:S.volume);
+  s.connect(lp); lp.connect(gn); gn.connect(AC.destination); s.start(Math.max(AC.currentTime,t0)); }catch(e){} }
+function f17Burst(finale){ const F=F17.fw, x=1302+Math.random()*26, y=-660-Math.random()*190, h=70+Math.random()*45, k=finale?150:90+Math.floor(Math.random()*80), sp=13+Math.random()*9;
+  const hues=[Math.random(),Math.random()], c=new THREE.Color(); let n=0;
+  for(let i=0;i<F.N&&n<k;i++){ if(F.life[i]>0) continue; n++; const u=Math.random()*2-1, a=Math.random()*TAU, r=Math.sqrt(1-u*u), v=sp*(0.85+Math.random()*0.3);
+    F.pos[i*3]=x; F.pos[i*3+1]=h; F.pos[i*3+2]=-y; F.vel[i*3]=r*Math.cos(a)*v; F.vel[i*3+1]=u*v; F.vel[i*3+2]=r*Math.sin(a)*v; F.life[i]=F.l0[i]=1.6+Math.random()*1.0;
+    c.setHSL(hues[n%2],1,0.6); F.base[i*3]=c.r; F.base[i*3+1]=c.g; F.base[i*3+2]=c.b; }
+  const cp=camera.position; f17Boom(Math.hypot(cp.x-x,cp.y-h,cp.z+y),finale); }
+function f17Fx(dt,on){ const F=F17.fw; let alive=0;
+  if(on){ F.t-=dt; if(F.t<=0){ const fin=world.time>22.2; f17Burst(fin); F.t=fin?0.25+Math.random()*0.4:0.7+Math.random()*1.4; } }
+  for(let i=0;i<F.N;i++){ if(F.life[i]<=0){ F.col[i*3]=F.col[i*3+1]=F.col[i*3+2]=0; continue; } alive++; F.life[i]-=dt; const dr=Math.exp(-dt*1.4);
+    F.vel[i*3]*=dr; F.vel[i*3+1]=F.vel[i*3+1]*dr-6*dt; F.vel[i*3+2]*=dr; F.pos[i*3]+=F.vel[i*3]*dt; F.pos[i*3+1]+=F.vel[i*3+1]*dt; F.pos[i*3+2]+=F.vel[i*3+2]*dt;
+    const f=clamp(F.life[i]/F.l0[i],0,1), fl=f*(0.75+0.25*Math.random()); F.col[i*3]=F.base[i*3]*fl; F.col[i*3+1]=F.base[i*3+1]*fl; F.col[i*3+2]=F.base[i*3+2]*fl; }
+  F.pts.visible=alive>0; if(alive){ F.g.attributes.position.needsUpdate=true; F.g.attributes.color.needsUpdate=true; } }
+function f17Petals(dt){ const P=F17.pe, I=F17.I, bl=f17Bloom(I), au=f17Autumn(I), cp=camera.position; let want=0;
+  if((bl>0.3||au>0.4)&&!inGarage){ const pink=bl>0.3; let best=1e9; if(F17.nearT<=0){ F17.nearT=1; for(const t of F17.trees){ if(pink&&t.kind!=='crown'&&!(t.o.count<500)) continue; for(const q of t.pos){ const d=Math.hypot(q[0]-cp.x,q[1]+cp.z); if(d<best) best=d; } } F17.near=best; }
+    want=(pink?bl:au)*clamp(1-(F17.near-25)/70,0,1); P.m.color.set(pink?0xf6b3c9:[0xd0461e,0xe08a1e,0xb02a20][Math.floor(F17.t/7)%3]); P.m.size=pink?0.16:0.24; }
+  F17.nearT-=dt; P.m.opacity+=(want*0.95-P.m.opacity)*Math.min(1,dt*1.5); P.pts.visible=P.m.opacity>0.02; if(!P.pts.visible) return;
+  P.pts.position.set(cp.x,cp.y-6,cp.z); const a=P.pos; for(let i=0;i<P.N;i++){ a[i*3+1]-=dt*(0.7+(i%5)*0.12); a[i*3]+=Math.sin(F17.t*1.3+i)*dt*0.6+dt*0.5; if(a[i*3+1]<0){ a[i*3+1]+=18; a[i*3]=(Math.random()-0.5)*70; a[i*3+2]=(Math.random()-0.5)*70; } if(a[i*3]>35) a[i*3]-=70; }
+  P.pts.geometry.attributes.position.needsUpdate=true; }
+// hanami: mats and picnics under the park trees
+function f17BuildHanami(){ if(!PARK_TREES.length) return; const g=new THREE.Group(); g.visible=false; scene.add(g); F17.hg=g; const n=Math.min(14,PARK_TREES.length);
+  const mat=new THREE.InstancedMesh(new THREE.BoxGeometry(2.4,0.03,2.0),new THREE.MeshStandardMaterial({color:C(0x2a6ad0),roughness:0.9}),n), ppl=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.2,0.28,0.75,8).translate(0,0.4,0),new THREE.MeshStandardMaterial({roughness:0.85}),n*3), hd=new THREE.InstancedMesh(new THREE.SphereGeometry(0.12,8,6).translate(0,0.88,0),new THREE.MeshStandardMaterial({color:C(0xd9b18e)}),n*3);
+  const m4=new THREE.Matrix4(), q=new THREE.Quaternion(), p=new THREE.Vector3(), s=new THREE.Vector3(1,1,1), c=new THREE.Color(); let k=0;
+  for(let i=0;i<n;i++){ const [x,y]=PARK_TREES[Math.floor(i*PARK_TREES.length/n)], a=f17Hash(i,21)*TAU, mx=x+Math.cos(a)*3.2, my=y+Math.sin(a)*3.2, h=hAt(mx,my);
+    q.setFromAxisAngle(new THREE.Vector3(0,1,0),a); p.set(mx,h+0.02,-my); m4.compose(p,q,s); mat.setMatrixAt(i,m4);
+    for(let j=0;j<3;j++){ const b=a+j*2.1, px=mx+Math.cos(b)*0.7, py=my+Math.sin(b)*0.6; q.setFromAxisAngle(new THREE.Vector3(0,1,0),b+Math.PI); p.set(px,h+0.03,-py); m4.compose(p,q,s); ppl.setMatrixAt(k,m4); hd.setMatrixAt(k,m4); c.set(F17P.estate[(i*3+j)%7]).convertSRGBToLinear(); ppl.setColorAt(k,c); k++; } }
+  for(const m of [mat,ppl,hd]){ m.castShadow=true; g.add(m); } }
+
+/* ---------- festival jobs ---------- */
+function f17AnnHTML(){ if(!F17||!f17MatsuriDay()) return ''; const J=F17.job, on=F17.mOn;
+  let h=`<div class="tel-card"><p><b>🏮 Matsuri di Akatsuki</b> · stasera dalle 17 a mezzanotte</p><p class="mut">Higashi-kawabata e Bukkōji est sono chiuse alle auto: bancarelle, fuochi sul fiume dalle 19:30, gara notturna (F sulla mappa).</p>`;
+  if(!on) return h+`<p class="mut">I lavori del festival aprono alle 17:00.</p></div>`;
+  if(J) return h+`<p>${J.type==='del'?'Consegne: '+J.n+'/5 · '+(J.stage==='pick'?'ritira al konbini di Akatsuki':'porta il carico all’ingresso est del festival'):''}</p><button type="button" class="btn" data-f17="quit">Lascia il lavoro</button></div>`;
+  return h+`<p><button type="button" class="btn" data-f17="del">🛻 Consegne al festival · ¥4.000+ a viaggio</button> <button type="button" class="btn" data-f17="stall">🐙 Bancarella dei takoyaki · a piedi</button></p></div>`; }
+function f17Act(a){ if(a==='quit'){ f17EndJob('Lavoro lasciato'); return; }
+  if(a==='del'){ if(job||F17.job||race){ toast('Occupato','Finisci prima quello che stai facendo'); return; } if(onFoot){ toast('Serve un mezzo','Sali in auto per fare le consegne'); return; }
+    F17.job={type:'del',stage:'pick',n:0,t:0,pay:0}; toast('Consegne al matsuri','Ritira il ghiaccio e le bibite al konbini di Akatsuki (punto giallo)'); }
+  if(a==='stall'){ toast('Bancarella dei takoyaki','Vai a piedi alla bancarella su Bukkōji, vicino al santuario, e premi Azione'); S.wp={x:F17STALL.x,y:F17STALL.y}; }
+  try{ telRender(); }catch(e){} }
+function f17EndJob(why){ const J=F17.job; if(!J) return; F17.job=null; F17.beacon.visible=false; if(J.pay){ earn(J.pay); } toast(why,J.pay?'Guadagnato '+yenf(J.pay):''); saveSettings(); }
+function f17JobTick(dt){ const J=F17.job; if(!J) return; if(!F17.mOn){ f17EndJob('Il matsuri è finito'); return; }
+  J.t+=dt; const T=J.stage==='pick'?{x:AKZ.konbini.x,y:AKZ.konbini.y,r:6}:F17DROP; F17.beacon.visible=true; F17.beacon.position.set(T.x,hAt(T.x,T.y),-T.y);
+  if(onFoot) return; const v=Math.hypot(car.vx,car.vy); if(Math.hypot(car.x-T.x,car.y-T.y)<T.r&&v<2.5){
+    if(J.stage==='pick'){ J.stage='drop'; J.t=0; toast('Carico preso','Portalo all’ingresso est del festival, su Higashi-ōji'); f17Chime(); }
+    else { const bonus=Math.round(clamp(1-(J.t-45)/60,0,1)*3000/100)*100, p=4000+bonus; J.pay+=p; J.n++; J.stage='pick'; J.t=0; toast('Consegnato '+J.n+'/5','+'+yenf(p)+(bonus?' (puntuale)':'')); f17Chime();
+      if(J.n>=5) f17EndJob('Consegne finite'); } } }
+function f17Interaction(){ if(!F17||!F17.mOn||!onFoot||F17.mg2) return null; if(Math.hypot(player.x-F17STALL.x,player.y-F17STALL.y)<2.4) return {t:'Bancarella dei takoyaki',fn:f17Stall}; return null; }
+function f17Stall(){ if(F17.mg2) return; if(S.wp&&Math.hypot(S.wp.x-F17STALL.x,S.wp.y-F17STALL.y)<1) S.wp=null;
+  const el=document.createElement('div'); el.id='f17mg'; el.innerHTML='<div class="f17b"><div class="f17t">🐙 Takoyaki · gira le palline quando la lancetta è nel verde</div><div class="f17bar"><i></i><b></b></div><div class="f17s"></div><button type="button" class="btn pri" data-f17g="go">Gira! (Spazio)</button> <button type="button" class="btn" data-f17g="stop">Smetti</button></div>';
+  document.body.appendChild(el); const G=F17.mg2={el,x:0,d:1,sp:0.9,n:0,ok:0,gz:0.5,gw:0.2,pay:0,t:0}; f17NewZone(G); f17MgDraw(); }
+function f17NewZone(G){ G.gw=Math.max(0.08,0.22-G.n*0.012); G.gz=0.15+Math.random()*0.7; G.sp=0.8+G.n*0.09; }
+function f17MgDraw(){ const G=F17.mg2; if(!G) return; const b=G.el.querySelector('.f17bar'); b.querySelector('b').style.left=(G.gz-G.gw/2)*100+'%'; b.querySelector('b').style.width=G.gw*100+'%'; b.querySelector('i').style.left=G.x*100+'%';
+  G.el.querySelector('.f17s').textContent=`Ordini ${G.n}/12 · riusciti ${G.ok} · ${yenf(G.pay)}`; }
+function f17MgHit(){ const G=F17.mg2; if(!G) return; const ok=Math.abs(G.x-G.gz)<G.gw/2; G.n++; if(ok){ G.ok++; G.pay+=900; f17Chime(); } else { try{ grindSnd(); }catch(e){} }
+  if(G.n>=12) f17MgEnd(); else { f17NewZone(G); f17MgDraw(); } }
+function f17MgEnd(){ const G=F17.mg2; if(!G) return; F17.mg2=null; G.el.remove(); const bonus=G.ok>=11?3000:0, p=G.pay+bonus; if(p) earn(p); toast('Turno alla bancarella',G.ok+' ordini su '+G.n+(p?' · '+yenf(p):'')+(bonus?' (mancia del padrone)':'')); world.time=Math.min(23.9,world.time+0.5); saveSettings(); }
+function f17MgTick(dt){ const G=F17.mg2; if(!G) return; if(!onFoot||!F17.mOn){ f17MgEnd(); return; } G.x+=G.d*G.sp*dt; if(G.x>1){ G.x=1; G.d=-1; } if(G.x<0){ G.x=0; G.d=1; } f17MgDraw(); }
+document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-f17],[data-f17g]'); if(!b) return; if(b.dataset.f17) f17Act(b.dataset.f17); else if(b.dataset.f17g==='go') f17MgHit(); else f17MgEnd(); });
+document.addEventListener('keydown',e=>{ if(F17&&F17.mg2&&(e.code==='Space'||e.code==='KeyE')){ e.preventDefault(); e.stopPropagation(); f17MgHit(); } },true);
+function f17Marks(m){ if(!F17) return; if(F17.mOn) m.push({x:1366,y:-745,c:'#ff5a7a',l:'祭'}); const J=F17.job; if(J){ const T=J.stage==='pick'?AKZ.konbini:F17DROP; m.push({x:T.x,y:T.y,c:'#ffb30f',l:'',main:true}); } }
+
+function f17Chime(){ if(!AC) return; try{ const t0=AC.currentTime, g=AC.createGain(); g.gain.value=0.12*(S.volume==null?1:S.volume); g.connect(AC.destination);
+  [880,1320].forEach((f,i)=>{ const o=AC.createOscillator(), e=AC.createGain(); o.type='triangle'; o.frequency.value=f; e.gain.setValueAtTime(0,t0+i*0.09); e.gain.linearRampToValueAtTime(1,t0+i*0.09+0.01); e.gain.exponentialRampToValueAtTime(0.001,t0+i*0.09+0.35); o.connect(e); e.connect(g); o.start(t0+i*0.09); o.stop(t0+i*0.09+0.4); }); }catch(e){} }
+/* ---------- livery prize of the festival race ---------- */
+function f17Liv(){ const l=COSMETIC_DEF.livery.slice(); if(S.f17&&S.f17.hanabi) l.push([4,'Hanabi 🎆']); return l; }
+function f17HanabiTex(){ if(F17.htex) return F17.htex; const cv=document.createElement('canvas'); cv.width=1024; cv.height=256; const x=cv.getContext('2d');
+  const g=x.createLinearGradient(0,0,1024,0); g.addColorStop(0,'rgba(10,14,40,0)'); g.addColorStop(0.15,'rgba(10,14,40,0.85)'); g.addColorStop(0.85,'rgba(10,14,40,0.85)'); g.addColorStop(1,'rgba(10,14,40,0)'); x.fillStyle=g; x.fillRect(0,40,1024,176);
+  let sd=7; const rr=()=>{ sd=(sd*16807)%2147483647; return sd/2147483647; };
+  for(let k=0;k<7;k++){ const cx=110+k*135+rr()*30, cy=90+rr()*80, R=30+rr()*40, hue=Math.floor(rr()*360); x.lineCap='round';
+    for(let i=0;i<26;i++){ const a=i/26*TAU; x.strokeStyle=`hsla(${hue+(i%2)*40},100%,${60+(i%3)*10}%,0.95)`; x.lineWidth=2.5; x.beginPath(); x.moveTo(cx+Math.cos(a)*R*0.25,cy+Math.sin(a)*R*0.25); x.lineTo(cx+Math.cos(a)*R,cy+Math.sin(a)*R); x.stroke(); x.fillStyle='#fff'; x.beginPath(); x.arc(cx+Math.cos(a)*R,cy+Math.sin(a)*R,2,0,TAU); x.fill(); } }
+  x.fillStyle='#f4e6c8'; x.font='700 64px serif'; x.textAlign='center'; x.fillText('花火',940,150);
+  const t=new THREE.CanvasTexture(cv); t.encoding=THREE.sRGBEncoding; F17.htex=t; return t; }
+function f17Hanabi(L,mid,k){ const mm=new THREE.MeshStandardMaterial({map:f17HanabiTex(),transparent:true,roughness:0.45,metalness:0.1});
+  for(const s of [1,-1]){ const d=new THREE.Mesh(new THREE.PlaneGeometry(L*0.8,L*0.2),mm); d.position.set(mid,k.sill+0.4,s*(k.hw+0.04)); d.rotation.y=s>0?0:Math.PI; if(s<0) d.scale.x=-1; bodyGroup.add(d); } }
+
+/* ---------- update ---------- */
+function f17Update(dt){ if(!started) return;
+  if(!F17){ F17={t:0,init:false,trees:[],gt:new THREE.Color(1,1,1),gw:0,snowU:{value:0},temp:20,ice:0,key:null,colT:0,cov:-1,pedT:0,pedRef:null,mOn:false,mWant:false,job:null,mg2:null,nearT:0,near:1e9,mk:null,raceDone:null};
+    S.f17=S.f17||{}; try{ f17InitWorld(); }catch(e){ console.warn('f17 world',e); } try{ f17BuildMatsuri(); }catch(e){ console.warn('f17 matsuri',e); } try{ f17BuildFx(); }catch(e){ console.warn('f17 fx',e); } try{ f17BuildHanami(); }catch(e){} }
+  const I=F17.I=f17Info(); F17.t+=dt;
+  if(F17.key!==I.k){ const first=F17.key==null; F17.key=I.k; F17.colT=0; F17.pedT=0; if(!first) toast('Inizia '+({primavera:'la primavera',estate:'l’estate',autunno:'l’autunno',inverno:'l’inverno'})[I.k],({primavera:'Tra pochi giorni fioriscono i ciliegi: hanami al parco',estate:'Prima la stagione delle piogge, poi il matsuri di Akatsuki',autunno:'Le foglie diventano rosse: gara delle foglie rosse al Passo Kiri',inverno:'Neve e ghiaccio: occhio alla tenuta. Gara sulla neve a Hatake'})[I.k]);
+    if(S.weather==='variabile'&&world.cur==='neve'&&I.k!=='inverno'&&I.k!=='autunno') world.timer=Math.min(world.timer,2); }
+  F17.temp=f17Temp(); F17.ice=F17.temp<1.5?clamp((1.5-F17.temp)/4,0,1)*Math.max(world.wet,world.cover*0.6):0;
+  F17.snowU.value=Math.max(world.cover*0.9,f17RoofSnow(I)); f17GroundTint(I);
+  F17.colT-=dt; if(F17.colT<=0||Math.abs(world.cover-F17.cov)>0.06){ F17.colT=20; F17.cov=world.cover; try{ f17TreeColors(); }catch(e){} }
+  // the matsuri switches on in the evening; the streets close only once the car is out of them
+  const want=f17MatsuriNow(); if(want!==F17.mWant){ F17.mWant=want; if(want) toast('Matsuri di Akatsuki','Bancarelle su Higashi-kawabata, fuochi sul fiume alle 19:30, lavori nell’app Annunci'); }
+  if(want&&!F17.mOn&&!f17InZone(car.x,car.y,4)){ F17.mOn=true; f17SetBarriers(true); F17.pedT=0; } else if(!want&&F17.mOn){ F17.mOn=false; f17SetBarriers(false); F17.pedT=0; }
+  const cp=camera.position, near=Math.hypot(cp.x-1350,-cp.z+745)<520;
+  if(F17.mg){ F17.mg.visible=F17.mOn&&near; if(F17.mg.visible) f17Crowd(dt); }
+  if(F17.fw) f17Fx(dt,F17.mOn&&world.time>=19.5&&world.time<22.5);
+  if(F17.pe) f17Petals(dt);
+  if(F17.hg) F17.hg.visible=f17Hanami(I)&&world.time>9&&world.time<18.5&&world.rain<0.3;
+  F17.pedT-=dt; if(F17.pedT<=0||(pedMesh&&pedMesh[0]!==F17.pedRef)){ F17.pedT=15; try{ f17PedColors(); }catch(e){} }
+  try{ f17Makoto(); }catch(e){}
+  f17JobTick(dt); f17MgTick(dt);
+  // the festival race pays a livery that cannot be bought
+  if(race&&race.result&&race.def&&race.def.id==='akmatsuri'&&F17.raceDone!==race){ F17.raceDone=race; if(race.result.pos===1&&!S.f17.hanabi){ S.f17.hanabi=true; saveSettings(); toast('Livrea Hanabi sbloccata','In garage → Estetica → Livrea'); } }
+  if(race&&race.def&&race.def.id==='yuki'&&!F17.snowRace){ F17.snowRace=true; world.cover=1; world.snow=0.6; } else if(!(race&&race.def&&race.def.id==='yuki')) F17.snowRace=false;
+}
+{ const st=document.createElement('style'); st.textContent=`#f17mg{position:fixed;left:50%;bottom:18%;transform:translateX(-50%);z-index:60;pointer-events:auto}#f17mg .f17b{background:rgba(20,16,24,.92);color:#fff;border-radius:14px;padding:14px 16px;width:min(440px,90vw);box-shadow:0 10px 30px rgba(0,0,0,.4);text-align:center}
+#f17mg .f17t{font-weight:700;margin-bottom:10px}#f17mg .f17bar{position:relative;height:22px;border-radius:11px;background:#3a3340;margin:0 0 10px;overflow:hidden}#f17mg .f17bar b{position:absolute;top:0;bottom:0;background:#3fbf6a}#f17mg .f17bar i{position:absolute;top:-2px;bottom:-2px;width:4px;margin-left:-2px;background:#ffd35a;border-radius:2px;z-index:2}#f17mg .f17s{opacity:.85;margin-bottom:10px}`; document.head.appendChild(st); }
+
+FLAGS.matsuri={x:1394,y:-768,r:10};
+const AK_MATSURI_NODES=[{x:1394,y:-772},{x:1394,y:-620},{x:1250,y:-620},{x:1250,y:-790},{x:1394,y:-790},{x:1394,y:-905},{x:1150,y:-905},{x:1150,y:-835}];
+RACES.push(
+  {id:'akmatsuri',type:'sprint',name:'Notte del matsuri',desc:'Solo la sera del matsuri d’estate, dalle 21 a mezzanotte: i viali attorno al festival sotto i fuochi, contro 3 avversari. Chi vince riceve la livrea Hanabi, che non si compra.',fee:5000,prize:[80000,40000,20000],opp:3,flag:'matsuri',legal:true,nodes:AK_MATSURI_NODES,avail:()=>f17MatsuriDay()&&world.time>=21?null:'Solo la sera del matsuri d’estate, dalle 21:00'},
+  {id:'koyo',type:'hillclimb',name:'Gara delle foglie rosse',desc:'Solo in autunno: cronoscalata del Passo Kiri tra gli aceri rossi, contro i tempi di 5 piloti, con le note del navigatore.',fee:5000,prize:[60000,30000,15000],flag:'kbase',legal:true,route:'kiri',dir:1,avail:()=>f17Info().k==='autunno'?null:'Solo in autunno'},
+  {id:'yuki',type:'hillclimb',name:'Gara sulla neve',desc:'Solo d’inverno: la prova di Hatake tutta innevata, a cronometro contro 5 piloti, con le note del navigatore.',fee:5000,prize:[70000,35000,17000],flag:'rally2',legal:true,route:'rally',dir:1,avail:()=>f17Info().k==='inverno'?null:'Solo d’inverno'});
 function routeOf(id){ return {kiri:KIRI,rally:RALLY,suzaku:SUZAKU,akx:AKX,cast:CAST,sta:STA}[id]; }
 function loopPath(R){ return {N:R.N,px:R.px,py:R.py,tx:R.tx,ty:R.ty,nx:R.nx,ny:R.ny,curv:R.curv,cum:R.cum,L:R.L,closed:true,hw:R.hw-1.2,surf:null,track:true,ds:R.ds,R}; }
 CHAPTERS[7]='Il porto di Minato';
@@ -6400,7 +6682,8 @@ function addCosmetics(){
     for(const s of [1,-1]) addMesh(new THREE.BoxGeometry(big?0.6:0.42,big?0.42:0.26,0.025),blackM,k.wx,k.top+hgt-0.05,s*span/2); }
   const c=paintM.color, lum=0.2126*c.r+0.7152*c.g+0.0722*c.b;
   if(cos.livery===1||cos.livery===3){ const lc=lum>0.35?blackM:whiteM; for(const s of [1,-1]) for(const dy of [0,0.12]) addMesh(new THREE.BoxGeometry(L*0.78,0.05,0.01),lc,mid,k.sill+0.22+dy,s*(k.hw+0.035)); }
-  if(cos.livery>=2){ const tex=decalTex(String(cos.number!=null?cos.number:8),'#ffffff','#111418'); const mm=new THREE.MeshStandardMaterial({map:tex,transparent:true,roughness:0.5});
+  if(cos.livery===4){ f17Hanabi(L,mid,k); }
+  else if(cos.livery>=2){ const tex=decalTex(String(cos.number!=null?cos.number:8),'#ffffff','#111418'); const mm=new THREE.MeshStandardMaterial({map:tex,transparent:true,roughness:0.5});
     for(const s of [1,-1]){ const d=new THREE.Mesh(new THREE.PlaneGeometry(0.5,0.5),mm); d.position.set(mid-0.1,k.sill+0.45,s*(k.hw+0.04)); d.rotation.y=s>0?0:Math.PI; bodyGroup.add(d); } }
 }
 
@@ -7294,6 +7577,7 @@ const OPTS={
     {k:'timeMode',t:'Ora del giorno',d:'Con il ciclo giorno e notte il tempo scorre da solo. Con l\u2019ora fissa resta sempre la stessa luce.',type:'select',o:[['ciclo','Giorno e notte che scorrono'],['fissa','Ora fissa']]},
     {k:'hour',t:'Ora',d:'Sposta il cursore per cambiare subito l\u2019ora.',type:'range',min:0,max:23.75,step:0.25},
     {k:'dayLen',t:'Durata di un giorno',d:'Quanto dura una giornata intera, in minuti reali.',type:'select',o:[['6','6 minuti'],['12','12 minuti'],['24','24 minuti'],['48','48 minuti'],['96','96 minuti']]},
+    {k:'seasonLen',t:'Stagioni',d:'Quanti giorni di gioco dura ogni stagione, oppure una stagione fissa. Primavera: ciliegi e hanami. Estate: stagione delle piogge, poi il matsuri di Akatsuki con i fuochi. Autunno: foglie rosse. Inverno: neve sui tetti e ghiaccio sulle strade bagnate.',type:'select',o:[['1','1 giorno'],['3','3 giorni'],['7','7 giorni'],['14','14 giorni'],['30','30 giorni'],['primavera','Sempre primavera'],['estate','Sempre estate'],['autunno','Sempre autunno'],['inverno','Sempre inverno']]},
     {k:'traffic',t:'Traffico',d:'Quante auto girano in città. Si fermano ai semafori, agli stop e ai passaggi a livello e tengono la sinistra.',type:'select',o:[['spento','Spento'],['leggero','Leggero'],['normale','Normale'],['punta','Ora di punta']]},
     {k:'peds',t:'Pedoni',d:'Camminano sui marciapiedi e attraversano sulle strisce col verde.',type:'select',o:[['spenti','Spenti'],['pochi','Pochi'],['normali','Normali'],['tanti','Tanti']]},
     {k:'police',t:'Polizia',d:'Tollerante: vede meno e arriva al massimo a 3 stelle. Severa: più pattuglie, più attenta e più veloce.',type:'select',o:[['spenta','Spenta'],['tollerante','Tollerante'],['normale','Normale'],['severa','Severa']]},
@@ -7486,6 +7770,7 @@ $('#pane').addEventListener('input',e=>{
   { const rv=document.getElementById('rv_'+k); if(rv && FMT[k]) rv.textContent=FMT[k](S[k]); }
   if(k==='hour') world.time=S.hour;
   if(k==='traffic'||k==='peds'||k==='police'){ if(k==='police' && S.police==='spenta'){ police.wanted=0; police.pending=[]; } initTraffic(); }
+  if(k==='seasonLen'&&F17){ F17.colT=0; F17.pedT=0; }
   if(k==='weather'){ if(S.weather!=='variabile') snapWeather(); else world.timer=200; }
   if(k==='pad'||k==='gearbox'||k==='mouseSteer'||k==='freeMode') renderPane();
   if(k==='mouseSteer') renderIntroKeys();
@@ -7964,7 +8249,7 @@ function avatar(who){ const c=PORTRAITS[who==='me'?'makoto':who]; if(c){ try{ re
 function telRender(){ if(!telOpen) return; $('#telTime').textContent=clock(world.time); const el=$('#telScr'), P=phoneData(); let h=''; if(TEL.app==='annunci'){ el.innerHTML=annunciHTML(); return; }
   if(TEL.app==='home'){ const un=Object.values(P.unread).reduce((a,b)=>a+b,0);
     const apps=[['msg','Messaggi','💬','#2fa860',un],['camera','Fotocamera','📷','#3b4c66',0],['gallery','Galleria','🖼️','#c0573d',0],['games','Giochi','🎮','#6a4bd8',0],['map','Mappa','🗺️','#2f7fd0',0],['annunci','Annunci','📋','#d0822f',0],['yuki','Yuki','💕','#e04c8a',0]].filter(a=>a[0]!=='yuki'||yukiOn());
-    h=`<div class="tel-wall"><div class="tel-big">${clock(world.time)}</div><div class="tel-date">${WDAY[wday(S.day||0)]} · giorno ${(S.day||0)+1} · ${world.rain>0.3?'Pioggia':world.snow>0.3?'Neve':'Sereno'}</div></div><div class="tel-apps">`+apps.map(([k,n,ic,c,b])=>`<button type="button" class="tel-app" data-tapp="${k}"><span class="ic" style="background:${c}">${ic}${b?`<i>${b}</i>`:''}</span><span>${n}</span></button>`).join('')+'</div>';
+    h=`<div class="tel-wall"><div class="tel-big">${clock(world.time)}</div><div class="tel-date">${WDAY[wday(S.day||0)]} · giorno ${(S.day||0)+1} · ${f17DateTxt()} · ${world.rain>0.3?'Pioggia':world.snow>0.3?'Neve':'Sereno'}</div></div><div class="tel-apps">`+apps.map(([k,n,ic,c,b])=>`<button type="button" class="tel-app" data-tapp="${k}"><span class="ic" style="background:${c}">${ic}${b?`<i>${b}</i>`:''}</span><span>${n}</span></button>`).join('')+'</div>';
     if(story().on&&story().msg){ const m=curMission(); if(m) h+=`<button type="button" class="tel-note" data-tact="story">✉ Nuovo messaggio da ${esc(CHARS[m.from].name.split(' ')[0])} · leggi</button>`; } }
   else if(TEL.app==='msg'){ h='<div class="tel-h">Messaggi</div><div class="tel-list">'+CONTACTS.filter(w=>w!=='yuki'||yukiOn()).map(w=>{ const L=chat(w), last=L[L.length-1], u=P.unread[w]||0;
       return `<button type="button" class="tel-row" data-tthread="${w}">${avatar(w)}<span class="tx"><b>${esc(CHARS[w].name)}</b><span>${last?esc((last.f==='me'?'Tu: ':'')+(last.img&&!last.t?'📷 Foto':last.t)):'<i>Nessun messaggio</i>'}</span></span>${u?`<i class="dot">${u}</i>`:last?`<span class="tm">${last.h}</span>`:''}</button>`; }).join('')+'</div>'; }
@@ -8786,7 +9071,7 @@ function cloudBlob(id){ try{ const p=ON.photos.find(x=>x.id===id); return p?data
 onInit();
 /* ============================ NAVIGATORE SUL CRUSCOTTO: mappa vera, posizione, percorso, ora, radio ============================ */
 const NAVI={t:0};
-function naviTemp(){ const w=weatherKey(); const base={sereno:21,nuvoloso:17,pioggia:13,nebbia:11,neve:-2}[w]; const h=world.time; return Math.round((base==null?18:base)+4*Math.sin((h-9)/24*TAU)); }
+function naviTemp(){ if(F17) return Math.round(F17.temp); const w=weatherKey(); const base={sereno:21,nuvoloso:17,pioggia:13,nebbia:11,neve:-2}[w]; const h=world.time; return Math.round((base==null?18:base)+4*Math.sin((h-9)/24*TAU)); }
 function naviTick(dt){ const tex=typeof NC_TEX!=='undefined'&&NC_TEX.screen; if(!tex||!tex.image||!started) return; if(!(inGarage||cam.mode===2)) return;
   NAVI.t-=dt; if(NAVI.t>0) return; NAVI.t=0.2;
   const cv=tex.image, x=cv.getContext('2d'), w=cv.width, h=cv.height, top=46, bot=h-54, mh=bot-top;
