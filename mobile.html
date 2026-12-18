@@ -5844,6 +5844,10 @@ function f20Update(dt){ if(!started) return; const F=f20Init(); F.syncT-=dt; if(
 #tFoot{bottom:calc(176px + env(safe-area-inset-bottom,0px))!important}
 body.foot #tCam{bottom:calc(176px + env(safe-area-inset-bottom,0px))}
 #radioTag{top:calc(10px + env(safe-area-inset-top,0px));left:calc(176px + env(safe-area-inset-left,0px));transform:none;font-size:11px;padding:5px 10px}
+body.touch #cluster{top:calc(8px + env(safe-area-inset-top,0px))!important;bottom:auto!important;transform:translateX(-50%) scale(.6)!important;transform-origin:top center!important}
+body.touch #cluster{left:calc((174px + 100vw - 350px) / 2)!important}
+#phone,#obj{top:calc(138px + env(safe-area-inset-top,0px))!important;font-size:12px;padding:6px 10px}
+#toast{top:calc(92px + env(safe-area-inset-top,0px))}
 #f19hud,#f18timer{top:auto;bottom:calc(178px + env(safe-area-inset-bottom,0px));font-size:13px}
 }`; document.head.appendChild(st); }
 
