@@ -3218,7 +3218,7 @@ function updateTraffic(dt){
     if(a.mode==='wreck') continue;
     if(a.hitT>0) a.hitT-=dt;
     if(a.mode==='race'){ raceAIStep(a,dt); continue; }
-    if(a.mode==='rt'){ rtStep(a,dt); continue; }
+    if(a.mode==='rt'){ if(a.f19) f19WStep(a,dt); else rtStep(a,dt); continue; }
     if(a.mode==='chase'){ chaseStep(a,dt); continue; }
     if(a.turn) turnStep(a,dt); else laneStep(a,dt);
     if(a.ghost>0) a.ghost-=dt;
@@ -3384,7 +3384,7 @@ function updateEconomy(dt){
   econ.g+=(Math.min(3,Math.hypot(ax,ay)/G)-econ.g)*Math.min(1,dt*4);
   if(S.suspendT>0){ S.suspendT-=dt; if(S.suspendT<=0){ S.suspendT=0; license().points=10; saveSettings(); toast('Patente restituita','10 punti: guida con attenzione'); } }
   if(econ.prevT!=null && world.time<econ.prevT-12) newDay(); econ.prevT=world.time;
-  updateJob(dt); try{ j2Update(dt); }catch(e){ console.warn('j2',e); } try{ f16Update(dt); }catch(e){ console.warn('f16',e); } try{ f17Update(dt); }catch(e){ console.warn('f17',e); } try{ f18Update(dt); }catch(e){ console.warn('f18',e); }
+  updateJob(dt); try{ j2Update(dt); }catch(e){ console.warn('j2',e); } try{ f16Update(dt); }catch(e){ console.warn('f16',e); } try{ f17Update(dt); }catch(e){ console.warn('f17',e); } try{ f18Update(dt); }catch(e){ console.warn('f18',e); } try{ f19Update(dt); }catch(e){ console.warn('f19',e); }
   if(moneyFxT>0) moneyFxT-=dt;
   econ.saveT=(econ.saveT||0)+dt; if(econ.saveT>5){ econ.saveT=0; saveCarState(); saveLast(); saveSettings(); }
 }
@@ -3570,7 +3570,7 @@ function renderWaypoint(tn){ const chip=$('#wpChip'); const w=started?S.wp:null;
 function navFor(){ const w=S.wp; NAV.for=w; if(!w) return; const r=navSolve(w.x,w.y); NAV.offRoad=r.off>12; return r; }
 function mapMarks(){ const m=[]; if(GASZ) m.push({x:GASZ.x,y:GASZ.y,c:'#3fa3ff',l:'B'}); m.push({x:AKZ.gas.x,y:AKZ.gas.y,c:'#3fa3ff',l:'B'},{x:(AKZ.garage.zone.x0+AKZ.garage.zone.x1)/2,y:AKZ.garage.zone.y1,c:'#f08c3a',l:'G'}); if(DEPOT) m.push({x:DEPOT.x,y:DEPOT.y,c:'#46c98b',l:'D'}); if(GZ) m.push({x:(GZ.zone.x0+GZ.zone.x1)/2,y:(GZ.zone.y0+GZ.zone.y1)/2,c:'#f08c3a',l:'G'});
   if(job&&job.type==='corriere'&&job.phase==='consegna') for(const p of job.parcels) if(!p.done) m.push({x:p.x,y:p.y,c:'#ffb30f',l:'',small:true});
-  lifeMarks(m); try{ j2Marks(m); }catch(e){} try{ f17Marks(m); }catch(e){} try{ f18Marks(m); }catch(e){} raceMarks(m); stationMarks(m); const t=jobTarget(); if(t) m.push({x:t.x,y:t.y,c:'#ffb30f',l:'',main:true}); if(S.wp) m.push({x:S.wp.x,y:S.wp.y,c:'#e04cff',l:'P',wp:true}); return m; }
+  lifeMarks(m); try{ j2Marks(m); }catch(e){} try{ f17Marks(m); }catch(e){} try{ f18Marks(m); }catch(e){} try{ f19Marks(m); }catch(e){} raceMarks(m); stationMarks(m); const t=jobTarget(); if(t) m.push({x:t.x,y:t.y,c:'#ffb30f',l:'',main:true}); if(S.wp) m.push({x:S.wp.x,y:S.wp.y,c:'#e04cff',l:'P',wp:true}); return m; }
 function drawMarks(x,toPx,big){ try{ mpMarks(x,toPx,big); }catch(e){} for(const k of mapMarks()){ let [px,py]=toPx(k.x,k.y); let edge=false;
     if(!big){ const cx=150,cy=150, dx=px-cx, dy=py-cy, lim=140; const s=Math.max(Math.abs(dx),Math.abs(dy))/lim; if(s>1){ if(!k.main&&!k.wp) continue; px=cx+dx/s; py=cy+dy/s; edge=true; } }
     const r=big?(k.l?13:k.main?11:7):(k.l?11:k.main?10:6);
@@ -4219,7 +4219,7 @@ const KONBINI_ITEMS=[['fiori','Mazzo di fiori (regalo per Yuki)',3000,'Li porti 
 function openShop(kind){ shopOpen=kind; $('#shop').hidden=false; for(const k in keyState) keyState[k]=false; renderShop(); }
 function closeShop(){ if(shopOpen==='results') endRace(); shopOpen=null; $('#shop').hidden=true; focusGame(); }
 function renderShop(){ const el=$('#shopBody'), t=$('#shopTitle'); const fr=freeMoney(), pr=n=>fr?'gratis':yenf(n); let h=''; if(shopOpen&&shopOpen.startsWith('j2')){ j2Shop(t,el); return; } if(shopOpen==='f18park'){ f18Shop(t,el); return; }
-  if(shopOpen==='results'){ t.textContent='Risultati · '+race.def.name; el.innerHTML=resultsHTML(); return; }
+  if(shopOpen==='results'){ t.textContent='Risultati · '+race.def.name; el.innerHTML=resultsHTML()+f19ResHTML(); return; }
   if(shopOpen==='train'){ t.textContent='Treno · '+STATIONS.find(s=>s.id===shopStation).name; el.innerHTML=trainHTML(); return; }
   if(shopOpen==='races'){ t.textContent='Gare'; el.innerHTML=raceListHTML(shopFlag); return; }
   if(shopOpen==='konbini'){ t.textContent='Konbini · コンビニ';
@@ -4470,7 +4470,7 @@ function finishRace(why){ if(!race||race.phase==='done') return; const d=race.de
       const key=raceRecKey(d.id); S.raceBest=S.raceBest||{}; if(S.raceBest[key]==null||tm<S.raceBest[key]){ S.raceBest[key]=tm; rec='Nuovo record con la '+CAR.name+': '+fmt(tm); }
       if(d.type==='drag' && race.react!=null) rows.push(['Tempo di reazione',race.react.toFixed(3)+' s']); if(d.type==='drag') rows.push(['Velocità all’arrivo',Math.round(Math.hypot(car.vx,car.vy)*3.6)+' km/h']); }
     try{ onRaceDone(d,d.type==='drift'?Math.round(race.score):tm); }catch(e){}
-    prize=Math.round(prize*repMult()*yukiMult()); if(prize) earn(prize); if(why==='done'||why==='finish') trophyRecord(d.id,pos); S.stats.races=(S.stats.races||0)+1; if(pos===1||pos==='oro') S.stats.wins=(S.stats.wins||0)+1; saveSettings(); }
+    prize=Math.round(prize*repMult()*yukiMult()); if(prize) earn(prize); if((why==='done'||why==='finish')&&!d.battle) trophyRecord(d.id,pos); S.stats.races=(S.stats.races||0)+1; if(pos===1||pos==='oro') S.stats.wins=(S.stats.wins||0)+1; saveSettings(); }
   race.result={why,pos,prize,rows,rec}; try{ mpRaceDone(); }catch(e){} storyEvent('race',{id:d.id,type:d.type,pos,why,medal:d.type==='drift'?(pos?['bronzo','argento','oro'].indexOf(pos)+1:0):0,diff:S.raceDiff||'normale'}); showResults();
 }
 function endRace(){ if(!race) return; const restore=race.restore; AI=AI.filter(a=>a.mode!=='race'); race=null; if(restore) initTraffic(); else buildAIMeshes(); $('#race').hidden=true; $('#cd').hidden=true; try{ speechSynthesis.cancel(); }catch(e){} }
@@ -4494,7 +4494,7 @@ function raceListHTML(flag){ const list=RACES.filter(r=>!flag||r.flag===flag);
   h+='<div class="jobs">'+list.map(r=>{ const rb=(S.raceBest||{})[r.id+':'+CAR.id]; const recTxt=rb==null?'nessun record':r.type==='drift'?'record '+rb+' punti':'record '+fmt(rb);
     const btns=r.bets?r.bets.map(b=>`<button class="btn" type="button" data-start="${r.id}" data-bet="${b}">Punta ${yenf(b)}</button>`).join(''):`<button class="btn pri" type="button" data-start="${r.id}">Partecipa${r.fee?' · '+yenf(r.fee):''}</button>`;
     return `<div class="jobcard"><div><div class="t">${r.name}</div><div class="d">${r.desc} Premi: ${r.prize.map(yenf).join(' / ')}. Con la ${CAR.name}: ${recTxt}.${r.type==='clandestina'&&!isNight()?' <b>Ora è giorno.</b>':''}${r.avail&&r.avail()?' <b>'+r.avail()+'.</b>':''}</div></div><div class="btns" style="flex-direction:column">${btns}</div></div>`; }).join('')+'</div>';
-  return h; }
+  h+=f19ListHTML(flag); return h; }
 function raceFlagHere(){ const p=onFoot?player:car; for(const k in FLAGS){ const f=FLAGS[k]; if(Math.hypot(p.x-f.x,p.y-f.y)<f.r) return k; } return null; }
 function raceMarks(m){ for(const k in FLAGS){ const f=FLAGS[k]; m.push({x:f.x,y:f.y,c:k==='notte'?'#7a3fb0':'#eef1f4',l:'F'}); } }
 function initRaceVisuals(){ const mat=c=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:0.25,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,fog:false});
@@ -4735,7 +4735,8 @@ function startRouteRace(def,sk,s0,s1){ const RR=routeOf(def.route);
       else { const a=makeRacer(P,s,off,k,sk()); a.lap=-1; race.racers.push(a); AI.push(a); } } return; }
   const P=routePath(RR,def.dir||1); race.path=P; race.finishS=P.L-10; race.pLap=0; const st=def.dir<0?20:6;
   const put=(s,off)=>{ const p=pathPose(P,s,off); setPose(p.x,p.y,p.h); race.pS=s; race.pOff=off; race.pIdx=p.i; };
-  if(def.type==='touge'){ put(st,1.3); const a=makeRacer(P,st,-1.3,0,Math.min(1.02,s1+0.02)); a.st.mu*=0.9; a.st.brake*=0.9; a.name=story().mi>=MISSIONS.findIndex(m=>m.id==='m17')?'Ryū Kurosawa':RIVALS[0]; race.racers.push(a); AI.push(a); }
+  if(def.type==='touge'&&def.battle){ const me=def.battle==='A'; put(me?st+12:st,me?-0.3:0.9); const a=makeRacer(P,me?st:st+12,me?0.9:-0.3,0,Math.min(1.02,s1+0.02)); a.name=RIVALS[0]; race.racers.push(a); AI.push(a); }
+  else if(def.type==='touge'){ put(st,1.3); const a=makeRacer(P,st,-1.3,0,Math.min(1.02,s1+0.02)); a.st.mu*=0.9; a.st.brake*=0.9; a.name=story().mi>=MISSIONS.findIndex(m=>m.id==='m17')?'Ryū Kurosawa':RIVALS[0]; race.racers.push(a); AI.push(a); }
   else if(def.type==='hillclimb'){ put(st,0); race.rivals=Array.from({length:5},(_,k)=>({name:k===0&&RR===KIRI?'Il fantasma del Kiri':RIVALS[k],time:simRally(P,st,race.finishS,0.93*(k===0?Math.min(1.03,s1+0.03):s0+(s1-s0)*(k/4)))})).sort((a,b)=>a.time-b.time); race.notes=paceNotes(P,st,race.finishS); }
   else { put(st,0); race.laps=1; } }
 CHAPTERS[6]='Il passo nella nebbia';
@@ -4833,7 +4834,7 @@ function rtStep(a,dt){ const R=a.R;
   { const r=routeAt(car.x,car.y); if(r&&r.R===R){ const ds=(r.q.i*R.ds-a.s)*a.dir, lat=r.q.d-rtLane(R,a.dir,a.lane); if(ds>0&&ds<gap&&Math.abs(lat)<2.2){ gap=ds-a.T.L/2-CAR.half[0]; vl=Math.max(0,(car.vx*Math.cos(a.h)+car.vy*Math.sin(a.h))); } } }
   if(cheatOn('freeze')){ a.v=0; return; }
   const acc=idm(a,a.v0,Math.max(0.3,gap),vl); a.v=Math.max(0,a.v+acc*dt); a.s+=a.dir*a.v*dt;
-  if(a.s<5||a.s>R.L-5){ a.dir*=-1; a.s=clamp(a.s,6,R.L-6); if(Math.random()<0.5) a.s=a.dir>0?8:R.L-8; }
+  if(R.closed){ a.s=((a.s%R.L)+R.L)%R.L; } else if(a.s<5||a.s>R.L-5){ a.dir*=-1; a.s=clamp(a.s,6,R.L-6); if(Math.random()<0.5) a.s=a.dir>0?8:R.L-8; }
   rtPlace(a); }
 
 /* ---------- the port job: containers from the quay ---------- */
@@ -5592,6 +5593,139 @@ body.f18on #hud, body.f18on .hud{visibility:hidden}
 #f18res,#f18cw,#f18ss{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:70}#f18res .f18r,#f18cw .f18b,#f18ss .f18b{background:rgba(18,20,26,.95);color:#fff;border-radius:14px;padding:16px 18px;width:min(520px,92vw);box-shadow:0 10px 30px rgba(0,0,0,.45)}
 #f18cw,#f18ss{top:auto;bottom:4%;transform:translateX(-50%)}#f18res table{width:100%;border-collapse:collapse;margin:8px 0}#f18res td{padding:4px 6px;border-bottom:1px solid #333}.f18t{font-weight:700;margin-bottom:8px}.f18scr{display:flex;justify-content:space-between;gap:10px;background:#0b1a12;color:#7dff9a;font:600 16px monospace;padding:10px;border-radius:8px;margin:8px 0}
 #f18timer{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:56;background:rgba(15,18,22,.85);color:#ffd34d;font:700 22px sans-serif;padding:6px 14px;border-radius:10px}`; document.head.appendChild(st); }
+
+/* ============================ FASE 19: touge battle e Wangan ============================ */
+var F19=null;
+function f19S(){ S.f19=S.f19||{}; const s=S.f19; s.touge=s.touge||0; s.tw=s.tw||{}; s.wan=s.wan||{}; s.wn=s.wn||0; return s; }
+/* ---------- the bay ring: a stadium-shaped loop on piers over the sea, with a ramp from the port ---------- */
+const WGR=(()=>{ const P=[], xa=0, xb=1250, yn=-985, ys=-1095, r=(yn-ys)/2, cy=(yn+ys)/2;
+  for(let x=xa;x<=xb;x+=62.5) P.push([x,yn]); for(let k=1;k<8;k++){ const a=Math.PI/2-k*Math.PI/8; P.push([xb+Math.cos(a)*r,cy+Math.sin(a)*r]); }
+  for(let x=xb;x>=xa;x-=62.5) P.push([x,ys]); for(let k=1;k<8;k++){ const a=-Math.PI/2-k*Math.PI/8; P.push([xa+Math.cos(a)*r,cy+Math.sin(a)*r]); }
+  const R=buildLoop('wangan','Anello Wangan',P,7.4); R.el.fill(6); R.closed=true; R.walls='parapet'; R.limit=100; return R; })();
+const WGS=buildRoute('wgs','Rampa Wangan',[[482,-880],[482,-905],[486,-940],[505,-970],[545,-984],[600,-985]],5.2,(s,L)=>6*sstep(10,L-30,s));
+WGS.walls='parapet'; WGS.limit=60;
+ROUTES.push(WGS,WGR); RT_ROUTES.push([WGR,5]);
+// the quay of the port stays open where the ramp leaves it
+PORT.boxes=PORT.boxes.filter(b=>!(b.x1>474&&b.x0<492&&b.y1>-912&&b.y0<-870));
+/* ---------- rivals ---------- */
+const F19R=[{n:'Kōji Arai',car:'Mikado Tanuki',col:'#f2c230',sk:0.9,prize:30000,t:'lo scattista dei tornanti'},{n:'Mei Fujisaki',car:'Kaze Tsubame',col:'#e8e9ea',sk:0.94,prize:45000,t:'non frena mai per prima'},
+  {n:'Daigo Ōno',car:'Mikado Oni V8',col:'#1b1d21',sk:0.97,prize:60000,t:'tutta potenza in uscita'},{n:'Rin Asakura',car:'Kaze Kitsune GT',col:'#d42a1e',sk:0.99,prize:80000,t:'la più pulita del passo'},
+  {n:'Tetsu Kamiya',car:'Kaze Raijin RX',col:'#1f4fa8',sk:1.01,prize:100000,t:'integrale e senza paura'},{n:'Haruto Kiriyama',car:'Sakura Hakone GT-R ’73',col:'#2e8b57',sk:1.04,prize:150000,t:'il Re del Kiri'}];
+const F19W=[{n:'Shō Hayami',car:'Kaze Hayate R',col:'#e8e9ea',k:0.93,prize:40000},{n:'Nao Kisaragi',car:'Mikado Oni V8',col:'#1b1d21',k:0.97,prize:60000},{n:'Ren Tachibana',car:'Kaze Ryūsei',col:'#1f4fa8',k:1.0,prize:90000},
+  {n:'Kaito Mizushima',car:'Ryūjin Tenrai',col:'#d42a1e',k:1.03,prize:130000},{n:'Aoi Kurose',car:'Ryūjin Hinotori',col:'#2a5ab0',k:1.06,prize:200000,t:'il Fantasma blu, re del Wangan'}];
+RACES.push(
+  {id:'bkdownA',type:'touge',battle:'A',name:'Battle del Kiri · discesa',desc:'Battle a turni in discesa.',fee:0,prize:[0],opp:1,flag:'battle',legal:true,route:'kiri',dir:-1},
+  {id:'bkdownB',type:'touge',battle:'B',name:'Battle del Kiri · discesa',desc:'Battle a turni in discesa.',fee:0,prize:[0],opp:1,flag:'battle',legal:true,route:'kiri',dir:-1},
+  {id:'bkupA',type:'touge',battle:'A',name:'Battle del Kiri · salita',desc:'Battle a turni in salita.',fee:0,prize:[0],opp:1,flag:'battle',legal:true,route:'kiri',dir:1},
+  {id:'bkupB',type:'touge',battle:'B',name:'Battle del Kiri · salita',desc:'Battle a turni in salita.',fee:0,prize:[0],opp:1,flag:'battle',legal:true,route:'kiri',dir:1});
+/* ---------- touge battle against the six rivals ---------- */
+function f19ListHTML(flag){ if(flag!=='kvetta'&&flag!=='kbase') return ''; const s=f19S(), dir=flag==='kvetta'?-1:1;
+  let h=`<div class="sect">Battle a turni · ${dir<0?'in discesa':'in salita'}</div><p class="gnote">Si parte in fila: chi sta davanti deve arrivare con almeno 2 secondi di vantaggio. Se chi insegue sorpassa e arriva primo, vince lui. Altrimenti ci si scambia i posti, fino a 4 manche. Si sfidano in ordine; l’ultimo è il re della montagna.</p><div class="jobs">`;
+  F19R.forEach((r,i)=>{ const beat=i<s.touge, open=i<=s.touge; h+=`<div class="jobcard"><div><div class="t">${i+1}. ${r.n}${i===5?' 👑':''}</div><div class="d">${r.car} · ${r.t}${beat?' · <b>battuto</b>':''}. Premio ${yenf(r.prize)}${beat?' (rivincita: '+yenf(Math.round(r.prize*0.2))+')':''}.</div></div>${open?`<button class="btn pri" type="button" data-f19="tb:${i}:${dir}">Sfida</button>`:'<span class="gna">🔒</span>'}</div>`; });
+  return h+'</div>'; }
+function f19Battle(k,dir){ if(race){ toast('Sei già in gara',''); return; } F19.b={k,dir,round:1,lead:'riv',hist:[]}; closeShop(); f19Round(); }
+function f19Round(){ const B=F19.b; const id=(B.dir<0?'bkdown':'bkup')+(B.lead==='me'?'A':'B'); startRace(id,0); if(!race){ F19.b=null; return; }
+  const R=F19R[B.k], a=race.racers[0]; if(a){ a.name=R.n; a.col=R.col; const df={facile:0.95,normale:1,difficile:1.04}[S.raceDiff]||1; a.st=racerStats(R.sk*df); try{ buildAIMeshes(); }catch(e){} }
+  race.f19={k:B.k,round:B.round,lead:B.lead}; toast('Manche '+B.round+' · '+R.n,B.lead==='me'?'Sei davanti: staccalo di 2 secondi':'Insegui: sorpassalo o restagli attaccato'); }
+// times of both cars at the finish (the one still running is estimated, as in the normal results)
+function f19Times(){ const a=race.racers[0], tm=race.result&&race.result.why==='done'?race.time:null; let ta=a&&a.time;
+  if(ta==null&&a){ const left=race.finishS-a.s; ta=(tm||race.time)+Math.max(0.5,left/Math.max(8,a.v||a.st.vtop*0.6)); } return {me:tm,riv:ta}; }
+function f19Decide(lead,tMe,tRiv){ // returns 'me' | 'riv' | 'swap'
+  if(tMe==null) return 'riv'; const L=lead==='me'?tMe:tRiv, Ch=lead==='me'?tRiv:tMe, d=Ch-L;
+  if(d<0) return lead==='me'?'riv':'me'; if(d>=2) return lead; return 'swap'; }
+function f19ResHTML(){ if(!F19||!race||!race.def||!race.def.battle) return ''; if(race.mp) return f19MPRes();
+  const B=F19.b; if(!B||!race.f19) return ''; if(!race.f19.dec){ const T=f19Times(); race.f19.T=T; race.f19.dec=f19Decide(B.lead,T.me,T.riv); B.hist.push({lead:B.lead,T,dec:race.f19.dec}); if(race.f19.dec!=='swap') f19BattleEnd(race.f19.dec); else if(B.round>=4){ race.f19.dec='pari'; f19BattleEnd('pari'); } }
+  const R=F19R[B.k], T=race.f19.T, d=race.f19.dec, gap=T.me!=null?Math.abs(T.me-T.riv):null;
+  let h=`<div class="sect">Battle · manche ${B.round} con ${R.n}</div><p>${T.me==null?'Non sei arrivato al traguardo.':(B.lead==='me'?'Eri davanti':'Inseguivi')+': '+(T.me<T.riv?'sei arrivato prima di '+gap.toFixed(2)+' s':'sei arrivato dopo di '+gap.toFixed(2)+' s')+'.'}</p>`;
+  if(d==='swap'&&B.round<4) h+=`<p>Meno di 2 secondi di distacco: <b>si scambiano i posti</b>.</p><div class="btns"><button class="btn pri" type="button" data-f19="tnext">Manche ${B.round+1}</button></div>`;
+  else h+=`<p><b>${d==='me'?'Hai vinto la battle!':d==='riv'?R.n+' vince la battle.':'Quattro manche senza distacco: pareggio.'}</b></p>`;
+  return h; }
+function f19BattleEnd(res){ const B=F19.b; if(!B||B.done) return; B.done=true; const s=f19S(), R=F19R[B.k];
+  if(res==='me'){ const first=B.k>=s.touge; const p=first?R.prize:Math.round(R.prize*0.2); earn(p); if(first) s.touge=B.k+1; s.tw[B.k+':'+B.dir]=1; saveSettings();
+    setTimeout(()=>toast(first?(B.k===5?'Sei il nuovo Re del Kiri! 👑':'Battuto '+R.n):'Rivincita vinta',yenf(p)+(first&&B.k<5?' · prossimo: '+F19R[B.k+1].n:'')),400); } }
+function f19Next(){ const B=F19.b; if(!B) return; closeShop(); B.round++; B.lead=B.lead==='me'?'riv':'me'; setTimeout(f19Round,200); }
+/* ---------- the same battle with a friend in a room ---------- */
+function f19MPHTML(){ if(!MP.code) return ''; const n=mpOrder().length;
+  return `<div class="opt"><div class="txt"><div class="t">Battle del Kiri con un amico</div><div class="d">I primi due della stanza, a turni: chi sta davanti deve staccare l’altro di 2 secondi. Manche dopo manche si scambiano i posti, fino a 4. ${n<2?'<b>Serve un amico nella stanza.</b>':''}</div></div><select id="f19mpDir" aria-label="Verso"><option value="-1">In discesa</option><option value="1">In salita</option></select></div><div class="btns"><button type="button" class="btn pri" data-f19="mpb" ${n<2?'disabled':''}>Inizia la battle</button></div>`; }
+function f19MPStart(dir,round,lead){ F19.mpb={dir,round,lead}; const id=(dir<0?'bkdown':'bkup')+(lead==='A'?'A':'B'); mpRaceStart(id); try{ mpSay('Battle del Kiri · manche '+round+' · '+(dir<0?'discesa':'salita')); }catch(e){} togglePause&&togglePause(false); }
+function f19MPRes(){ const at=race.mp.at, o=(MP.raceR&&MP.raceR.at===at?MP.raceR.order:[]).slice(0,2); if(o.length<2) return '';
+  const lead=race.def.battle==='A'?o[0]:o[1], ch=lead===o[0]?o[1]:o[0], rl=MP.res[lead], rc=MP.res[ch]; const nm=u=>u===MP.me?'tu':((MP.players[u]||{}).name||'?');
+  if(!(rl&&rl.at===at)||!(rc&&rc.at===at)) return `<div class="sect">Battle con ${esc(nm(o[0]===MP.me?o[1]:o[0]))}</div><p>In attesa del risultato dell’altro…</p>`;
+  let dec; if(rl.v==null&&rc.v==null) dec='pari'; else if(rl.v==null) dec=ch; else if(rc.v==null) dec=lead; else { const d=rc.v-rl.v; dec=d<0?ch:d>=2?lead:'swap'; }
+  const M=(F19&&F19.mpb)||{round:1}; let h=`<div class="sect">Battle · manche ${M.round||1}</div><p>Davanti: ${esc(nm(lead))}. ${rl.v!=null&&rc.v!=null?'Distacco '+(rc.v-rl.v).toFixed(2)+' s.':''}</p>`;
+  if(dec==='swap'&&(M.round||1)<4){ h+='<p>Meno di 2 secondi: <b>si scambiano i posti</b>.</p>'; if(mpIsHost()) h+=`<div class="btns"><button class="btn pri" type="button" data-f19="mpnext">Manche ${(M.round||1)+1}</button></div>`; else h+='<p class="gnote">La prossima manche la fa partire il capo stanza.</p>'; }
+  else h+=`<p><b>${dec==='pari'||dec==='swap'?'Pareggio.':(dec===MP.me?'Hai vinto la battle!':esc(nm(dec))+' vince la battle.')}</b></p>`; return h; }
+/* ---------- Wangan: flash a racer on the ring at night ---------- */
+function f19Night(){ return world.time>=20||world.time<5; }
+function f19OnRing(){ const r=routeAt(car.x,car.y); return r&&(r.R===WGR)?r:null; }
+function f19WSpawn(){ const s=f19S(), k=Math.min(F19W.length-1,s.wn), W=F19W[k], r=f19OnRing(); if(!r) return; const R=WGR, ps=r.q.i*R.ds, dir=(Math.cos(car.h)*R.tx[r.q.i]+Math.sin(car.h)*R.ty[r.q.i])>=0?1:-1;
+  const a={type:'racer',T:AIT.racer,mode:'rt',R,dir,lane:0,s:((ps+dir*260)%R.L+R.L)%R.L,v:27,v0:30,stun:0,hitT:0,honkT:0,col:W.col,name:W.n,id:Math.random(),f19:true,k,off:null};
+  rtPlace(a); AI.push(a); try{ buildAIMeshes(); }catch(e){} F19.w={a,k,phase:'cruise',t:0}; f19Label(W.n); toast('Wangan · '+W.n,'Una '+W.car+' gira sull’anello. Affiancala e lampeggia con gli abbaglianti per sfidarla'); }
+function f19Label(txt){ if(F19.lab){ scene.remove(F19.lab); F19.lab=null; } if(!txt) return; const cv=document.createElement('canvas'); cv.width=256; cv.height=56; const x=cv.getContext('2d'); x.fillStyle='rgba(10,12,16,.75)'; x.fillRect(0,0,256,56); x.fillStyle='#ffd34d'; x.font='700 30px sans-serif'; x.textAlign='center'; x.fillText(txt,128,38);
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),depthTest:false})); sp.scale.set(4.5,1,1); scene.add(sp); F19.lab=sp; }
+function f19WDespawn(){ const W=F19.w; if(!W) return; AI=AI.filter(x=>x!==W.a); try{ buildAIMeshes(); }catch(e){} F19.w=null; f19Label(null); }
+function f19RingPos(a,off){ const R=a.R, sN=((a.s%R.L)+R.L)%R.L, fi=sN/R.ds, i=Math.floor(fi)%R.N, j=(i+1)%R.N, f=fi-Math.floor(fi);
+  const x=lerp(R.px[i],R.px[j],f), y=lerp(R.py[i],R.py[j],f); a.x=x+R.nx[i]*off; a.y=y+R.ny[i]*off; a.h=Math.atan2(R.ty[i],R.tx[i])+(a.dir<0?Math.PI:0); a.i=i; }
+function f19WStep(a,dt){ const W=F19.w; if(!W||W.a!==a||W.phase==='cruise'||W.phase==='after'){ rtStep(a,dt); if(a.R.closed){ a.s=((a.s%a.R.L)+a.R.L)%a.R.L; } return; }
+  const R=a.R, D=F19W[W.k]; if(W.phase==='count'){ a.v=Math.max(a.v,22); }
+  const vmax=carStats(CAR).vmax/3.6*D.k; let vt=vmax; const i0=Math.floor((((a.s%R.L)+R.L)%R.L)/R.ds);
+  for(let k=1;k<70;k++){ const i=((i0+a.dir*k)%R.N+R.N)%R.N, c=Math.abs(R.curv[i]); if(c>1e-4){ const vc=Math.sqrt(1.05*9.8*D.k/c), dist=k*R.ds; vt=Math.min(vt,Math.sqrt(vc*vc+2*6.5*dist)); } }
+  // traffic: change lane when the way is blocked, otherwise follow
+  let blocked=null; for(const o of AI){ if(o===a||o.mode!=='rt'||o.R!==R||o.dir!==a.dir) continue; let ds=(o.s-a.s)*a.dir; ds=((ds%R.L)+R.L)%R.L; if(ds>70) continue; if(o.lane===a.lane&&(!blocked||ds<blocked.ds)) blocked={o,ds}; }
+  if(blocked){ const other=1-a.lane; const free=!AI.some(o=>o!==a&&o.mode==='rt'&&o.R===R&&o.dir===a.dir&&o.lane===other&&Math.abs((((o.s-a.s)%R.L)+R.L*1.5)%R.L-R.L/2)<25);
+    if(free&&!(a.lcT>0)){ a.lane=other; a.lcT=2; } else if(blocked.ds<40) vt=Math.min(vt,blocked.o.v+(blocked.ds-12)*0.5); }
+  a.lcT=(a.lcT||0)-dt; const tgt=rtLane(R,a.dir,a.lane); a.offF=a.offF==null?tgt:a.offF+(tgt-a.offF)*Math.min(1,dt*1.8);
+  a.v=a.v<vt?Math.min(vt,a.v+3.4*D.k*dt*(1-a.v/(vmax*1.05))):Math.max(vt,a.v-7*dt); a.s+=a.dir*a.v*dt; W.dR+=a.v*dt; a.s=((a.s%R.L)+R.L)%R.L; f19RingPos(a,a.offF); }
+function f19WTick(dt){ const s=f19S(); let W=F19.w; const r=f19OnRing();
+  if(!W){ if(r&&f19Night()&&!race&&!onFoot){ F19.spT=(F19.spT||0)-dt; if(F19.spT<=0){ F19.spT=25; f19WSpawn(); } } return; }
+  if(W.a.mode!=='rt'){ if(W.phase==='race') f19WEnd('me','Il rivale ha avuto un incidente'); f19WDespawn(); return; }
+  if(F19.lab) F19.lab.position.set(W.a.x,hAt(W.a.x,W.a.y)+2.6,-W.a.y);
+  const d=Math.hypot(W.a.x-car.x,W.a.y-car.y), vP=Math.hypot(car.vx,car.vy), hi=ltHigh()||F19.flashBtn; F19.flashBtn=false;
+  if(W.phase==='cruise'||W.phase==='after'){ W.t+=dt; if(W.phase==='after'&&W.t>20||!r&&d>900||!f19Night()&&W.phase==='cruise'&&d>300){ f19WDespawn(); return; }
+    const same=Math.cos(W.a.h-car.h)>0.9; W.near=W.phase==='cruise'&&r&&d<16&&same&&vP>16&&W.a.v>16;
+    if(W.near&&hi&&!F19.hiPrev){ W.phase='count'; W.t=3; W.dR=0; W.dP=0; W.pi=r.q.i; W.out=0; toast(F19W[W.k].n+' accetta!','Si parte tra 3 secondi: vince chi stacca l’altro di 300 m'); f19Beep(660); } }
+  else if(W.phase==='count'){ W.t-=dt; if(Math.floor(W.t+dt)!==Math.floor(W.t)&&W.t>0) f19Beep(660); if(W.t<=0){ W.phase='race'; W.dR=0; W.dP=0; f19Beep(990); } }
+  if(W.phase==='race'||W.phase==='count'){ if(r){ const R=WGR; let di=r.q.i-W.pi; if(di>R.N/2) di-=R.N; if(di<-R.N/2) di+=R.N; if(W.phase==='race') W.dP+=di*R.ds*W.a.dir; W.pi=r.q.i; W.out=0; } else { W.out+=dt; if(W.out>4&&W.phase==='race') f19WEnd('riv','Hai lasciato l’anello'); }
+    if(W.phase==='race'){ const gap=W.dP-W.dR; W.gap=gap; if(gap>=300) f19WEnd('me'); else if(gap<=-300) f19WEnd('riv'); else if(W.dR>9000) f19WEnd('pari'); } }
+  F19.hiPrev=hi; }
+function f19WEnd(res,why){ const W=F19.w; if(!W||W.phase==='after') return; W.phase='after'; W.t=0; const s=f19S(), D=F19W[W.k];
+  if(res==='me'){ const first=!s.wan[W.k]; const p=first?D.prize:Math.round(D.prize*0.2); earn(p); s.wan[W.k]=1; if(first&&W.k===s.wn) s.wn=Math.min(F19W.length,W.k+1); saveSettings(); toast(first&&W.k===4?'Sei il nuovo Re del Wangan!':'Hai staccato '+D.n,(why?why+' · ':'')+yenf(p)); }
+  else if(res==='riv') toast(D.n+' ti ha staccato',why||'Riprova: torna sull’anello di notte'); else toast('Nessuno stacca l’altro','Pareggio sul Wangan'); W.a.v0=30; }
+function f19Beep(f){ if(!AC) return; try{ const o=AC.createOscillator(), g=AC.createGain(); o.frequency.value=f; g.gain.value=0.08*(S.volume==null?1:S.volume); o.connect(g); g.connect(AC.destination); const t=AC.currentTime; g.gain.setValueAtTime(g.gain.value,t); g.gain.exponentialRampToValueAtTime(0.001,t+0.25); o.start(t); o.stop(t+0.3); }catch(e){} }
+/* ---------- HUD ---------- */
+function f19Hud(){ let el=document.getElementById('f19hud'); let txt='', btn=false;
+  if(race&&race.def&&race.def.battle&&race.phase==='run'){ const a=race.racers[0]; const lead=race.mp?(race.def.battle==='A'?mpSlot(MP.me)===0:mpSlot(MP.me)===1):race.f19&&race.f19.lead==='me';
+    if(a){ const ds=race.pS-a.s, v=Math.max(5,lead?a.v:Math.hypot(car.vx,car.vy)); txt=`Battle · ${race.f19?'manche '+race.f19.round:'con un amico'} · ${lead?'sei davanti':'insegui'} · ${ds>=0?'+':''}${(ds/v).toFixed(1)} s`; } else txt='Battle con un amico · '+(lead?'sei davanti':'insegui'); }
+  const W=F19.w; if(W&&!race){ if(W.phase==='race') txt=`Wangan · ${F19W[W.k].n} · ${W.gap>=0?'+':''}${Math.round(W.gap||0)} m (servono 300)`; else if(W.phase==='count') txt=`Wangan · via tra ${Math.ceil(W.t)}`; else if(W.near){ txt=`${F19W[W.k].n} è qui accanto: lampeggia per sfidarlo`; btn=true; } }
+  if(!txt){ if(el) el.remove(); return; } if(!el){ el=document.createElement('div'); el.id='f19hud'; el.innerHTML='<span></span><button type="button" data-f19="flash">💡 Lampeggia</button>'; document.body.appendChild(el); }
+  el.firstChild.textContent=txt; el.lastChild.style.display=btn?'':'none'; }
+document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-f19]'); if(!b||!F19) return; const [k,v,w]=b.dataset.f19.split(':');
+  if(k==='tb') f19Battle(+v,+w); else if(k==='tnext') f19Next(); else if(k==='flash') F19.flashBtn=true;
+  else if(k==='mpb'){ const d=+(($('#f19mpDir')||{}).value||-1); f19MPStart(d,1,'A'); }
+  else if(k==='mpnext'&&race){ const dir=race.def.dir, lead=race.def.battle==='A'?'B':'A', rd=((F19.mpb&&F19.mpb.round)||1)+1; closeShop(); setTimeout(()=>f19MPStart(dir,rd,lead),300); } });
+/* ---------- the ring on piers, with sodium lamps ---------- */
+function f19Build(){ const grp=new THREE.Group(); scene.add(grp); const conc=new THREE.MeshStandardMaterial({color:C(0xa7aaa8),roughness:0.95,side:THREE.DoubleSide}), white=new THREE.MeshStandardMaterial({color:C(0xeeeeea),roughness:0.6,polygonOffset:true,polygonOffsetFactor:-14,polygonOffsetUnits:-28});
+  const add=(g,m)=>{ const o=new THREE.Mesh(g,m); o.receiveShadow=true; grp.add(o); return o; };
+  const lampM=new THREE.MeshStandardMaterial({color:C(0xffc070),emissive:C(0xffa040),emissiveIntensity:0.2}); nightMats.lamp.push(lampM); const steel=new THREE.MeshStandardMaterial({color:C(0x8c949c),metalness:0.5,roughness:0.4});
+  const pil=new THREE.CylinderGeometry(1.1,1.3,1,12).translate(0,0.5,0), pm=new THREE.InstancedMesh(pil,conc,400), poleG=new THREE.CylinderGeometry(0.1,0.12,9,6).translate(0,4.5,0), headG=new THREE.BoxGeometry(1.2,0.25,0.5);
+  const poles=new THREE.InstancedMesh(poleG,steel,500), heads=new THREE.InstancedMesh(headG,lampM,500); let pc=0, lc=0; const m4=new THREE.Matrix4(), q=new THREE.Quaternion(), ps=new THREE.Vector3(), sc=new THREE.Vector3(), up=new THREE.Vector3(0,1,0);
+  for(const R of [WGS,WGR]){ const N=R.closed?R.N:R.N-1, hw=i=>R.hwA[i%R.N], pred=i=>!insideOther(R,R.px[i%R.N]+R.nx[i%R.N]*hw(i)*1.1,R.py[i%R.N]+R.ny[i%R.N]*hw(i)*1.1);
+    add(rib(R,0,N,i=>-hw(i)-1.2,i=>hw(i)+1.2,0.03,8),roadMat(R)); add(rib(R,0,N,i=>-hw(i)-1.2,i=>hw(i)+1.2,-0.9,8),conc);
+    add(rib(R,0,N,i=>-hw(i)+0.15,i=>-hw(i)+0.3,0.045,8),white); add(rib(R,0,N,i=>hw(i)-0.3,i=>hw(i)-0.15,0.045,8),white);
+    for(const o of R===WGR?[-R.hw/2,0,R.hw/2]:[0]) add(rib(R,0,N,o-0.08,o+0.08,0.045,8,o===0?null:i=>Math.floor(i*R.ds/6)%2===0),white);
+    for(const sd of [1,-1]){ const o=i=>sd*(hw(i)+1.2); add(wallRibP(R,0,N,o,i=>R.el[i%R.N]-0.9,i=>R.el[i%R.N]+1.0,i=>!insideOther(R,R.px[i]+R.nx[i]*o(i),R.py[i]+R.ny[i]*o(i))&&R.el[i]>0.5),conc); }
+    for(let i=4;i<R.N;i+=9){ const top=R.el[i]-0.9; if(top<1) continue; q.setFromAxisAngle(up,Math.atan2(R.ty[i],R.tx[i])); ps.set(R.px[i],-3,-R.py[i]); sc.set(1,top+3,1); m4.compose(ps,q,sc); if(pc<400) pm.setMatrixAt(pc++,m4); }
+    for(let i=0;i<R.N;i+=20) for(const sd of [1,-1]){ if(R.el[i]<2) continue; const o=sd*(hw(i)+1.3), x=R.px[i]+R.nx[i]*o, y=R.py[i]+R.ny[i]*o; if(insideOther(R,x,y)) continue; m4.makeTranslation(x,R.el[i],-y); if(lc<500) poles.setMatrixAt(lc,m4);
+      q.setFromAxisAngle(up,Math.atan2(R.ty[i],R.tx[i])); ps.set(R.px[i]+R.nx[i]*(o-sd*0.6),R.el[i]+9,-(R.py[i]+R.ny[i]*(o-sd*0.6))); sc.set(1,1,1); m4.compose(ps,q,sc); if(lc<500) heads.setMatrixAt(lc++,m4); } }
+  pm.count=pc; poles.count=heads.count=lc; pm.castShadow=true; grp.add(pm,poles,heads);
+  // gantry with the name of the ring at the top of the ramp
+  const i=WGS.N-20, g=new THREE.Group(); g.position.set(WGS.px[i],WGS.el[i],-WGS.py[i]); g.rotation.y=Math.atan2(WGS.ty[i],WGS.tx[i]); grp.add(g);
+  for(const s of [1,-1]){ const p=new THREE.Mesh(new THREE.BoxGeometry(0.4,6.5,0.4),steel); p.position.set(0,3.25,s*(WGS.hw+1.6)); g.add(p); }
+  const sg=new THREE.Mesh(new THREE.BoxGeometry(0.3,1.5,WGS.hw*2+3),[steel,steel,steel,steel,new THREE.MeshBasicMaterial({map:f18Label('湾岸線 WANGAN','Anello · 100',512,128,'#1e6a3a','#ffffff')}),steel]); sg.position.y=6; g.add(sg); F19.grp=grp; }
+function f19Marks(m){ if(F19&&F19.w) m.push({x:F19.w.a.x,y:F19.w.a.y,c:'#ffd34d',l:'W'}); }
+function f19Update(dt){ if(!started) return; if(!F19){ F19={b:null,w:null,mpb:null}; f19S(); try{ f19Build(); }catch(e){ console.warn('f19 build',e); } }
+  f19WTick(dt); if(F19.b&&!race&&F19.b.done) F19.b=null; F19.hudT=(F19.hudT||0)-dt; if(F19.hudT<=0){ F19.hudT=0.2; f19Hud(); } }
+{ const st=document.createElement('style'); st.textContent=`#f19hud{position:fixed;left:50%;top:56px;transform:translateX(-50%);z-index:56;display:flex;gap:10px;align-items:center;background:rgba(15,18,22,.85);color:#ffd34d;font:700 16px sans-serif;padding:7px 14px;border-radius:10px}#f19hud button{border:0;border-radius:8px;background:#ffd34d;color:#111;font:700 15px sans-serif;padding:6px 10px}`; document.head.appendChild(st); }
 
 function routeOf(id){ return {kiri:KIRI,rally:RALLY,suzaku:SUZAKU,akx:AKX,cast:CAST,sta:STA}[id]; }
 function loopPath(R){ return {N:R.N,px:R.px,py:R.py,tx:R.tx,ty:R.ty,nx:R.nx,ny:R.ny,curv:R.curv,cum:R.cum,L:R.L,closed:true,hw:R.hw-1.2,surf:null,track:true,ds:R.ds,R}; }
@@ -9479,7 +9613,7 @@ function renderAccBox(){ const box=$('#accBox'); if(!box) return; if(!ON.ok){ bo
 function onRefreshPane(){ try{ if(tab==='online'&&!$('#menu').hidden) renderPane(); }catch(e){} }
 
 /* ---------- Opzioni → Online ---------- */
-const LB_RACES=()=>RACES.filter(r=>r.type!=='sprint'&&r.type!=='clandestina');
+const LB_RACES=()=>RACES.filter(r=>r.type!=='sprint'&&r.type!=='clandestina'&&!r.battle);
 function onlineHTML(){ let h='<div class="sect">Account</div>';
   if(!ON.ok){ h+=`<div class="opt"><div class="txt"><div class="t">Salvataggio online non disponibile qui</div><div class="d">Questa pagina non può collegarsi a Internet. Account, salvataggio online e classifiche funzionano sul sito <a href="${ON_SITE}" target="_blank" rel="noopener">massxxx.github.io/Tsurugi</a> e nelle app Tsurugi e Tsurugi Lite. Qui la partita resta salvata solo in questo browser.</div></div></div>`; return h; }
   if(!ON.ready) h+=`<div class="opt"><div class="txt"><div class="t">${ON.state==='err'?'Servizio online non disponibile':'Collegamento…'}</div><div class="d">${esc(ON.err||'')}</div></div></div>`;
@@ -9499,7 +9633,7 @@ async function onLbFill(){ const el=$('#lbList'); if(!el||!ON.ready||!ON.lbSel) 
   el.innerHTML='<p class="gna">Carico…</p>';
   try{ const q=await withTimeout(ON.db.collection('lb').doc(id).collection('runs').orderBy('v').limit(20).get(),15000); const rows=q.docs.map(x=>Object.assign({uid:x.id},x.data())); ON.lbCache[id]={t:Date.now(),rows}; if(ON.lbSel===id) draw(rows); }
   catch(e){ console.warn('lb',e); el.innerHTML='<p class="gna">Classifica non disponibile (connessione?).</p>'; } }
-async function onRaceDone(d,val){ if(!ON.user||!ON.ready||!d) return; if(d.type==='sprint'||d.type==='clandestina') return; const drift=d.type==='drift';
+async function onRaceDone(d,val){ if(!ON.user||!ON.ready||!d) return; if(d.type==='sprint'||d.type==='clandestina'||d.battle) return; const drift=d.type==='drift';
   if(!(val>0)||(!drift&&val<8)||(drift&&val>200000)) return; const v=drift?-Math.round(val):Math.round(val*1000)/1000;
   try{ const ref=ON.db.collection('lb').doc(d.id).collection('runs').doc(ON.user.uid); const s=await withTimeout(ref.get(),15000); if(s.exists&&s.data().v<=v) return;
     await ref.set({name:String(S.player.name||'Giocatore').slice(0,20),car:CAR.name,v,cheat:Object.values(S.cheats||{}).some(Boolean),ms:Date.now()}); delete ON.lbCache[d.id]; toast('Classifica online','Tempo registrato: '+lbFmt(d,v)); }
@@ -9856,7 +9990,7 @@ function mpHour(){ if(!mpIn()||!MP.meta||mpIsHost()||MP.meta.hour==null) return 
 function mpWeather(){ if(!mpIn()||!MP.meta||mpIsHost()) return null; return WEATHERS[MP.meta.w]?MP.meta.w:null; }
 
 /* ---------- races together ---------- */
-async function mpRaceStart(id){ if(!mpIsHost()) return; const o=mpOrder(); if(!LB_RACES().find(r=>r.id===id)) return;
+async function mpRaceStart(id){ if(!mpIsHost()) return; const o=mpOrder(); if(!LB_RACES().find(r=>r.id===id)&&!RACES.find(r=>r.id===id&&r.battle)) return;
   await mpRef('race').set({id,at:Math.round(mpNow()+9000),ai:!!(MP.meta&&MP.meta.ai),order:o}).catch(e=>{ console.warn('mp race',e); toast('Gara non partita',''); });
   Promise.all(o.map(u=>mpRef('res/'+u).remove().catch(()=>{}))).catch(()=>{}); }
 function mpRaceCheck(){ const R=MP.raceR; if(!R||!R.order||R.at===MP.lastRaceAt) return; if(R.order.indexOf(MP.me)<0) return;
@@ -9911,6 +10045,7 @@ function mpHTML(){ let h='<div class="sect">Gioca con gli amici</div>';
   h+=`<div class="opt"><div class="txt"><div class="t">Auto solide</div><div class="d">${M.collide?'Le auto degli amici si urtano.':'Fantasma: ci si passa attraverso.'} ${host?'Lo decidi tu, anche durante il gioco.':'Lo decide il capo stanza.'}</div></div>${host?`<input class="sw" type="checkbox" data-on="mpCollide" ${M.collide?'checked':''} aria-label="Auto solide">`:`<b>${M.collide?'Sì':'No'}</b>`}</div>`;
   h+=`<div class="opt"><div class="txt"><div class="t">Avversari del computer nelle gare</div><div class="d">${M.ai?'Riempiono la griglia insieme agli amici (ognuno vede i suoi).':'Solo amici.'}</div></div>${host?`<input class="sw" type="checkbox" data-on="mpAI" ${M.ai?'checked':''} aria-label="Avversari del computer">`:`<b>${M.ai?'Sì':'No'}</b>`}</div>`;
   if(host) h+=`<div class="opt"><div class="txt"><div class="t">Gara insieme</div><div class="d">Tutti vengono portati sulla griglia: si parte dopo 9 secondi, con il conto alla rovescia uguale per tutti.</div></div><select id="mpRaceSel" aria-label="Gara">${LB_RACES().map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join('')}</select></div><div class="btns"><button type="button" class="btn pri" data-on="mpRace">Avvia la gara</button></div>`;
+  if(host) h+=f19MPHTML();
   const R=MP.raceR; if(R&&R.at){ const d=RACES.find(r=>r.id===R.id); const rows=mpResultsRows(R.at,d&&d.type); h+=`<div class="opt"><div class="txt"><div class="t">Ultima gara: ${esc(d?d.name:R.id)}</div><div class="d">${rows.map((r,i)=>`${r.v!=null?(i+1)+'° ':''}${esc(r.name)} ${r.v!=null?(d&&d.type==='drift'?r.v+' punti':fmt(r.v)):r.why?'—':'in corsa'}`).join(' · ')}</div></div></div>`; }
   h+='<div class="sect">Messaggi</div><div class="mpchat">'+(MP.chat.length?MP.chat.slice(-8).map(m=>`<div><b>${esc(m.uid===MP.me?'Tu':m.name)}</b> ${esc(m.text)}</div>`).join(''):'<span class="gna">Nessun messaggio.</span>')+'</div>';
   h+='<div class="btns">'+MP_QUICK.map((q,i)=>`<button type="button" class="btn" data-on="mpQuick" data-i="${i}">${esc(q)}</button>`).join('')+'</div><form id="mpChatForm" class="cheatform"><input name="t" maxlength="120" autocomplete="off" placeholder="Scrivi un messaggio" aria-label="Messaggio"><button class="btn" type="submit">Invia</button></form>';
