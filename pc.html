@@ -2469,7 +2469,8 @@ function realShiftOk(g){ if(g===1) return true; const c=car;
   const w=gbWear(); if(w>0.5&&Math.random()<(w-0.5)*0.9){ grindSnd(); if(w>0.85&&Math.random()<0.5){ toast('La marcia non entra','Il cambio è consumato: revisione in Officina'); return false; } toast('Il cambio gratta','È consumato: revisione in Officina'); }
   return true; }
 // H shifter: the lever position decides the gear
-function hShiftRead(btn){ if(!S.wH||S.gearbox!=='manual') return; let sel=null; for(const k in S.wH){ const i=S.wH[k]; if(i!=null&&i>=0&&btn(i)>0.5) sel=k; }
+function hShiftRead(btn,pad){ if(!S.wH||S.gearbox!=='manual') return; if(S.wHid&&pad&&pad.id!==S.wHid) return; RS.hSeen=true; for(const k in S.wH){ const i=S.wH[k]; if(i!=null&&i>=0&&btn(i)>0.5) RS.hFrame=k; } }
+function hShiftApply(){ if(!RS.hSeen) return; const sel=RS.hFrame==null?null:RS.hFrame; RS.hSeen=false; RS.hFrame=null; if(!S.wH||S.gearbox!=='manual') return;
   const want=sel==null?1:sel==='R'?0:(+sel)+1; if(want>CAR.gears.length-1) return;
   if(sel!==RS.hSel){ RS.hSel=sel; RS.hTried=false; if(realShiftOn()&&car.gear!==want&&car.gear!==1){ car.gear=1; car.shiftT=0; } }
   if(car.gear===want||car.shiftT>0) return;
@@ -2493,10 +2494,10 @@ function rsUpdate(dt){ if(RS.grindT>0) RS.grindT-=dt; if(car.kick>0) car.kick=Ma
 let HD=null;
 function hDetect(){ const el=document.getElementById('hDet'); if(!el) return; if(HD&&HD.t) clearInterval(HD.t); const steps=['1','2','3','4','5','6','R'];
   HD={i:0,got:{},prev:{},t:null}; const say=()=>{ const k=steps[HD.i]; el.innerHTML=HD.i>=steps.length?'':`<div class="d"><b>${k==='R'?'Inserisci la retromarcia':'Inserisci la '+k+'ª'}</b> con la leva del cambio a H (frizione premuta), poi torna in folle.</div><div class="btns"><button type="button" class="btn" data-act="hskip">Salta</button><button type="button" class="btn" data-act="hstop">Annulla</button></div>`; };
-  const fin=()=>{ clearInterval(HD.t); S.wH=HD.got; saveSettings(); el.innerHTML=`<div class="d"><b>Cambio a H pronto.</b> ${Object.keys(HD.got).map(k=>k+': pulsante '+HD.got[k]).join(' · ')}</div>`; HD=null; };
+  const fin=()=>{ clearInterval(HD.t); S.wH=HD.got; S.wHid=HD.pid||null; saveSettings(); el.innerHTML=`<div class="d"><b>Cambio a H pronto.</b> ${Object.keys(HD.got).map(k=>k+': pulsante '+HD.got[k]).join(' · ')}</div>`; HD=null; };
   HD.skip=()=>{ HD.i++; if(HD.i>=steps.length) fin(); else say(); }; HD.stop=()=>{ clearInterval(HD.t); HD=null; el.innerHTML=''; };
   say(); HD.t=setInterval(()=>{ const pads=navigator.getGamepads?navigator.getGamepads():[]; for(const p of pads){ if(!p||!p.connected) continue; p.buttons.forEach((b,i)=>{ const k=p.index+':'+i, on=b.pressed||b.value>0.5;
-      if(on&&!HD.prev[k]&&i!==S.wUp&&i!==S.wDown&&!Object.values(HD.got).includes(i)){ HD.got[steps[HD.i]]=i; HD.i++; if(HD.i>=steps.length){ fin(); return; } say(); } HD.prev[k]=on; }); } },50); }
+      if(on&&!HD.prev[k]&&i!==S.wUp&&i!==S.wDown&&!Object.values(HD.got).includes(i)&&(!HD.pid||HD.pid===p.id)){ HD.pid=p.id; HD.got[steps[HD.i]]=i; HD.i++; if(HD.i>=steps.length){ fin(); return; } say(); } HD.prev[k]=on; }); } },50); }
 document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-act="hdetect"],[data-act="hskip"],[data-act="hstop"]'); if(!b) return; const a=b.dataset.act; if(a==='hdetect') hDetect(); else if(HD){ if(a==='hskip') HD.skip(); else HD.stop(); } });
 /* ---------- per frame: engine knock with risky ECU, shifting ---------- */
 let knockT=0;
@@ -5835,6 +5836,16 @@ document.addEventListener('change',e=>{ const t=e.target; if(t.dataset&&t.datase
 function f20Update(dt){ if(!started) return; const F=f20Init(); F.syncT-=dt; if(F.syncT<=0){ F.syncT=180; if(!f20Ok()&&!F.busy){ const s=f20S(); if(Object.keys(s.pend||{}).length||Object.keys(s.tpend||{}).length||MP.code) f20Load(); } } }
 { const st=document.createElement('style'); st.textContent=`.f20tabs{display:flex;gap:4px;margin:4px 0 6px}.f20tabs button{flex:1;border:0;border-radius:8px;padding:7px 2px;background:#2a2f38;color:#cfd6de;font:600 12px sans-serif}.f20tabs button[aria-pressed="true"]{background:#7a4fd0;color:#fff}
 .f20 .f20c{background:rgba(255,255,255,.06);border-radius:10px;padding:9px 10px;margin-bottom:7px;display:flex;flex-direction:column;gap:5px;font-size:13px}.f20 .f20c small{opacity:.75}.f20 .f20c .btn{align-self:flex-start}.f20row{display:flex;gap:6px;flex-wrap:wrap}.f20row input,.f20row select{flex:1;min-width:0;padding:6px;border-radius:7px;border:1px solid #444;background:#15181d;color:#fff}.f20p{font-size:13px;opacity:.85;padding:4px 2px}.f20p.warn{color:#ffb4a8}.f20foot{padding:6px}`; document.head.appendChild(st); }
+/* short landscape screens (phones like the Z Flip): the top-right column becomes a compact block, the buttons stop overlapping */
+{ const st=document.createElement('style'); st.textContent=`@media (max-height:520px) and (orientation:landscape){
+#tr{display:grid!important;grid-auto-flow:column;grid-template-rows:repeat(4,auto);gap:4px 5px;align-items:start;justify-items:end;direction:rtl}
+#tr>*{direction:ltr}#tr #mapbox{grid-row:span 4}#tr #map{width:92px!important;height:92px!important}
+#tr .chip{font-size:10px;letter-spacing:.04em;padding:3px 6px;white-space:nowrap}#tr #telBtn,#tr #pauseBtn{font-size:10px;letter-spacing:.04em;padding:3px 7px}
+#tFoot{bottom:calc(176px + env(safe-area-inset-bottom,0px))!important}
+body.foot #tCam{bottom:calc(176px + env(safe-area-inset-bottom,0px))}
+#radioTag{top:calc(10px + env(safe-area-inset-top,0px));left:calc(176px + env(safe-area-inset-left,0px));transform:none;font-size:11px;padding:5px 10px}
+#f19hud,#f18timer{top:auto;bottom:calc(178px + env(safe-area-inset-bottom,0px));font-size:13px}
+}`; document.head.appendChild(st); }
 
 function routeOf(id){ return {kiri:KIRI,rally:RALLY,suzaku:SUZAKU,akx:AKX,cast:CAST,sta:STA}[id]; }
 function loopPath(R){ return {N:R.N,px:R.px,py:R.py,tx:R.tx,ty:R.ty,nx:R.nx,ny:R.ny,curv:R.curv,cum:R.cum,L:R.L,closed:true,hw:R.hw-1.2,surf:null,track:true,ds:R.ds,R}; }
@@ -7735,6 +7746,7 @@ tap('#tUp',()=>shiftUp()); tap('#tDown',()=>shiftDown()); tap('#tCam',()=>nextCa
 const padPrev={}, axisSeen={};
 let lastPadInfo='';
 function readPads(acc){
+  try{ hShiftApply(); }catch(e){}
   const pads=navigator.getGamepads?navigator.getGamepads():[];
   let info='';
   for(const p of pads){
@@ -7747,7 +7759,7 @@ function readPads(acc){
       const ax=i=>p.axes[i]||0;
       const pedal=(i,nm)=>{ if(i<0||i>=p.axes.length) return 0; const k=p.index+'a'+i; const v=ax(i); if(!axisSeen[k]){ if(Math.abs(v)>0.02) axisSeen[k]=v; return 0; } const cal=S.wCal&&S.wCal[nm]; if(cal&&cal.i===i&&Math.abs(cal.peak-cal.rest)>0.2) return clamp((v-cal.rest)/(cal.peak-cal.rest)*1.04,0,1); return clamp(S.wInvert?(1-v)/2:(v+1)/2,0,1); };
       acc.steer+=ax(S.wSteer); acc.gas=Math.max(acc.gas,pedal(S.wGas,'gas')); acc.brake=Math.max(acc.brake,pedal(S.wBrake,'brake')); acc.clutch=Math.max(acc.clutch,pedal(S.wClutch,'clutch')); acc.analog=true;
-      if(press(S.wUp)) shiftUp(); if(press(S.wDown)) shiftDown(); try{ hShiftRead(b); }catch(e){}
+      if(press(S.wUp)) shiftUp(); if(press(S.wDown)) shiftDown(); try{ hShiftRead(b,p); }catch(e){}
     } else {
       let s=p.axes[0]||0; const a=Math.abs(s); s = a<0.08?0:Math.sign(s)*Math.pow((a-0.08)/0.92,1.4);
       acc.steer+=s; acc.gas=Math.max(acc.gas,b(7)); acc.brake=Math.max(acc.brake,b(6)); acc.hb=Math.max(acc.hb,b(0)); acc.clutch=Math.max(acc.clutch,b(4));
