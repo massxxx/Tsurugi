@@ -3384,7 +3384,7 @@ function updateEconomy(dt){
   econ.g+=(Math.min(3,Math.hypot(ax,ay)/G)-econ.g)*Math.min(1,dt*4);
   if(S.suspendT>0){ S.suspendT-=dt; if(S.suspendT<=0){ S.suspendT=0; license().points=10; saveSettings(); toast('Patente restituita','10 punti: guida con attenzione'); } }
   if(econ.prevT!=null && world.time<econ.prevT-12) newDay(); econ.prevT=world.time;
-  updateJob(dt); try{ j2Update(dt); }catch(e){ console.warn('j2',e); } try{ f16Update(dt); }catch(e){ console.warn('f16',e); } try{ f17Update(dt); }catch(e){ console.warn('f17',e); } try{ f18Update(dt); }catch(e){ console.warn('f18',e); } try{ f19Update(dt); }catch(e){ console.warn('f19',e); }
+  updateJob(dt); try{ j2Update(dt); }catch(e){ console.warn('j2',e); } try{ f16Update(dt); }catch(e){ console.warn('f16',e); } try{ f17Update(dt); }catch(e){ console.warn('f17',e); } try{ f18Update(dt); }catch(e){ console.warn('f18',e); } try{ f19Update(dt); }catch(e){ console.warn('f19',e); } try{ f20Update(dt); }catch(e){ console.warn('f20',e); }
   if(moneyFxT>0) moneyFxT-=dt;
   econ.saveT=(econ.saveT||0)+dt; if(econ.saveT>5){ econ.saveT=0; saveCarState(); saveLast(); saveSettings(); }
 }
@@ -5726,6 +5726,114 @@ function f19Marks(m){ if(F19&&F19.w) m.push({x:F19.w.a.x,y:F19.w.a.y,c:'#ffd34d'
 function f19Update(dt){ if(!started) return; if(!F19){ F19={b:null,w:null,mpb:null}; f19S(); try{ f19Build(); }catch(e){ console.warn('f19 build',e); } }
   f19WTick(dt); if(F19.b&&!race&&F19.b.done) F19.b=null; F19.hudT=(F19.hudT||0)-dt; if(F19.hudT<=0){ F19.hudT=0.2; f19Hud(); } }
 { const st=document.createElement('style'); st.textContent=`#f19hud{position:fixed;left:50%;top:56px;transform:translateX(-50%);z-index:56;display:flex;gap:10px;align-items:center;background:rgba(15,18,22,.85);color:#ffd34d;font:700 16px sans-serif;padding:7px 14px;border-radius:10px}#f19hud button{border:0;border-radius:8px;background:#ffd34d;color:#111;font:700 15px sans-serif;padding:6px 10px}`; document.head.appendChild(st); }
+
+/* ============================ FASE 20: mercato pubblico e scambi tra amici ============================ */
+var F20=null;
+function f20S(){ S.f20=S.f20||{}; return S.f20; }
+function f20Init(){ if(!F20) F20={tab:'buy',list:null,mine:null,inT:null,outT:null,busy:false,price:{},pickT:{},syncT:3,badge:0}; return F20; }
+function f20Price(id){ return (typeof PRICE!=='undefined'&&PRICE[id])||(MODELS[id]&&MODELS[id].price)||1000000; }
+function f20Dealer(id){ return Math.max(0,Math.round(f20Price(id)*0.6-storedRepairCost(id))); }
+// everything that belongs to one car travels with it: parts, aesthetics, setup, engine, ECU, paint, wear, damage, fuel, dirt
+const F20K=['tune','setup','swap','ecu','paint','owned','carState'];
+function f20Pack(id){ const b={v:1,id}; for(const k of F20K) if(S[k]&&S[k][id]!=null) b[k]=S[k][id]; const f=S.f18||{}; if(f.dirt&&f.dirt[id]) b.dirt=f.dirt[id]; if(f.wax&&f.wax[id]) b.wax=f.wax[id]; return JSON.stringify(b); }
+function f20Drop(id){ S.ownedCars=S.ownedCars.filter(c=>c!==id); for(const k of F20K) if(S[k]) delete S[k][id]; const f=S.f18||{}; if(f.dirt) delete f.dirt[id]; if(f.wax) delete f.wax[id]; }
+function f20Unpack(str){ const b=JSON.parse(str), id=b.id; if(!MODELS[id]) throw new Error('auto sconosciuta'); if(!S.ownedCars.includes(id)) S.ownedCars.push(id);
+  for(const k of F20K){ if(b[k]!=null){ S[k]=S[k]||{}; S[k][id]=b[k]; } else if(S[k]) delete S[k][id]; } const f=f18S(); if(b.dirt) f.dirt[id]=b.dirt; else delete f.dirt[id]; if(b.wax){ f.wax=f.wax||{}; f.wax[id]=b.wax; } return id; }
+function f20Sum(str){ try{ const b=JSON.parse(str), t=b.tune||{}, parts=Object.values(t.parts||t).filter(v=>typeof v==='number'&&v>0).length, st=b.carState, d=st&&st.dmg?Math.round(((st.dmg.front+st.dmg.rear+st.dmg.left+st.dmg.right)/4+st.dmg.engine)*50):0, m=MODELS[b.id];
+  const sw=b.swap?(' · motore '+((typeof engDef==='function'&&engDef(b.swap))||{}).n):''; const dirt=b.dirt?Math.round((b.dirt[0]+b.dirt[1]+b.dirt[2]+b.dirt[3])/4*100):0;
+  return `${parts} modifiche${sw}${b.setup?' · assetto regolato':''} · danni ${d}% · sporco ${dirt}%${st&&m?' · benzina '+Math.round(st.fuel/m.fuelMax*100)+'%':''}`; }catch(e){ return ''; } }
+function f20Ok(){ if(!ON||!ON.user||!ON.db){ return 'Per il mercato serve l’account: Opzioni → Online → Entra.'; } if(S.freeMode) return 'In modalità libera il mercato non c’è: i soldi non contano.'; return null; }
+const f20C=n=>ON.db.collection(n);
+/* ---------- public market ---------- */
+async function f20Load(){ const F=f20Init(); if(f20Ok()) return; F.busy=true; F.err=null; f20Draw();
+  try{ const q=await withTimeout(f20C('market').where('status','==','open').limit(60).get(),15000); F.list=q.docs.map(d=>Object.assign({lid:d.id},d.data())).sort((a,b)=>b.ms-a.ms);
+    const m=await withTimeout(f20C('market').where('seller','==',ON.user.uid).get(),15000); F.mine=m.docs.map(d=>Object.assign({lid:d.id},d.data())); await f20Collect(); await f20LoadTrades(); }
+  catch(e){ console.warn('f20 load',e); F.err=f20Err(e); F.list=F.list||[]; } F.busy=false; f20Draw(); }
+function f20Err(e){ const s=String(e&&e.code||e&&e.message||e); return /permission/i.test(s)?'Firebase non lascia ancora usare il mercato: vanno aggiunte le regole market e trades.':'Connessione non riuscita: '+s.slice(0,80); }
+async function f20Sell(id){ const F=f20Init(), why=f20Ok(); if(why){ toast('Mercato',why); return; } const price=Math.round(+F.price[id]||0);
+  if(id===CAR.id){ toast('Mercato','Non puoi vendere l’auto che stai usando: prendine un’altra'); return; } if(S.ownedCars.length<2){ toast('Mercato','Ti serve almeno un’altra auto'); return; }
+  if(!(price>=1000&&price<=100000000)){ toast('Mercato','Scrivi un prezzo tra ¥ 1.000 e ¥ 100.000.000'); return; }
+  const doc={seller:ON.user.uid,sname:(S.player&&S.player.name)||'Giocatore',car:id,name:MODELS[id].name,price,data:f20Pack(id),status:'open',buyer:null,ms:Date.now()};
+  F.busy=true; f20Draw(); try{ const r=await withTimeout(f20C('market').add(doc),15000); f20Drop(id); f20S().pend=f20S().pend||{}; f20S().pend[r.id]={car:id,price,data:doc.data}; saveSettings(); try{ onUpload(true); }catch(e){} toast('Annuncio pubblicato',MODELS[id].name+' a '+yenf(price)+'. L’auto resta al mercato finché qualcuno la compra'); await f20Load(); }
+  catch(e){ F.busy=false; toast('Mercato',f20Err(e)); f20Draw(); } }
+async function f20Buy(lid){ const F=f20Init(), why=f20Ok(); if(why){ toast('Mercato',why); return; } const L=(F.list||[]).find(x=>x.lid===lid); if(!L) return;
+  if(L.seller===ON.user.uid){ toast('Mercato','È un tuo annuncio'); return; } if(S.ownedCars.includes(L.car)){ toast('Mercato','Hai già una '+L.name+': prima vendi la tua'); return; } if(S.money<L.price){ toast('Soldi insufficienti','Servono '+yenf(L.price)); return; }
+  F.busy=true; f20Draw(); const ref=f20C('market').doc(lid); let data=null;
+  try{ await withTimeout(ON.db.runTransaction(async t=>{ const s=await t.get(ref); if(!s.exists||s.data().status!=='open') throw new Error('già venduta'); data=s.data();
+      t.update(ref,{status:'sold',buyer:ON.user.uid,bname:(S.player&&S.player.name)||'Giocatore',soldMs:Date.now()}); }),20000);
+    spend(data.price); f20Unpack(data.data); saveSettings(); try{ onUpload(true); }catch(e){} toast('Hai comprato la '+data.name,yenf(data.price)+' a '+data.sname+'. La trovi in garage e nei parcheggi'); }
+  catch(e){ toast('Mercato',/già venduta/.test(e.message)?'Qualcuno l’ha comprata prima di te':f20Err(e)); } await f20Load(); }
+async function f20Withdraw(lid){ const F=f20Init(); F.busy=true; f20Draw(); const ref=f20C('market').doc(lid); let data=null;
+  try{ await withTimeout(ON.db.runTransaction(async t=>{ const s=await t.get(ref); if(!s.exists) throw new Error('sparito'); data=s.data(); if(data.status!=='open') throw new Error('venduta'); t.delete(ref); }),20000);
+    f20Unpack(data.data); delete (f20S().pend||{})[lid]; saveSettings(); try{ onUpload(true); }catch(e){} toast('Annuncio ritirato','La '+data.name+' torna nel tuo garage'); }
+  catch(e){ toast('Mercato',/venduta/.test(e.message)?'Troppo tardi: è appena stata venduta':f20Err(e)); } await f20Load(); }
+// the seller gets the money the next time the game looks at the market
+async function f20Collect(){ const F=f20Init(), s=f20S(); for(const L of F.mine||[]){ if(L.status!=='sold') continue; const p=(s.pend||{})[L.lid];
+  try{ await withTimeout(f20C('market').doc(L.lid).delete(),15000); }catch(e){ continue; }
+  if(p||!s.got||!s.got[L.lid]){ earn(L.price); s.got=s.got||{}; s.got[L.lid]=1; delete (s.pend||{})[L.lid]; saveSettings(); toast('Venduta la '+L.name,yenf(L.price)+' da '+(L.bname||'un giocatore')); } }
+  F.mine=(F.mine||[]).filter(L=>L.status!=='sold'); }
+/* ---------- direct trades with a friend in the same room ---------- */
+function f20Friends(){ if(!MP||!MP.code) return []; return Object.entries(MP.players||{}).filter(([u])=>u!==MP.me).map(([u,p])=>({uid:u,name:p.name||'?',cars:p.cars||(p.car?[p.car]:[])})); }
+async function f20LoadTrades(){ const F=f20Init(), u=ON.user.uid; try{ const a=await withTimeout(f20C('trades').where('to','==',u).get(),15000), b=await withTimeout(f20C('trades').where('from','==',u).get(),15000);
+  F.inT=a.docs.map(d=>Object.assign({tid:d.id},d.data())).filter(t=>t.status==='open'); F.outT=b.docs.map(d=>Object.assign({tid:d.id},d.data())); F.badge=F.inT.length; await f20TradeCollect(); }catch(e){ console.warn('f20 trades',e); } }
+async function f20Propose(){ const F=f20Init(), why=f20Ok(); if(why){ toast('Scambio',why); return; } const P=F.pickT, fr=f20Friends().find(f=>f.uid===P.to);
+  if(!fr){ toast('Scambio','Scegli un amico della stanza'); return; } if(!P.give||!P.want){ toast('Scambio','Scegli la tua auto e la sua'); return; } if(P.give===CAR.id){ toast('Scambio','Non puoi dare l’auto che stai usando'); return; }
+  if(S.ownedCars.includes(P.want)){ toast('Scambio','Hai già una '+MODELS[P.want].name); return; } const money=Math.round(+P.money||0); if(money>0&&S.money<money){ toast('Soldi insufficienti',''); return; }
+  const doc={from:ON.user.uid,fname:(S.player&&S.player.name)||'Giocatore',to:fr.uid,tname:fr.name,give:P.give,giveData:f20Pack(P.give),want:P.want,money,status:'open',ms:Date.now()};
+  F.busy=true; f20Draw(); try{ const r=await withTimeout(f20C('trades').add(doc),15000); f20Drop(P.give); if(money>0){ S.money-=money; moneyFx(-money); } f20S().tpend=f20S().tpend||{}; f20S().tpend[r.id]={give:P.give,money,data:doc.giveData}; saveSettings(); try{ onUpload(true); }catch(e){}
+    try{ mpSay('Ti ho proposto uno scambio: apri Telefono → Mercato → Scambi'); }catch(e){} toast('Proposta inviata',fr.name+' la trova nel Mercato'); F.pickT={}; }
+  catch(e){ toast('Scambio',f20Err(e)); } await f20Load(); }
+async function f20Answer(tid,yes){ const F=f20Init(), T=(F.inT||[]).find(t=>t.tid===tid); if(!T) return;
+  if(yes){ if(!S.ownedCars.includes(T.want)){ toast('Scambio','Non hai più la '+MODELS[T.want].name); return; } if(T.want===CAR.id){ toast('Scambio','Stai usando la '+MODELS[T.want].name+': prendi un’altra auto e riprova'); return; }
+    if(S.ownedCars.includes(T.give)){ toast('Scambio','Hai già una '+MODELS[T.give].name); return; } if(T.money<0&&S.money<-T.money){ toast('Soldi insufficienti','Servono '+yenf(-T.money)); return; } }
+  F.busy=true; f20Draw(); const ref=f20C('trades').doc(tid); let data=null;
+  try{ const mine=yes?f20Pack(T.want):null; await withTimeout(ON.db.runTransaction(async t=>{ const s=await t.get(ref); if(!s.exists||s.data().status!=='open') throw new Error('non più valida'); data=s.data();
+      t.update(ref,yes?{status:'accepted',toData:mine,tname:(S.player&&S.player.name)||T.tname,doneMs:Date.now()}:{status:'declined',doneMs:Date.now()}); }),20000);
+    if(yes){ f20Drop(T.want); f20Unpack(data.giveData); if(data.money>0) earn(data.money); else if(data.money<0){ S.money-=(-data.money); moneyFx(data.money); } saveSettings(); try{ onUpload(true); }catch(e){} toast('Scambio fatto','Ora hai la '+MODELS[data.give].name); }
+    else toast('Scambio rifiutato',''); }
+  catch(e){ toast('Scambio',/non più/.test(e.message)?'La proposta è stata ritirata':f20Err(e)); } await f20Load(); }
+async function f20TradeCollect(){ const F=f20Init(), s=f20S(); s.tpend=s.tpend||{};
+  for(const T of F.outT||[]){ if(T.status==='open') continue; const p=s.tpend[T.tid]; try{ await withTimeout(f20C('trades').doc(T.tid).delete(),15000); }catch(e){ continue; } if(!p) continue; delete s.tpend[T.tid];
+    if(T.status==='accepted'&&T.toData){ f20Unpack(T.toData); if(T.money<0) earn(-T.money); toast('Scambio accettato da '+T.tname,'Ora hai la '+MODELS[T.want].name); }
+    else { f20Unpack(T.giveData); if(T.money>0) earn(T.money); toast('Scambio rifiutato da '+T.tname,'La '+MODELS[T.give].name+' torna da te'); } saveSettings(); }
+  F.outT=(F.outT||[]).filter(t=>t.status==='open'); }
+async function f20Cancel(tid){ const F=f20Init(), ref=f20C('trades').doc(tid); let data=null; F.busy=true; f20Draw();
+  try{ await withTimeout(ON.db.runTransaction(async t=>{ const s=await t.get(ref); if(!s.exists) throw new Error('sparita'); data=s.data(); if(data.status!=='open') throw new Error('risposta'); t.delete(ref); }),20000);
+    delete (f20S().tpend||{})[tid]; f20Unpack(data.giveData); if(data.money>0) earn(data.money); saveSettings(); toast('Proposta ritirata','La '+MODELS[data.give].name+' torna da te'); }
+  catch(e){ toast('Scambio',/risposta/.test(e.message)?'Ha già risposto: guarda di nuovo':f20Err(e)); } await f20Load(); }
+/* ---------- the phone app ---------- */
+function f20HTML(){ const F=f20Init(), why=f20Ok(); let h='<div class="tel-h">🚗 Mercato</div>';
+  if(why) return h+`<div class="tel-list"><p class="f20p">${why}</p></div>`;
+  h+=`<div class="f20tabs">${[['buy','In vendita'],['sell','Vendi'],['mine','I miei'],['trade','Scambi'+(F.badge?' ('+F.badge+')':'')]].map(([k,n])=>`<button type="button" data-f20="tab:${k}" aria-pressed="${F.tab===k}">${n}</button>`).join('')}</div><div class="tel-list f20">`;
+  if(F.err) h+=`<p class="f20p warn">${esc(F.err)}</p>`; if(F.busy) h+='<p class="f20p">Un attimo…</p>';
+  if(F.list==null&&!F.busy) h+='<p class="f20p">Carico gli annunci…</p>';
+  if(F.tab==='buy'){ const L=(F.list||[]).filter(x=>x.seller!==ON.user.uid); if(F.list&&!L.length) h+='<p class="f20p">Nessuna auto in vendita in questo momento.</p>';
+    for(const x of L){ const own=S.ownedCars.includes(x.car); h+=`<div class="f20c"><div><b>${esc(x.name)}</b> · ${yenf(x.price)}</div><small>da ${esc(x.sname||'?')} · nuova ${yenf(f20Price(x.car))}</small><small>${f20Sum(x.data)}</small><button type="button" class="btn pri" data-f20="buy:${x.lid}" ${own||S.money<x.price?'disabled':''}>${own?'Ce l’hai già':S.money<x.price?'Non bastano i soldi':'Compra'}</button></div>`; } }
+  else if(F.tab==='sell'){ h+='<p class="f20p">L’auto resta al mercato con tutte le modifiche, l’assetto, l’estetica, i danni e lo sporco. Finché non la compra nessuno puoi ritirarla. Il concessionario te la pagherebbe la cifra scritta sotto.</p>';
+    for(const id of S.ownedCars){ const cur=id===CAR.id; h+=`<div class="f20c"><div><b>${MODELS[id].name}</b>${cur?' · la stai usando':''}</div><small>${f20Sum(f20Pack(id))} · dal concessionario ${yenf(f20Dealer(id))}</small>${cur?'':`<span class="f20row"><input type="number" inputmode="numeric" min="1000" step="10000" placeholder="Prezzo in ¥" value="${F.price[id]||''}" data-f20in="${id}" aria-label="Prezzo"><button type="button" class="btn pri" data-f20="sell:${id}">Metti in vendita</button></span>`}</div>`; } }
+  else if(F.tab==='mine'){ const M=F.mine||[]; if(!M.length) h+='<p class="f20p">Non hai auto in vendita.</p>';
+    for(const x of M) h+=`<div class="f20c"><div><b>${esc(x.name)}</b> · ${yenf(x.price)}</div><small>In vendita da ${Math.max(1,Math.round((Date.now()-x.ms)/3600000))} ore</small><button type="button" class="btn" data-f20="wd:${x.lid}">Ritira</button></div>`; }
+  else { const P=F.pickT, fr=f20Friends();
+    for(const t of F.inT||[]) h+=`<div class="f20c"><b>${esc(t.fname)}</b> ti propone la sua <b>${MODELS[t.give].name}</b> in cambio della tua <b>${MODELS[t.want].name}</b>${t.money>0?' e ti dà '+yenf(t.money):t.money<0?' se gli dai '+yenf(-t.money):''}<small>${f20Sum(t.giveData)}</small><span class="f20row"><button type="button" class="btn pri" data-f20="acc:${t.tid}">Accetta</button><button type="button" class="btn" data-f20="dec:${t.tid}">Rifiuta</button></span></div>`;
+    for(const t of (F.outT||[]).filter(t=>t.status==='open')) h+=`<div class="f20c">Hai proposto a <b>${esc(t.tname)}</b>: la tua ${MODELS[t.give].name} per la sua ${MODELS[t.want].name}${t.money?' ('+(t.money>0?'+':'−')+yenf(Math.abs(t.money))+')':''}<button type="button" class="btn" data-f20="tc:${t.tid}">Ritira</button></div>`;
+    h+='<div class="f20c"><b>Nuova proposta</b><small>Con gli amici nella tua stanza (Opzioni → Online). L’auto che dai resta da parte finché l’amico risponde.</small>';
+    if(!fr.length) h+='<small><i>Nessun amico nella stanza in questo momento.</i></small>';
+    else { h+=`<span class="f20row"><select data-f20in="to" aria-label="Amico"><option value="">Amico…</option>${fr.map(f=>`<option value="${f.uid}" ${P.to===f.uid?'selected':''}>${esc(f.name)}</option>`).join('')}</select></span>`;
+      const f=fr.find(x=>x.uid===P.to); h+=`<span class="f20row"><select data-f20in="give" aria-label="La tua auto"><option value="">Dai la tua…</option>${S.ownedCars.filter(id=>id!==CAR.id).map(id=>`<option value="${id}" ${P.give===id?'selected':''}>${MODELS[id].name}</option>`).join('')}</select>`;
+      h+=`<select data-f20in="want" aria-label="La sua auto"><option value="">…per la sua</option>${(f?f.cars:[]).filter(id=>MODELS[id]).map(id=>`<option value="${id}" ${P.want===id?'selected':''}>${MODELS[id].name}</option>`).join('')}</select></span>`;
+      h+=`<span class="f20row"><input type="number" step="10000" placeholder="Soldi: + li dai tu, − li chiedi" value="${P.money||''}" data-f20in="money" aria-label="Soldi in più"><button type="button" class="btn pri" data-f20="prop">Proponi</button></span>`; }
+    h+='</div>'; }
+  return h+`</div><div class="f20foot"><button type="button" class="btn" data-f20="reload">Aggiorna</button></div>`; }
+function f20Draw(){ try{ if(telOpen&&TEL.app==='mercato') telRender(); }catch(e){} }
+document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-f20]'); if(!b) return; const F=f20Init(), [k,v]=b.dataset.f20.split(':'); if(F.busy&&k!=='tab') return;
+  if(k==='tab'){ F.tab=v; f20Draw(); } else if(k==='reload') f20Load(); else if(k==='buy') f20Buy(v); else if(k==='sell') f20Sell(v); else if(k==='wd') f20Withdraw(v);
+  else if(k==='acc') f20Answer(v,true); else if(k==='dec') f20Answer(v,false); else if(k==='tc') f20Cancel(v); else if(k==='prop') f20Propose(); });
+document.addEventListener('input',e=>{ const t=e.target; if(!t.dataset||t.dataset.f20in==null) return; const F=f20Init(), k=t.dataset.f20in; if(['to','give','want','money'].includes(k)){ F.pickT[k]=t.value; if(k==='to'){ F.pickT.want=''; f20Draw(); } } else F.price[k]=t.value; });
+document.addEventListener('change',e=>{ const t=e.target; if(t.dataset&&t.dataset.f20in&&t.tagName==='SELECT'){ const F=f20Init(); F.pickT[t.dataset.f20in]=t.value; if(t.dataset.f20in==='to'){ F.pickT.want=''; f20Draw(); } } });
+// every few minutes (and when the app opens) the game looks for money from sales and answers to trades
+function f20Update(dt){ if(!started) return; const F=f20Init(); F.syncT-=dt; if(F.syncT<=0){ F.syncT=180; if(!f20Ok()&&!F.busy){ const s=f20S(); if(Object.keys(s.pend||{}).length||Object.keys(s.tpend||{}).length||MP.code) f20Load(); } } }
+{ const st=document.createElement('style'); st.textContent=`.f20tabs{display:flex;gap:4px;margin:4px 0 6px}.f20tabs button{flex:1;border:0;border-radius:8px;padding:7px 2px;background:#2a2f38;color:#cfd6de;font:600 12px sans-serif}.f20tabs button[aria-pressed="true"]{background:#7a4fd0;color:#fff}
+.f20 .f20c{background:rgba(255,255,255,.06);border-radius:10px;padding:9px 10px;margin-bottom:7px;display:flex;flex-direction:column;gap:5px;font-size:13px}.f20 .f20c small{opacity:.75}.f20 .f20c .btn{align-self:flex-start}.f20row{display:flex;gap:6px;flex-wrap:wrap}.f20row input,.f20row select{flex:1;min-width:0;padding:6px;border-radius:7px;border:1px solid #444;background:#15181d;color:#fff}.f20p{font-size:13px;opacity:.85;padding:4px 2px}.f20p.warn{color:#ffb4a8}.f20foot{padding:6px}`; document.head.appendChild(st); }
 
 function routeOf(id){ return {kiri:KIRI,rally:RALLY,suzaku:SUZAKU,akx:AKX,cast:CAST,sta:STA}[id]; }
 function loopPath(R){ return {N:R.N,px:R.px,py:R.py,tx:R.tx,ty:R.ty,nx:R.nx,ny:R.ny,curv:R.curv,cum:R.cum,L:R.L,closed:true,hw:R.hw-1.2,surf:null,track:true,ds:R.ds,R}; }
@@ -8829,9 +8937,9 @@ function telApp(a,o){ if(TEL.app!==a) TEL.back.push(TEL.app); TEL.app=a; o=o||{}
 function telBack(){ if(PHOTO.on){ photoEnd(); TEL.app=TEL.back.pop()||'home'; $('#tel').hidden=false; telRender(); return; } stopGame(); if(!TEL.back.length){ closeTel(); return; } TEL.app=TEL.back.pop(); telRender(); }
 /* ---------- screens ---------- */
 function avatar(who){ const c=PORTRAITS[who==='me'?'makoto':who]; if(c){ try{ return `<img class="av" src="${c._url||(c._url=c.toDataURL('image/jpeg',0.8))}" alt="">`; }catch(e){} } const ch=CHARS[who]; return `<span class="av" style="background:${ch?ch.col:'#555'}">${ch?ch.name[0]:'?'}</span>`; }
-function telRender(){ if(!telOpen) return; $('#telTime').textContent=clock(world.time); const el=$('#telScr'), P=phoneData(); let h=''; if(TEL.app==='annunci'){ el.innerHTML=annunciHTML(); return; }
+function telRender(){ if(!telOpen) return; $('#telTime').textContent=clock(world.time); const el=$('#telScr'), P=phoneData(); let h=''; if(TEL.app==='annunci'){ el.innerHTML=annunciHTML(); return; } if(TEL.app==='mercato'){ el.innerHTML=f20HTML(); const F=f20Init(); if(F.list==null&&!F.busy&&!f20Ok()) setTimeout(f20Load,0); return; }
   if(TEL.app==='home'){ const un=Object.values(P.unread).reduce((a,b)=>a+b,0);
-    const apps=[['msg','Messaggi','💬','#2fa860',un],['camera','Fotocamera','📷','#3b4c66',0],['gallery','Galleria','🖼️','#c0573d',0],['games','Giochi','🎮','#6a4bd8',0],['map','Mappa','🗺️','#2f7fd0',0],['annunci','Annunci','📋','#d0822f',0],['yuki','Yuki','💕','#e04c8a',0]].filter(a=>a[0]!=='yuki'||yukiOn());
+    const apps=[['msg','Messaggi','💬','#2fa860',un],['camera','Fotocamera','📷','#3b4c66',0],['gallery','Galleria','🖼️','#c0573d',0],['games','Giochi','🎮','#6a4bd8',0],['map','Mappa','🗺️','#2f7fd0',0],['annunci','Annunci','📋','#d0822f',0],['mercato','Mercato','🚗','#7a4fd0',F20?F20.badge:0],['yuki','Yuki','💕','#e04c8a',0]].filter(a=>a[0]!=='yuki'||yukiOn());
     h=`<div class="tel-wall"><div class="tel-big">${clock(world.time)}</div><div class="tel-date">${WDAY[wday(S.day||0)]} · giorno ${(S.day||0)+1} · ${f17DateTxt()} · ${world.rain>0.3?'Pioggia':world.snow>0.3?'Neve':'Sereno'}</div></div><div class="tel-apps">`+apps.map(([k,n,ic,c,b])=>`<button type="button" class="tel-app" data-tapp="${k}"><span class="ic" style="background:${c}">${ic}${b?`<i>${b}</i>`:''}</span><span>${n}</span></button>`).join('')+'</div>';
     if(story().on&&story().msg){ const m=curMission(); if(m) h+=`<button type="button" class="tel-note" data-tact="story">✉ Nuovo messaggio da ${esc(CHARS[m.from].name.split(' ')[0])} · leggi</button>`; } }
   else if(TEL.app==='msg'){ h='<div class="tel-h">Messaggi</div><div class="tel-list">'+CONTACTS.filter(w=>w!=='yuki'||yukiOn()).map(w=>{ const L=chat(w), last=L[L.length-1], u=P.unread[w]||0;
@@ -9855,7 +9963,7 @@ function mpOrder(){ return Object.keys(MP.players).sort((a,b)=>(MP.players[a].j|
 function mpSlot(uid){ const o=mpOrder(); const i=o.indexOf(uid); return i<0?0:i; }
 function mpCheat(){ return Object.values(S.cheats||{}).some(Boolean); }
 function mpMe(){ const P=S.player||{}; const t=tuneOf(CAR.id);
-  return {name:String(P.name||'Giocatore').slice(0,20),car:CAR.id,paint:S.paint[CAR.id]||0,cos:t.cos||{},dents:(car.dents||[]).slice(-30).map(d=>d.map(v=>Math.round(v*100)/100)),
+  return {name:String(P.name||'Giocatore').slice(0,20),car:CAR.id,cars:(S.ownedCars||[]).slice(0,30),paint:S.paint[CAR.id]||0,cos:t.cos||{},dents:(car.dents||[]).slice(-30).map(d=>d.map(v=>Math.round(v*100)/100)),
     look:{build:P.build,skin:P.skin,hair:P.hair,hairCol:P.hairCol,top:P.top,topCol:P.topCol,pants:P.pants,shoes:P.shoes,hat:P.hat},cheat:mpCheat()}; }
 function mpCode(){ const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s=''; for(let i=0;i<5;i++) s+=A[Math.floor(Math.random()*A.length)]; return s; }
 
@@ -9903,7 +10011,7 @@ function mpSend(){ const f=(input.brake>0.15?1:0)|(ltHeadI()>0.2?2:0)|(LT.high?4
   if(onFoot){ st.cx=r2(car.x); st.cy=r2(car.y); st.ch=Math.round(car.h*1000)/1000; }
   if(race&&race.mp) st.p=Math.round(race.pS*10)/10;
   mpRef('st/'+MP.me).set(st).catch(()=>{}); }
-function mpInfoSync(){ const me=mpMe(); const sig=JSON.stringify([me.name,me.car,me.paint,me.cos,me.dents.length,me.look,me.cheat]); if(sig===MP.infoSig) return; MP.infoSig=sig; mpRef('players/'+MP.me).update(me).catch(()=>{}); }
+function mpInfoSync(){ const me=mpMe(); const sig=JSON.stringify([me.name,me.car,(me.cars||[]).join(),me.paint,me.cos,me.dents.length,me.look,me.cheat]); if(sig===MP.infoSig) return; MP.infoSig=sig; mpRef('players/'+MP.me).update(me).catch(()=>{}); }
 
 /* ---------- remote players ---------- */
 function mpRem(u){ return MP.rem[u]||(MP.rem[u]={uid:u,buf:[],vis:null,sig:'',label:null,lsig:'',person:null,psig:'',x:0,y:0,h:0,v:0,f:0,spin:0,seen:0,blink:0}); }
