@@ -5709,13 +5709,14 @@ function f19Build(){ const grp=new THREE.Group(); scene.add(grp); const conc=new
   const lampM=new THREE.MeshStandardMaterial({color:C(0xffc070),emissive:C(0xffa040),emissiveIntensity:0.2}); nightMats.lamp.push(lampM); const steel=new THREE.MeshStandardMaterial({color:C(0x8c949c),metalness:0.5,roughness:0.4});
   const pil=new THREE.CylinderGeometry(1.1,1.3,1,12).translate(0,0.5,0), pm=new THREE.InstancedMesh(pil,conc,400), poleG=new THREE.CylinderGeometry(0.1,0.12,9,6).translate(0,4.5,0), headG=new THREE.BoxGeometry(1.2,0.25,0.5);
   const poles=new THREE.InstancedMesh(poleG,steel,500), heads=new THREE.InstancedMesh(headG,lampM,500); let pc=0, lc=0; const m4=new THREE.Matrix4(), q=new THREE.Quaternion(), ps=new THREE.Vector3(), sc=new THREE.Vector3(), up=new THREE.Vector3(0,1,0);
-  for(const R of [WGS,WGR]){ const N=R.closed?R.N:R.N-1, hw=i=>R.hwA[i%R.N], pred=i=>!insideOther(R,R.px[i%R.N]+R.nx[i%R.N]*hw(i)*1.1,R.py[i%R.N]+R.ny[i%R.N]*hw(i)*1.1);
+  const ext=R0=>{ if(!R0.closed) return R0; const Q=Object.assign({},R0); for(const k of ['px','py','nx','ny','el','hwA','tx','ty','curv']) if(R0[k]) Q[k]=Array.from(R0[k]).concat([R0[k][0]]); Q.N=R0.N+1; return Q; };
+  for(const R0 of [WGS,WGR]){ const R=ext(R0), N=R.N-1, hw=i=>R.hwA[i], pred=i=>!insideOther(R0,R.px[i]+R.nx[i]*hw(i)*1.1,R.py[i]+R.ny[i]*hw(i)*1.1);
     add(rib(R,0,N,i=>-hw(i)-1.2,i=>hw(i)+1.2,0.03,8),roadMat(R)); add(rib(R,0,N,i=>-hw(i)-1.2,i=>hw(i)+1.2,-0.9,8),conc);
     add(rib(R,0,N,i=>-hw(i)+0.15,i=>-hw(i)+0.3,0.045,8),white); add(rib(R,0,N,i=>hw(i)-0.3,i=>hw(i)-0.15,0.045,8),white);
     for(const o of R===WGR?[-R.hw/2,0,R.hw/2]:[0]) add(rib(R,0,N,o-0.08,o+0.08,0.045,8,o===0?null:i=>Math.floor(i*R.ds/6)%2===0),white);
-    for(const sd of [1,-1]){ const o=i=>sd*(hw(i)+1.2); add(wallRibP(R,0,N,o,i=>R.el[i%R.N]-0.9,i=>R.el[i%R.N]+1.0,i=>!insideOther(R,R.px[i]+R.nx[i]*o(i),R.py[i]+R.ny[i]*o(i))&&R.el[i]>0.5),conc); }
+    for(const sd of [1,-1]){ const o=i=>sd*(hw(i)+1.2); add(wallRibP(R,0,N,o,i=>R.el[i%R.N]-0.9,i=>R.el[i%R.N]+1.0,i=>!insideOther(R0,R.px[i]+R.nx[i]*o(i),R.py[i]+R.ny[i]*o(i))&&R.el[i]>0.5),conc); }
     for(let i=4;i<R.N;i+=9){ const top=R.el[i]-0.9; if(top<1) continue; q.setFromAxisAngle(up,Math.atan2(R.ty[i],R.tx[i])); ps.set(R.px[i],-3,-R.py[i]); sc.set(1,top+3,1); m4.compose(ps,q,sc); if(pc<400) pm.setMatrixAt(pc++,m4); }
-    for(let i=0;i<R.N;i+=20) for(const sd of [1,-1]){ if(R.el[i]<2) continue; const o=sd*(hw(i)+1.3), x=R.px[i]+R.nx[i]*o, y=R.py[i]+R.ny[i]*o; if(insideOther(R,x,y)) continue; m4.makeTranslation(x,R.el[i],-y); if(lc<500) poles.setMatrixAt(lc,m4);
+    for(let i=0;i<R.N;i+=20) for(const sd of [1,-1]){ if(R.el[i]<2) continue; const o=sd*(hw(i)+1.3), x=R.px[i]+R.nx[i]*o, y=R.py[i]+R.ny[i]*o; if(insideOther(R0,x,y)) continue; m4.makeTranslation(x,R.el[i],-y); if(lc<500) poles.setMatrixAt(lc,m4);
       q.setFromAxisAngle(up,Math.atan2(R.ty[i],R.tx[i])); ps.set(R.px[i]+R.nx[i]*(o-sd*0.6),R.el[i]+9,-(R.py[i]+R.ny[i]*(o-sd*0.6))); sc.set(1,1,1); m4.compose(ps,q,sc); if(lc<500) heads.setMatrixAt(lc++,m4); } }
   pm.count=pc; poles.count=heads.count=lc; pm.castShadow=true; grp.add(pm,poles,heads);
   // gantry with the name of the ring at the top of the ramp
