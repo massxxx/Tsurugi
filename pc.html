@@ -3556,8 +3556,8 @@ function navDrawMap(x,toPx,w){ if(!NAV.ok||!NAV.pts||NAV.pts.length<2) return; x
 
 /* ---------- waypoint set by the player on the map ---------- */
 const WPARR=['↑','↗','→','↘','↓','↙','←','↖'];
-function setWaypoint(wx,wy){ S.wp=wx==null?null:{x:Math.round(wx*10)/10,y:Math.round(wy*10)/10}; saveSettings(); NAV.for=null; NAV.ok=false; if(S.wp) navFor(); const b=$('#wpClear'); if(b) b.hidden=!S.wp; if(mapOpen){ renderLegend(); drawBigMap(); } }
-function renderWaypoint(tn){ const chip=$('#wpChip'); const w=started?S.wp:null; if(wpBeam) wpBeam.visible=!!w; if(!w){ if(chip) chip.hidden=true; return; }
+function setWaypoint(wx,wy){ S.wp=wx==null?null:{x:Math.round(wx*10)/10,y:Math.round(wy*10)/10}; saveSettings(); NAV.for=null; NAV.ok=false; if(NAV.mesh) NAV.mesh.visible=false; if(S.wp) navFor(); const b=$('#wpClear'); if(b) b.hidden=!S.wp; if(mapOpen){ renderLegend(); drawBigMap(); } }
+function renderWaypoint(tn){ const chip=$('#wpChip'); const w=started?S.wp:null; if(wpBeam) wpBeam.visible=!!w; if(!w){ if(chip) chip.hidden=true; if(NAV.mesh) NAV.mesh.visible=false; NAV.ok=false; return; }
   const o=onFoot?player:car, dx=w.x-o.x, dy=w.y-o.y, d=Math.hypot(dx,dy);
   if(NAV.for!==w) navFor();
   const de=NAVG&&NAVG.dest>=0?Math.hypot(NAVG.X[NAVG.dest]-o.x,NAVG.Y[NAVG.dest]-o.y):1e9;
@@ -6099,7 +6099,7 @@ function oldCarInterior(){ const O0=OLDINT[CAR.id]; if(!O0||!bodyGroup) return f
     INT.clipW=INT.clipLocal.map(p=>p.clone()); paintM.clippingPlanes=INT.clipW; paintM.clipIntersection=true; paintM.needsUpdate=true; if(CAR.glb&&GLB.mat){ GLB.mat.clippingPlanes=INT.clipW; GLB.mat.clipIntersection=true; GLB.mat.needsUpdate=true; } renderer.localClippingEnabled=true; intClipTick();
     if(O.clipTop>O.yr){ const xe=Math.min(O.xt1,ck[0]+0.45), xs=O.xt0+0.02; ncBox(xe-xs,0.012,(O.zin-0.01)*2,new THREE.MeshStandardMaterial({color:0x26272a,roughness:0.95}),(xs+xe)/2,O.yr-0.01,0); } }catch(e){ console.warn('clip',e); }
   return true; }
-function intClipTick(){ if(!INT.clipLocal||!INT.clipW||!bodyGroup) return; bodyGroup.updateMatrixWorld(true); const M=bodyGroup.matrixWorld; for(let i=0;i<6;i++) INT.clipW[i].copy(INT.clipLocal[i]).applyMatrix4(M); }
+function intClipTick(){ if(!INT.clipLocal||!INT.clipW||!bodyGroup) return; (carGroup||bodyGroup).updateMatrixWorld(true); const M=bodyGroup.matrixWorld; for(let i=0;i<6;i++) INT.clipW[i].copy(INT.clipLocal[i]).applyMatrix4(M); }
 // the imported Hinotori keeps its own cabin: only the accessories, placed from the driver's eye
 function glbInterior(){ if(OLDINT[CAR.id]&&oldCarInterior()) return; const ck=CAR.cam.cock, IC=intCfg(CAR.id), sd=ck[2]>=0?1:-1; intAccessories({mx:ck[0]+0.42,my:ck[1]+0.13,xd0:ck[0]+0.62,dashTop:ck[1]-0.2,sd,ez:ck[2]},IC); intTickWrap(); }
 /* ---------- garage tab ---------- */
