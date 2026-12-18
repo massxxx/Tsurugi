@@ -3611,7 +3611,7 @@ function storedRepairCost(id){ const s=(S.carState||{})[id]; if(!s) return 0; co
 function takeCar(id,z){ if(onFoot) setFoot(false,true); selectCar(id); const p=parkPose(z); setPose(p.x,p.y,p.h); cam.init=false; }
 function chooseCar(id){ // from the menu car list
   if(!started){ selectCar(id); return true; }
-  if(S.freeMode){ selectCar(id); toast(CAR.name,'Pronta sulla linea di partenza'); return true; }
+  if(S.freeMode){ selectCar(id); cam.init=false; toast(CAR.name,'Pronta qui, dove eri'); return true; }
   if(!owns(id)){ toast('Non è tua','Si compra in concessionaria (M sulla mappa)'); return false; }
   if(id===CAR.id) return true;
   if(atHome()){ takeCar(id,HOMEZ); toast(CAR.name,'Presa dal parcheggio di casa'); return true; }
@@ -8256,6 +8256,7 @@ function goCity(){ setPose(-60+STW/4,-140,-Math.PI/2); toast('Hoshigaoka','Via p
 function selectCar(id){
   if(!MODELS[id]) return;
   if(started) saveCarState();
+  const keepPose=started?{x:car.x,y:car.y,h:car.h}:null;
   rebuildModel(id);
   CAR=MODELS[id]; S.car=id; saveSettings();
   car.low=false;
@@ -8265,6 +8266,7 @@ function selectCar(id){
   loadCarState(id);
   car.gear = S.gearbox==='auto'?2:1;
   resetCar(false);
+  if(keepPose){ setPose(keepPose.x,keepPose.y,keepPose.h); car.vx=car.vy=car.r=0; }
   Object.assign(lap,{no:0,cur:0,last:null,running:false,half:false,prevF:0.99});
   buildCarVisual();
   setupCluster();
