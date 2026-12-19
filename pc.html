@@ -844,13 +844,13 @@ ROUTES.push(AKX,STA,CAST,AKT1,AKT2);
 /* ============================ FASE 24 (dati): paese di montagna con le terme, Yumoto ============================ */
 // Passo di Yumoto: from the north edge of Akatsuki up to the saddle, then down the north face into the town
 const YUA=buildRoute('yua','Passo di Yumoto · salita',[[1052,-562],[1052,-540],[1048,-515],[1040,-490],[1030,-466],[1040,-446],[1070,-433],[1098,-422],[1108,-417],[1111,-410],[1108,-403],[1098,-398],[1052,-384],[1018,-374],[1008,-369],[1006,-362],[1008,-355],[1018,-350],[1058,-338],[1080,-330],[1090,-325],[1092,-318],[1090,-311],[1080,-306],[1060,-300]],3.7,
-  (s,L)=>{ const u=Math.min(1,Math.max(0,(s-40)/(L-55))); return 38*(0.6*u+0.4*u*u*(3-2*u)); },(s,L)=>4*sstep(L-25,L-8,s));
+  (s,L)=>{ const u=Math.min(1,Math.max(0,(s-40)/(L-55))); return 38*(0.6*u+0.4*u*u*(3-2*u)); },(s,L)=>4*sstep(L-25,L-8,s)+4*(1-sstep(6,26,s)));
 const YUB=buildRoute('yub','Passo di Yumoto · discesa',[[1060,-300],[1045,-292],[1035,-288],[1033,-280],[1035,-272],[1045,-268],[1100,-262],[1160,-256],[1192,-252.5],[1201.5,-247],[1203,-241.5],[1201.5,-236],[1192,-230.5],[1140,-228],[1092,-225],[1082,-220.5],[1079.5,-213],[1082,-205.5],[1092,-201],[1120,-197],[1150,-193]],3.7,
   (s,L)=>{ const u=Math.min(1,Math.max(0,s/(L-20))); return 38*(1-(0.6*u+0.4*u*u*(3-2*u))); },(s,L)=>4*(1-sstep(8,25,s)));
 YUA.walls=YUB.walls='guardrail'; YUA.limit=YUB.limit=40;
 ROUTES.push(YUA,YUB);
 // the town: streets, river, blocks
-const YU24={x0:1080,x1:1380,y0:-190,y1:-10,boxes:[],doors:[],kind:'town',
+const YU24={x0:1080,x1:1380,y0:-206,y1:-10,boxes:[],doors:[],kind:'town',
   EW:[[-150,10],[-50,8]], NS:[[1120,8],[1230,8],[1340,8]], river:{y0:-108,y1:-92,bridges:[1120,1230,1340]}, sp:{}};
 // the belvedere at the top of the cable car
 const YT24={x0:1342,x1:1378,y0:92,y1:128,boxes:[],doors:[],kind:'top',x:1360,y:110,h:120};
@@ -879,7 +879,7 @@ function f24Peaks(x,y){ const g=(cx,cy,hh,s)=>hh*Math.exp(-((x-cx)**2+(y-cy)**2)
   v=Math.max(v,g(1120,40,110,75),g(1250,190,125,95),g(1465,-150,95,55),g(1020,-140,72,45),g(1470,60,105,65),g(1010,40,80,60));
   const dp=Math.hypot(x-1360,y-110); v=Math.max(v,dp<17?120:g(1360,110,120,62)*(dp<30?1:1));
   // the town valley stays flat
-  const m=6, inX=sstep(1080-m-28,1080-m,x)*(1-sstep(1380+m,1380+m+28,x)), inY=sstep(-190-m-28,-190-m,y)*(1-sstep(-10+m,-10+m+28,y)); v*=1-inX*inY;
+  const m=6, inX=sstep(1080-m-28,1080-m,x)*(1-sstep(1380+m,1380+m+28,x)), inY=sstep(-206-m-28,-206-m,y)*(1-sstep(-10+m,-10+m+28,y)); v*=1-inX*inY;
   return v*(y>-560?1:0); }
 
 // town grid (Kyoto style): north-south and east-west streets [centre, width]
@@ -3618,7 +3618,7 @@ function drawMarks(x,toPx,big){ try{ mpMarks(x,toPx,big); }catch(e){} for(const 
     if(!big){ const cx=150,cy=150, dx=px-cx, dy=py-cy, lim=140; const s=Math.max(Math.abs(dx),Math.abs(dy))/lim; if(s>1){ if(!k.main&&!k.wp) continue; px=cx+dx/s; py=cy+dy/s; edge=true; } }
     const r=big?(k.l?13:k.main?11:7):(k.l?11:k.main?10:6);
     x.beginPath(); x.arc(px,py,r,0,TAU); x.fillStyle=k.c; x.globalAlpha=edge?0.7:1; x.fill(); x.lineWidth=3; x.strokeStyle='#0e1216'; x.stroke(); x.globalAlpha=1;
-    if(k.l){ x.fillStyle='#0e1216'; x.font='700 '+(big?17:15)+'px "Saira Semi Condensed",sans-serif'; x.textAlign='center'; x.textBaseline='middle'; x.fillText(k.l,px,py+1); } } }
+    if(k.l){ x.fillStyle='#0e1216'; x.font='700 '+((big?17:15)-(k.l.length>1?4:0))+'px "Saira Semi Condensed",sans-serif'; x.textAlign='center'; x.textBaseline='middle'; x.fillText(k.l,px,py+1); } } }
 
 /* ============================ PLAYER LIFE: ON FOOT, HOME, SHOPS, DEALER ============================ */
 const PRICE={carro:4200000,kei:600000,hayate:2400000,rally:3200000,formula:25000000,supercar:14000000,fuoristrada:2100000,furgone:1300000,taxi:1500000,hinotori:12000000};
@@ -5619,7 +5619,7 @@ function f18Interaction(){ if(!F18||F18.drive||F18.tw||F18.cw||F18.ss) return nu
     if(f18Night()&&(inZone(GASZ)||inZone(AKZ.gas))) return {t:'Self-service notturno',fn:f18SelfOpen}; }
   else { const b=F18.wc&&F18.wc.bays.find(b=>car.x>b.x0&&car.x<b.x1&&car.y>b.y0&&car.y<b.y1); if(b&&Math.hypot(player.x-b.x,player.y-b.y)<7) return {t:'Lavaggio a gettoni',fn:f18WCOpen}; }
   return null; }
-function f18Marks(m){ const P=F18PK; if(P.torre.p) m.push({x:P.torre.apron.x,y:P.torre.apron.y,c:'#1f5fbf',l:'P'}); if(P.coin.p) m.push({x:(P.coin.p.x0+P.coin.p.x1)/2,y:(P.coin.p.y0+P.coin.p.y1)/2,c:'#1f5fbf',l:'P'}); if(MPK) m.push({x:(MPK.x0+MPK.x1)/2,y:(MPK.y0+MPK.y1)/2,c:'#1f5fbf',l:'P'});
+function f18Marks(m){ const P=F18PK; if(P.torre.p) m.push({x:P.torre.apron.x,y:P.torre.apron.y,c:'#1f5fbf',l:'Pk'}); if(P.coin.p) m.push({x:(P.coin.p.x0+P.coin.p.x1)/2,y:(P.coin.p.y0+P.coin.p.y1)/2,c:'#1f5fbf',l:'Pk'}); if(MPK) m.push({x:(MPK.x0+MPK.x1)/2,y:(MPK.y0+MPK.y1)/2,c:'#1f5fbf',l:'Pk'});
   if(F18WR) m.push({x:(F18WR.x0+F18WR.x1)/2,y:(F18WR.y0+F18WR.y1)/2,c:'#2a8ae0',l:'L'}); if(F18WC) m.push({x:(F18WC.x0+F18WC.x1)/2,y:(F18WC.y0+F18WC.y1)/2,c:'#e05a1f',l:'L'}); }
 WJ.treno={n:'Macchinista della linea urbana',ic:'🚆',pay:16000,where:'alla stazione di Hoshigaoka (S sulla mappa), a piedi',slots:[[6,6,'Mattina 6–12'],[12,6,'Pomeriggio 12–18'],[18,6,'Sera 18–24']],days:[0,1,2,3,5],req:'pts',d:'Quattro tratte in cabina: manetta, freno ad aria, segnali e fermate precise.'};
 function f18Update(dt){ if(!started) return;
@@ -8255,7 +8255,7 @@ function in22BuildFronts(){ for(const s of SHOPS22){ const b=s.b, n=b.front==='n
     const p=new THREE.Mesh(new THREE.PlaneGeometry(6,1.5),m); p.position.set(cx,3.4,-(fy+dir*0.08)); p.rotation.y=n?Math.PI:0; scene.add(p);
     const dm=new THREE.Mesh(new THREE.PlaneGeometry(1.8,2.3),new THREE.MeshStandardMaterial({color:0x9cc7ee,emissive:C(0xffe8c0),emissiveIntensity:0.35,roughness:0.15})); dm.position.set(cx,1.15,-(fy+dir*0.06)); dm.rotation.y=n?Math.PI:0; scene.add(dm);
     if(s.kind==='ramen'||s.kind==='izakaya'){ const nr=new THREE.Mesh(new THREE.PlaneGeometry(1.9,0.7),new THREE.MeshStandardMaterial({color:C(s.bg),side:THREE.DoubleSide})); nr.position.set(cx,2.0,-(fy+dir*0.12)); nr.rotation.y=n?Math.PI:0; scene.add(nr); } } }
-function in22Marks(m){ for(const s of SHOPS22) m.push({x:s.x,y:s.y,c:s.bg,l:{ramen:'🍜',izakaya:'🏮',arcade:'🎮',karaoke:'🎤',fuku:'👕'}[s.kind]||'',small:true}); }
+function in22Marks(m){ for(const s of SHOPS22) m.push({x:s.x,y:s.y,c:'#e8a04a',l:'N'}); }
 
 /* ============================ FASE 23: AUTO USATE ============================
    Used-car lot "Usato Hoshi" + phone app: cars of the game with km, body, engine, tyres, dirt and
@@ -8400,7 +8400,7 @@ function f24Surf(x,y,s){ if((s==='asfalto'||s==='bagnato'||s==='cordolo')&&f24In
 function f24Chain(s){ const c=S.f24; if(!c||!c.chOn) return 1; return s==='neve'?1.75:s==='sterrato'||s==='fango'?1.15:s==='erba'?1.1:0.88; }
 /* ---------- doors (interiors of fase 22) ---------- */
 function f24Door(D){ const P=YU24.sp, ent=(r,kind,name)=>{ const n=r.front==='n', y=n?r.y1:r.y0, cx=(r.x0+r.x1)/2; D.push({kind,name,zone:{x0:cx-3,x1:cx+3,y0:n?y-1:y-4,y1:n?y+4:y+1}}); };
-  ent(P.onsen,'onsen','Yumoto no Yu · onsen'); ent(P.ryokan,'ryokan','Ryokan Kirinoya'); P.omi.forEach((o,i)=>ent(o,'omiyage',['Omiyage Hanaya','Dolci Yuzu','Bottega Kokeshi'][i])); }
+  ent(P.onsen,'onsen','Yumoto no Yu · terme e sauna'); ent(P.ryokan,'ryokan','Ryokan Kirinoya'); P.omi.forEach((o,i)=>ent(o,'omiyage',['Omiyage Hanaya','Dolci Yuzu','Bottega Kokeshi'][i])); }
 IN22K.onsen=function(B,d){ B.room(16,16,3.2,{floor:'#8a7a66',wall:'#c8b89a',ceil:'#6a5a46',front:false}); B.lights(2);
   B.sign(0,15.94,2.4,4,0.8,'n','ゆ','Yumoto no Yu','#ffffff','#2a5a8a',0.5);
   // changing room on the left, indoor bath, outdoor bath with the view at the back
@@ -8415,11 +8415,15 @@ IN22K.onsen=function(B,d){ B.room(16,16,3.2,{floor:'#8a7a66',wall:'#c8b89a',ceil
   // the rotenburo: rocks around a hot pool
   B.box(-5,5,12.6,15.4,0,0.4,'#6a6a66'); B.box(-4.6,4.6,13,15,0.38,0.4,B.mat('#6ab0c0',{emissive:C(0x2a6a7a),emissiveIntensity:0.3,roughness:0.1}),false);
   if(B.full) for(let i=0;i<14;i++){ const a=i/14*TAU; B.ball(Math.cos(a)*5.2,14+Math.sin(a)*1.6,0.4,0.45,'#5a5a56'); }
-  B.person(6,8,Math.PI,{top:'camicia',topCol:'#2a5a8a'});
+  // sauna: a wooden room with benches and the stove (door gap toward the hall)
+  B.box(4.5,5.6,9.6,9.75,0,3.2,'#8a5a32'); B.box(6.9,7.9,9.6,9.75,0,3.2,'#8a5a32'); B.box(5.6,6.9,9.6,9.75,2.2,3.2,'#8a5a32',false); B.box(4.5,4.65,9.6,11.9,0,3.2,'#8a5a32'); B.box(4.5,7.9,11.75,11.9,0,3.2,'#8a5a32',false); B.box(7.75,7.9,9.6,11.9,0,3.2,'#8a5a32');
+  B.box(6.3,7.75,10.6,11.7,0,0.45,'#b07a42'); B.box(4.65,5.4,11.1,11.7,0,0.9,'#333'); B.sign(6.2,9.56,2.4,2.2,0.5,'n','サウナ','Sauna','#ffffff','#8a3a1a',0.6);
+  B.person(2,8,Math.PI,{top:'camicia',topCol:'#2a5a8a'});
+  B.prop(6.3,10.4,1.4,'Sauna · ¥ 500',()=>f24Sauna());
   B.prop(-6.5,3.5,1.6,'Spogliatoio: lascia le tue cose',()=>toast('Spogliatoio','Ti metti lo yukata'));
   B.prop(0,4.3,2,'Vasca interna · ¥ 600',()=>f24Bath(false));
   B.prop(0,12.2,2.4,'Rotenburo all’aperto · ¥ 900',()=>f24Bath(true));
-  B.prop(6,7,1.6,'Distributore di latte al caffè',()=>{ if(spend(150)) toast('Latte al caffè','Dopo il bagno è tradizione!'); });
+  B.prop(2.6,6.6,1.4,'Distributore di latte al caffè',()=>{ if(spend(150)) toast('Latte al caffè','Dopo il bagno è tradizione!'); });
   f24Steam(B,0,14,14); f24Steam(B,0,7,6); };
 IN22K.ryokan=function(B,d){ B.room(18,14,3,{floor:'#c9b98a',wall:'#efe4cf',ceil:'#7a5a3a'}); B.lights(2);
   B.sign(0,13.94,2.3,5,0.8,'n','霧の屋','Ryokan Kirinoya','#ffffff','#5a2a1a',0.4);
@@ -8440,6 +8444,7 @@ let F24SM=null; function f24SteamMat(){ if(F24SM) return F24SM; const cv=documen
   F24SM=new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),transparent:true,depthWrite:false,opacity:0.7}); return F24SM; }
 function f24Bath(out){ if(!spend(out?900:600)) return; const f=$('#fade'); f.classList.add('on'); setTimeout(()=>{ const old=world.time; world.time=(world.time+1)%24; if(world.time<old) newDay(); f.classList.remove('on');
   f24S().baths=(f24S().baths||0)+1; toast(out?'Rotenburo':'Vasca interna',out?'Un’ora nell’acqua calda guardando le montagne. Che relax!':'Un’ora a mollo: ti senti come nuovo'); saveSettings(); },900); }
+function f24Sauna(){ if(!spend(500)) return; const f=$('#fade'); f.classList.add('on'); setTimeout(()=>{ const old=world.time; world.time=(world.time+0.5)%24; if(world.time<old) newDay(); f.classList.remove('on'); f24S().sauna=(f24S().sauna||0)+1; toast('Sauna','Mezz’ora a 85 °C, poi un tuffo nella vasca fredda: rinato!'); saveSettings(); },900); }
 function f24Sleep(){ if(!spend(12000)) return; const f=$('#fade'); f.classList.add('on'); setTimeout(()=>{ const crosses=world.time>=7; world.time=7; if(crosses) newDay(); saveCarState(); saveSettings(); f.classList.remove('on'); toast('Buongiorno dal Kirinoya','Colazione giapponese in camera · partita salvata'); },900); }
 /* ---------- the town in 3D ---------- */
 function f24Build(){ const grp=new THREE.Group(); (AKG.grp||scene).add(grp); F24.g=grp; const T=YU24, lite=IN22LITE;
@@ -8448,7 +8453,7 @@ function f24Build(){ const grp=new THREE.Group(); (AKG.grp||scene).add(grp); F24
   const ground=M(0x8f8a80), asph=M(0x3c3e42,{roughness:0.95}), wood=M(0x4a2e1c), plaster=M(0xe6ddc8), stone=M(0x8f8c86), water=M(0x3a7a8a,{roughness:0.15,metalness:0.1});
   const roof=F24.roofM=M(0x3d4045,{roughness:0.7}); const winM=new THREE.MeshStandardMaterial({color:C(0x2a2420),emissive:C(0xffc27a),emissiveIntensity:0.02,roughness:0.6}); nightMats.win.push(winM);
   // ground: whole town paved light, streets dark
-  F24.gnd=box(T.x0-6,T.x1+6,T.y0-6,T.y1+6,-0.05,0.07,ground); for(const [y,w] of T.EW) box(T.x0,T.x1,y-w/2,y+w/2,0.07,0.1,asph); for(const [x,w] of T.NS) box(x-w/2,x+w/2,T.y0,T.y1,0.07,0.1,asph);
+  F24.gnd=box(T.x0-6,T.x1+6,T.y0-6,T.y1+6,-0.05,0.07,ground); for(const [y,w] of T.EW) box(T.x0,T.x1,y-w/2,y+w/2,0.07,0.1,asph); for(const [x,w] of T.NS) box(x-w/2,x+w/2,T.y0,T.y1,0.07,0.1,asph); box(1116,1160,-198,-189,0.07,0.1,asph); box(1100,1124,-206,-189,0.07,0.1,asph);
   F24.snowGnd=box(T.x0-6,T.x1+6,T.y0-6,T.y1+6,0.1,0.13,M(0xf2f5f8,{roughness:0.9})); F24.snowObjs.push(F24.snowGnd);
   // river, banks and wooden bridges
   const R=T.river; box(T.x0,T.x1,R.y0+2,R.y1-2,-0.6,0.0,water); box(T.x0,T.x1,R.y0,R.y0+2,0,0.6,stone); box(T.x0,T.x1,R.y1-2,R.y1,0,0.6,stone);
@@ -8481,7 +8486,7 @@ function f24Build(){ const grp=new THREE.Group(); (AKG.grp||scene).add(grp); F24
   // onsen bathhouse with the big ゆ curtain and chimney
   { const o=P.onsen; box(o.x0,o.x1,o.y0+1,o.y1,0,5,M(0x7a5a3a)); const a=box(o.x0-1,o.x1+1,o.y0,o.y1+1,5,5.8,roof); a.userData.roof=1; box(o.x1-8,o.x1-5,o.y1-5,o.y1-2,5.8,13,M(0x8a8a86));
     const nr=new THREE.Mesh(new THREE.PlaneGeometry(4,1.3),new THREE.MeshStandardMaterial({color:C(0x2a5a8a),side:THREE.DoubleSide})); nr.position.set((o.x0+o.x1)/2,2.0,-(o.y0+0.9)); grp.add(nr);
-    f24Sign(grp,(o.x0+o.x1)/2,o.y0+0.94,3.9,4,1,'ゆ','Yumoto no Yu · onsen','#ffffff','#2a5a8a',false);
+    f24Sign(grp,(o.x0+o.x1)/2,o.y0+0.94,3.9,4,1,'ゆ','Yumoto no Yu · terme e sauna','#ffffff','#2a5a8a',false);
     for(let i=0;i<(lite?6:18);i++) F24.steam.push(f24Puff(grp,o.x1-6.5,o.y1-3.5,13,1.4,i)); for(let i=0;i<(lite?4:10);i++) F24.steam.push(f24Puff(grp,1200+Math.random()*120,R.y0+3,0.2,3,i)); }
   // cable car: base, pylons, cable, cabin; the belvedere at the top
   { const c=P.cable; box(c.x0,c.x1,c.y0+2,c.y1,0,6,M(0xc8ccd0)); const a=box(c.x0-1,c.x1+1,c.y0+1,c.y1+1,6,6.6,roof); a.userData.roof=1;
@@ -8567,7 +8572,11 @@ RACES.push(
  {id:'ymup',type:'hillclimb',name:'Salita del Passo di Yumoto',desc:'Da Akatsuki su fino al passo, tornante dopo tornante, a cronometro contro i tempi di 5 piloti. D’inverno è tutta neve.',fee:5000,prize:[55000,28000,14000],flag:'ymaka',legal:true,route:'yua',dir:1},
  {id:'ymdown',type:'touge',name:'Notte a Yumoto',desc:'Solo di notte: Tetsu, il ragazzo del benzinaio, ti aspetta al passo. Uno contro uno giù per i tornanti fino al paese delle terme.',fee:6000,prize:[75000],opp:1,flag:'ympass',legal:true,route:'yub',dir:1,avail:()=>isNight()?null:'Tetsu corre solo di notte, tra le 21:00 e le 5:00'},
  {id:'ymdrift',type:'drift',name:'Drift dei tornanti di Yumoto',desc:'Dal passo giù verso Akatsuki: punti per angolo, velocità e durata delle derapate. Bronzo 1.500, argento 3.200, oro 5.800 punti.',fee:3000,medals:[1500,3200,5800],prize:[15000,32000,55000],flag:'ympass',legal:true,route:'yua',dir:-1});
-function f24Marks(m){ m.push({x:1285,y:-30,c:'#2a5a8a',l:'♨'},{x:1361,y:-30,c:'#c0392b',l:'F',small:true},{x:F24G.x,y:F24G.y,c:'#d0402a',l:'B',small:true}); if(F24.job){ const J=F24.job; if(J.k==='rif') m.push(J.phase==='load'?{x:DEPOT.x,y:DEPOT.y,c:'#ff7a1a',l:'R'}:{x:F24RY.x,y:F24RY.y,c:'#ff7a1a',l:'R'}); else m.push({x:J.d.x,y:J.d.y,c:'#ffd23a',l:'T'}); } }
+function f24Marks(m){ const P=YU24.sp, c=r=>({x:(r.x0+r.x1)/2,y:r.front==='n'?r.y1+2:r.y0-2});
+  m.push(Object.assign(c(P.onsen),{c:'#2a8ad0',l:'O'}),Object.assign(c(P.ryokan),{c:'#d4b35a',l:'H'}),{x:F24CB.x,y:F24CB.y,c:'#9fe0ff',l:'V'},{x:F24TOP.x,y:113,c:'#9fe0ff',l:'V'},{x:F24G.x,y:F24G.y,c:'#3fa3ff',l:'B'});
+  for(const o of P.omi) m.push(Object.assign(c(o),{c:'#e8a04a',l:'N'}));
+  m.push({x:235,y:-343,c:'#5ad0e0',l:'L'},{x:279,y:-545,c:'#5ad0e0',l:'L'});
+  if(F24.job){ const J=F24.job; const t=J.k==='rif'?(J.phase==='load'?DEPOT:F24RY):J.d; m.push({x:t.x,y:t.y,c:'#ffb30f',l:'',main:true}); } }
 function f24Map(x,wmp){ const T=YU24; let q=wmp(T.x0,T.y1); x.fillStyle='#8a929b'; x.fillRect(q[0],q[1],T.x1-T.x0,T.y1-T.y0);
   x.fillStyle='#4a90b0'; q=wmp(T.x0,T.river.y1); x.fillRect(q[0],q[1],T.x1-T.x0,T.river.y1-T.river.y0);
   x.fillStyle='#e0822a'; for(const h of T.houses){ q=wmp(h.x0,h.y1); x.fillRect(q[0],q[1],h.x1-h.x0,h.y1-h.y0); }
@@ -9100,7 +9109,7 @@ let mapTouch='wp';
 function mapHints(){ const tp=cheatOn('tp'); if(!tp) mapTouch='wp'; const b=$('#tpMode'); b.hidden=!tp; b.textContent=mapTouch==='tp'?'⚡':'📍'; b.classList.toggle('wpon',mapTouch==='wp'); $('#wpClear').hidden=!S.wp; const hi=$('#tpHint'); hi.hidden=!tp; hi.textContent=mapTouch==='tp'?'Tocco = teletrasporto. Premi ⚡ per passare a «segna punto».':'Tocco = segna punto. Premi 📍 per passare al teletrasporto.'; }
 function toggleMap(force){ mapOpen = typeof force==='boolean'?force:!mapOpen; $('#bigmap').hidden=!mapOpen; mapHints(); if(mapOpen){ bmSize(); if(BM.s==null){ BM.s=Math.max(bmMin(),1.2*BM.sz.d); } BM.cx=(onFoot?(IN22.on?IN22.ret.x:player.x):car.x); BM.cy=(onFoot?(IN22.on?IN22.ret.y:player.y):car.y); bmClamp(); renderLegend(); drawBigMap(); } else focusGame(); }
 const BM={cx:null,cy:null,s:null,sel:null,selI:-1,ptrs:new Map(),moved:false,sz:{W:1000,H:760,d:1},pinch:null};
-const LEG=[['me','Tu','#ffb30f','➤'],['P','Punto segnato','#e04cff','P'],['Y','Yuki','#e04c8a','Y'],['dest','Destinazione','#ffb30f','●'],['F','Gare','#eef1f4','F'],['S','Stazioni del treno','#2e8b57','S'],['C','Casa','#c78bff','C'],['M','Concessionaria','#ff6a5a','M'],['G','Garage tuning','#f08c3a','G'],['B','Benzina','#3fa3ff','B'],['D','Deposito corrieri','#46c98b','D'],['K','Konbini','#ff9ec7','K'],['R','Soccorso stradale','#ff7a1a','R'],['H','Hotel Hoshi','#d4b35a','H'],['U','Torre Mikado','#8fb3d9','U']];
+const LEG=[['me','Tu','#ffb30f','➤'],['P','Punto segnato','#e04cff','P'],['Y','Yuki','#e04c8a','Y'],['dest','Destinazione','#ffb30f','●'],['F','Gare','#eef1f4','F'],['S','Stazioni del treno','#2e8b57','S'],['C','Casa','#c78bff','C'],['M','Concessionaria Mikado','#ff6a5a','M'],['E','Auto d’epoca (Kyūsha)','#ff6a5a','E'],['¥','Auto usate','#2f9a8a','¥'],['G','Garage tuning','#f08c3a','G'],['B','Benzina','#3fa3ff','B'],['L','Lavaggio','#5ad0e0','L'],['Pk','Parcheggi','#1f5fbf','Pk'],['D','Deposito corrieri','#46c98b','D'],['K','Konbini','#ff9ec7','K'],['N','Negozi e locali','#e8a04a','N'],['O','Terme e sauna','#2a8ad0','O'],['H','Hotel e ryokan','#d4b35a','H'],['V','Funivia e belvedere','#9fe0ff','V'],['U','Torre Mikado','#8fb3d9','U'],['R','Soccorso stradale','#ff7a1a','R'],['W','Rivali del Wangan','#ffd34d','W'],['祭','Matsuri','#ff5a7a','祭']];
 function bmSize(){ const cv=$('#bigmapCv'), r=cv.getBoundingClientRect?cv.getBoundingClientRect():{}, d=Math.min(2,window.devicePixelRatio||1); const W=Math.max(300,Math.round((r.width||1000)*d)), H=Math.max(240,Math.round((r.height||760)*d)); if(cv.width!==W) cv.width=W; if(cv.height!==H) cv.height=H; BM.sz={W,H,d}; return BM.sz; }
 function bmMin(){ const {W,H}=BM.sz; return Math.min(W/WM.w,H/WM.h)*0.92; }
 function bmFit(){ bmSize(); BM.s=bmMin(); BM.cx=(WM.x0+WM.x1)/2; BM.cy=(WM.y0+WM.y1)/2; }
