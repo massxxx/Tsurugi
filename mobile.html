@@ -3571,7 +3571,7 @@ function renderWaypoint(tn){ const chip=$('#wpChip'); const w=started?S.wp:null;
 function navFor(){ const w=S.wp; NAV.for=w; if(!w) return; const r=navSolve(w.x,w.y); NAV.offRoad=r.off>12; return r; }
 function mapMarks(){ const m=[]; if(GASZ) m.push({x:GASZ.x,y:GASZ.y,c:'#3fa3ff',l:'B'}); m.push({x:AKZ.gas.x,y:AKZ.gas.y,c:'#3fa3ff',l:'B'},{x:(AKZ.garage.zone.x0+AKZ.garage.zone.x1)/2,y:AKZ.garage.zone.y1,c:'#f08c3a',l:'G'}); if(DEPOT) m.push({x:DEPOT.x,y:DEPOT.y,c:'#46c98b',l:'D'}); if(GZ) m.push({x:(GZ.zone.x0+GZ.zone.x1)/2,y:(GZ.zone.y0+GZ.zone.y1)/2,c:'#f08c3a',l:'G'});
   if(job&&job.type==='corriere'&&job.phase==='consegna') for(const p of job.parcels) if(!p.done) m.push({x:p.x,y:p.y,c:'#ffb30f',l:'',small:true});
-  lifeMarks(m); try{ j2Marks(m); }catch(e){} try{ in22Marks(m); }catch(e){} try{ f17Marks(m); }catch(e){} try{ f18Marks(m); }catch(e){} try{ f19Marks(m); }catch(e){} raceMarks(m); stationMarks(m); const t=jobTarget(); if(t) m.push({x:t.x,y:t.y,c:'#ffb30f',l:'',main:true}); if(S.wp) m.push({x:S.wp.x,y:S.wp.y,c:'#e04cff',l:'P',wp:true}); return m; }
+  lifeMarks(m); try{ j2Marks(m); }catch(e){} try{ in22Marks(m); }catch(e){} try{ f23Marks(m); }catch(e){} try{ f17Marks(m); }catch(e){} try{ f18Marks(m); }catch(e){} try{ f19Marks(m); }catch(e){} raceMarks(m); stationMarks(m); const t=jobTarget(); if(t) m.push({x:t.x,y:t.y,c:'#ffb30f',l:'',main:true}); if(S.wp) m.push({x:S.wp.x,y:S.wp.y,c:'#e04cff',l:'P',wp:true}); return m; }
 function drawMarks(x,toPx,big){ try{ mpMarks(x,toPx,big); }catch(e){} for(const k of mapMarks()){ let [px,py]=toPx(k.x,k.y); let edge=false;
     if(!big){ const cx=150,cy=150, dx=px-cx, dy=py-cy, lim=140; const s=Math.max(Math.abs(dx),Math.abs(dy))/lim; if(s>1){ if(!k.main&&!k.wp) continue; px=cx+dx/s; py=cy+dy/s; edge=true; } }
     const r=big?(k.l?13:k.main?11:7):(k.l?11:k.main?10:6);
@@ -4206,12 +4206,14 @@ function lifeInteraction(){
     if(inZoneP(HOMEZ,p)) return {t:'Entra in casa',fn:()=>openShop('casa')};
     { const oh=otherHome(); if(oh&&inZoneP(oh,p)) return {t:S.homeAk?'Residenza Hoshi: torna ad abitare qui':'Machiya in affitto: visita',fn:()=>openShop('trasloco')}; }
     if(inZoneP(AKZ.dealer,p)) return {t:'Entra da Kyūsha Akatsuki',fn:()=>openShop('dealer2')};
+    if(F23Z&&inZoneP(F23Z,p)) return {t:'Usato Hoshi',fn:()=>openShop('f23')};
     if(inZoneP(DEALERZ,p)) return {t:'Entra in concessionaria',fn:()=>openShop('dealer')};
     return null; }
   if(Math.hypot(car.vx,car.vy)>=3) return null;
   if(inZoneP(HOMEZ,car) && !S.freeMode) return {t:'Garage di casa',fn:()=>openShop('casa')};
   { const oh=otherHome(); if(oh&&inZoneP(oh,car)) return {t:S.homeAk?'Residenza Hoshi: torna ad abitare qui':'Machiya in affitto: visita',fn:()=>openShop('trasloco')}; }
   if(inZoneP(AKZ.dealer,car)) return {t:'Kyūsha Akatsuki · auto d’epoca',fn:()=>openShop('dealer2')};
+  if(F23Z&&inZoneP(F23Z,car)) return {t:'Usato Hoshi · auto usate',fn:()=>openShop('f23')};
   if(inZoneP(DEALERZ,car)) return {t:'Concessionaria Mikado Motors',fn:()=>openShop('dealer')};
   return null; }
 
@@ -4220,7 +4222,7 @@ let shopOpen=null, shopFlag=null;
 const KONBINI_ITEMS=[['fiori','Mazzo di fiori (regalo per Yuki)',3000,'Li porti a Yuki',1],['torta','Torta al matcha (regalo per Yuki)',900,'Da regalare a Yuki',1],['onigiri','Onigiri al salmone',150,'Hai mangiato un onigiri'],['bento','Bentō karaage',550,'Pranzo fatto'],['melon','Melonpan',180,'Dolce e croccante'],['tea','Tè verde in bottiglia',150,'Rinfrescante'],['coffee','Caffè in lattina',130,'Sveglio per un altro turno'],['sando','Tamago sando',260,'Il panino all’uovo dei konbini']];
 function openShop(kind){ shopOpen=kind; $('#shop').hidden=false; for(const k in keyState) keyState[k]=false; renderShop(); }
 function closeShop(){ if(shopOpen==='results') endRace(); shopOpen=null; $('#shop').hidden=true; focusGame(); }
-function renderShop(){ const el=$('#shopBody'), t=$('#shopTitle'); const fr=freeMoney(), pr=n=>fr?'gratis':yenf(n); let h=''; if(shopOpen&&shopOpen.startsWith('j2')){ j2Shop(t,el); return; } if(shopOpen&&shopOpen.startsWith('in22:')){ in22Shop(t,el); return; } if(shopOpen==='f18park'){ f18Shop(t,el); return; }
+function renderShop(){ const el=$('#shopBody'), t=$('#shopTitle'); const fr=freeMoney(), pr=n=>fr?'gratis':yenf(n); let h=''; if(shopOpen&&shopOpen.startsWith('j2')){ j2Shop(t,el); return; } if(shopOpen&&shopOpen.startsWith('in22:')){ in22Shop(t,el); return; } if(shopOpen==='f23'){ t.textContent='Usato Hoshi · 中古車'; el.innerHTML=f23HTML(true); return; } if(shopOpen==='f18park'){ f18Shop(t,el); return; }
   if(shopOpen==='results'){ t.textContent='Risultati · '+race.def.name; el.innerHTML=resultsHTML()+f19ResHTML(); return; }
   if(shopOpen==='train'){ t.textContent='Treno · '+STATIONS.find(s=>s.id===shopStation).name; el.innerHTML=trainHTML(); return; }
   if(shopOpen==='races'){ t.textContent='Gare'; el.innerHTML=raceListHTML(shopFlag); return; }
@@ -7811,6 +7813,7 @@ function in22Doors(){ const D=[], p=player;
   if(GZ&&GZ.zone) D.push({kind:'garage',name:'Garage Hinode',zone:GZ.zone,gz:GZ.zone}); if(AKZ.garage&&AKZ.garage.zone) D.push({kind:'garage',name:'Garage Hinode Akatsuki',zone:AKZ.garage.zone,gz:AKZ.garage.zone});
   if(J2P.office) D.push({kind:'office',name:'Torre Mikado',zone:J2P.office}); if(J2P.hotel) D.push({kind:'hotel',name:'Hotel Hoshi',zone:J2P.hotel});
   for(const s of SHOPS22) D.push({kind:s.kind,name:s.name,zone:s.zone});
+  try{ f23Door(D); }catch(e){}
   for(const st of STATIONS) D.push({kind:'station',name:'Stazione '+st.name,st,zone:{x0:st.x-9,x1:st.x+9,y0:st.y-9,y1:st.y+9},round:9});
   return D; }
 function in22DoorHere(){ const p=player; for(const d of in22Doors()){ if(d.round){ if(Math.hypot(p.x-d.st.x,p.y-d.st.y)<d.round) return d; } else if(inZoneP(d.zone,p)) return d; } return null; }
@@ -8210,6 +8213,132 @@ function in22BuildFronts(){ for(const s of SHOPS22){ const b=s.b, n=b.front==='n
     const dm=new THREE.Mesh(new THREE.PlaneGeometry(1.8,2.3),new THREE.MeshStandardMaterial({color:0x9cc7ee,emissive:C(0xffe8c0),emissiveIntensity:0.35,roughness:0.15})); dm.position.set(cx,1.15,-(fy+dir*0.06)); dm.rotation.y=n?Math.PI:0; scene.add(dm);
     if(s.kind==='ramen'||s.kind==='izakaya'){ const nr=new THREE.Mesh(new THREE.PlaneGeometry(1.9,0.7),new THREE.MeshStandardMaterial({color:C(s.bg),side:THREE.DoubleSide})); nr.position.set(cx,2.0,-(fy+dir*0.12)); nr.rotation.y=n?Math.PI:0; scene.add(nr); } } }
 function in22Marks(m){ for(const s of SHOPS22) m.push({x:s.x,y:s.y,c:s.bg,l:{ramen:'🍜',izakaya:'🏮',arcade:'🎮',karaoke:'🎤',fuku:'👕'}[s.kind]||'',small:true}); }
+
+/* ============================ FASE 23: AUTO USATE ============================
+   Used-car lot "Usato Hoshi" + phone app: cars of the game with km, body, engine, tyres, dirt and
+   fitted parts, all visible; price from condition and a weekly market; repair and resell (now, or with
+   an ad that gets offers over game hours); a daily deal and the occasional rare car. Physics untouched. */
+const F23Z=(()=>{ const used=[DEPOT&&DEPOT.lot,HOMEZ_H&&HOMEZ_H.lot,DEALERZ&&DEALERZ.lot,J2P.yard&&J2P.yard.lot,J2P.hotel&&J2P.hotel.lot].filter(Boolean);
+  const L=PARKINGS.filter(p=>!used.includes(p)&&p.x1-p.x0>=23).sort((a,b)=>Math.hypot((a.x0+a.x1)/2-40,(a.y0+a.y1)/2+430)-Math.hypot((b.x0+b.x1)/2-40,(b.y0+b.y1)/2+430))[0]; return lotZone(L); })();
+const F23CAT={sport:['hayate','rally','supercar','hinotori','muscle','gt90','hatch','roadster'],epoca:['classic','gt2000','s8','gtr72'],lavoro:['kei','taxi','furgone','pickup','fuoristrada','carro']};
+const F23CN={sport:'sportive',epoca:'d’epoca',lavoro:'da lavoro e da città'};
+function f23S(){ S.f23=S.f23||{}; const s=S.f23; s.odo=s.odo||{}; s.ads=s.ads||{}; s.st=s.st||{bought:0,sold:0,profit:0}; s.paid=s.paid||{}; return s; }
+function f23Cat(id){ for(const k in F23CAT) if(F23CAT[k].includes(id)) return k; return 'sport'; }
+function f23Week(){ return Math.floor((S.day||0)/7); }
+function f23Mk(){ const s=f23S(), w=f23Week(); if(!s.mk||s.mk.w!==w){ const r=a21Rng(9100+w*31); const f={}; for(const k in F23CAT) f[k]=Math.round((0.86+r()*0.32)*100)/100; s.mk={w,f}; } return s.mk.f; }
+function f23Tune(id,r,n){ const m=MODELS[id], P={}; const keys=TUNE.flatMap(c=>c.parts).filter(t=>!['tyre','final','height','camber'].includes(t.k)); for(let i=0;i<n&&keys.length;i++){ const t=keys.splice(Math.floor(r()*keys.length),1)[0];
+    const ok=t.opts.map((o,j)=>({o,j})).filter(({o,j})=>j>0&&o.p>0&&!o.proto&&!o.cheat&&(!o.only||(o.only==='turbo'?!!m.turbo:o.only==='na'?!m.turbo:false))); if(!ok.length) continue; P[t.k]=ok[Math.floor(r()*Math.min(ok.length,2+Math.floor(r()*2)))].j; } return P; }
+function f23PartsVal(parts){ let v=0; for(const k in parts||{}){ const t=TUNE.flatMap(c=>c.parts).find(t=>t.k===k), o=t&&t.opts[parts[k]]; if(o&&o.p) v+=o.p; } return v; }
+function f23PartsTxt(parts){ const L=[]; for(const k in parts||{}){ const t=TUNE.flatMap(c=>c.parts).find(t=>t.k===k), o=t&&t.opts[parts[k]]; if(o&&parts[k]>0) L.push(t.n+': '+o.n); } return L; }
+// what a car in this state is worth
+function f23Value(c){ const m=MODELS[c.id]; if(!m) return 0; const base=f20Price(c.id), f=CARF[c.id]||1, km=c.km||0, d=c.dmg||{};
+  const ageF=m.vintage?Math.max(0.6,1-0.3*Math.min(1,km/200000)):Math.max(0.3,1-0.55*Math.min(1,km/200000));
+  const rep=((d.front||0)+(d.rear||0)+(d.left||0)+(d.right||0))*90000*f+(d.engine||0)*250000*f;
+  const wr=(c.wear||[0,0,0,0]).reduce((a,b)=>a+b,0)/4, tyres=70000*f*wr, dirt=(c.dirt||[0,0,0,0]).reduce((a,b)=>a+b,0)/4;
+  const v=base*ageF*(f23Mk()[f23Cat(c.id)]||1)+f23PartsVal(c.parts)*0.5-2*rep-1.5*tyres-30000*dirt;
+  return Math.max(Math.round(base*0.12),Math.round(v/1000)*1000); }
+function f23Pct(x){ return Math.round((1-Math.min(1,x))*100); }
+function f23Cond(c){ const d=c.dmg||{}, body=((d.front||0)+(d.rear||0)+(d.left||0)+(d.right||0))/4, wr=(c.wear||[0,0,0,0]).reduce((a,b)=>a+b,0)/4, dirt=(c.dirt||[0,0,0,0]).reduce((a,b)=>a+b,0)/4;
+  return {body:f23Pct(body),eng:f23Pct(d.engine||0),tyre:f23Pct(wr),clean:f23Pct(dirt)}; }
+// the state of one of your own cars, as the used market sees it
+function f23Mine(id){ const s=(S.carState||{})[id]||{}; const cur=id===CAR.id; const dmg=cur?car.dmg:(s.dmg||{}), wear=cur?car.wheels.map(w=>w.wear||0):(s.wear||[0,0,0,0]);
+  const dirt=(S.f18&&S.f18.dirt&&S.f18.dirt[id])||[0,0,0,0], parts=(S.tune&&S.tune[id]&&S.tune[id].parts)||{}; return {id,km:f23S().odo[id]||0,dmg,wear,dirt,parts}; }
+function f23Gen(){ const s=f23S(), w=f23Week(); if(s.list&&s.list.w===w) return s.list; const r=a21Rng(5300+w*97); const pool=Object.keys(MODELS).filter(id=>id!=='formula'&&MODELS[id]&&f20Price(id));
+  const L=[]; const n=7;
+  for(let i=0;i<n&&pool.length;i++){ const id=pool.splice(Math.floor(r()*pool.length),1)[0], m=MODELS[id];
+    const tier=r(); const km=Math.round((m.vintage?60000+r()*140000:tier<0.3?8000+r()*30000:tier<0.75?30000+r()*90000:110000+r()*120000)/100)*100;
+    const hit=r()<0.55, side=()=>hit?Math.round(r()*r()*0.9*100)/100:Math.round(r()*0.12*100)/100;
+    const dmg={front:side(),rear:side(),left:side(),right:side(),engine:Math.round(Math.min(0.85,km/260000*r()+(r()<0.15?0.4:0))*100)/100,pull:0};
+    const wear=[0,1,2,3].map(()=>Math.round(Math.min(0.95,0.15+r()*0.8)*100)/100), dirt=[0,1,2,3].map(()=>Math.round(r()*0.9*100)/100);
+    const parts=r()<0.35?f23Tune(id,r,1+Math.floor(r()*3)):{};
+    L.push({lid:'w'+w+'_'+i,id,km,dmg,wear,dirt,parts,seller:['un pensionato di Akatsuki','un ragazzo del Kiri','una ditta di consegne','un collezionista','uno studente','un tassista','un meccanico di Minato'][Math.floor(r()*7)]}); }
+  // one rare car a week: low km, prepared
+  if(r()<0.7){ const ids=['gtr72','gt90','hayate','supercar','gt2000','hinotori','muscle'].filter(id=>MODELS[id]); const id=ids[Math.floor(r()*ids.length)]; if(!L.some(x=>x.id===id))
+    L.push({lid:'w'+w+'_rare',id,km:Math.round((3000+r()*15000)/100)*100,dmg:{front:0,rear:0,left:0,right:0,engine:0,pull:0},wear:[0.05,0.05,0.08,0.08],dirt:[0,0,0,0],parts:f23Tune(id,r,4),rare:true,seller:'un collezionista di Tōkyō'}); }
+  s.list={w,L}; return s.list; }
+function f23Deal(){ const L=f23Gen().L, d=S.day||0; if(!L.length) return null; const r=a21Rng(777+d*13); return L[Math.floor(r()*L.length)].lid; }
+function f23Price(x){ const v=f23Value(x)*(x.rare?1.15:1); return Math.round(v*(x.lid===f23Deal()?0.75:1)/1000)*1000; }
+function f23Sold(){ const s=f23S(); return s.sold=s.sold||{}; }
+function f23Avail(){ const sold=f23Sold(); return f23Gen().L.filter(x=>!sold[x.lid]); }
+function f23Buy(lid,take){ if(S.freeMode){ toast('Modalità libera','Tutte le auto sono già tue'); return; } const x=f23Avail().find(x=>x.lid===lid); if(!x) return;
+  if(S.ownedCars.includes(x.id)){ toast('Ne hai già una',`Vendi prima la tua ${MODELS[x.id].name}: ognuno può tenerne una per modello`); return; }
+  const p=f23Price(x); if(!spend(p)) return; f20Drop(x.id); if(!S.ownedCars.includes(x.id)) S.ownedCars.push(x.id);
+  S.carState=S.carState||{}; S.carState[x.id]={dmg:Object.assign({},x.dmg),wear:x.wear.slice(),susp:[0,0,0,0],fuel:Math.round(MODELS[x.id].fuelMax*0.3),dents:f23Dents(x)};
+  S.tune=S.tune||{}; S.tune[x.id]={parts:Object.assign({},x.parts),cos:{}}; f18S().dirt[x.id]=x.dirt.slice(); f23S().odo[x.id]=x.km; f23S().paid[x.id]=p;
+  f23Sold()[x.lid]=1; f23S().st.bought++; saveSettings(); toast('Comprata: '+MODELS[x.id].name, yenf(p)+(take?' · eccola, è tua':' · la trovi nel parcheggio di casa'));
+  if(take){ try{ if(IN22.on) in22Exit(); takeCar(x.id,F23Z); }catch(e){ console.warn(e); } } f23Redraw(); }
+function f23Dents(x){ const m=MODELS[x.id], [hl,hw]=m.half, D=[], r=a21Rng(x.lid.length*7+x.km); const add=(lx,ly,nx,ny,s)=>D.push([lx,ly,nx,ny,s].map(v=>Math.round(v*1000)/1000));
+  const n=v=>Math.round(v*4); for(let i=0;i<n(x.dmg.front);i++) add(hl*0.97,(r()*2-1)*hw*0.6,-1,0,0.05+x.dmg.front*0.12); for(let i=0;i<n(x.dmg.rear);i++) add(-hl*0.97,(r()*2-1)*hw*0.6,1,0,0.05+x.dmg.rear*0.12);
+  for(let i=0;i<n(x.dmg.left);i++) add((r()*2-1)*hl*0.6,hw*0.97,0,-1,0.05+x.dmg.left*0.12); for(let i=0;i<n(x.dmg.right);i++) add((r()*2-1)*hl*0.6,-hw*0.97,0,1,0.05+x.dmg.right*0.12); return D; }
+function f23CanSell(id){ if(S.freeMode) return 'In modalità libera non si vende'; if(id===CAR.id) return 'La stai usando: prima prendi un’altra auto'; if(S.ownedCars.length<2) return 'È la tua unica auto'; if(borrowed&&borrowed()&&S.borrow&&id in (S.borrow.bk||{})) return 'Non è tua'; return null; }
+function f23SellNow(id){ const why=f23CanSell(id); if(why){ toast('Non si può',why); return; } const v=Math.round(f23Value(f23Mine(id))*0.9/1000)*1000; f23Close(id,v,'Venduta all’Usato Hoshi'); }
+function f23Close(id,price,how){ const s=f23S(), paid=s.paid[id]; if(!freeMoney()) S.money+=price; if(paid!=null){ s.st.profit+=price-paid-(s.spent&&s.spent[id]||0); } s.st.sold++; delete s.ads[id]; delete s.paid[id]; delete s.odo[id]; if(s.spent) delete s.spent[id];
+  f20Drop(id); if(S.carState) delete S.carState[id]; saveSettings(); toast(how+': '+MODELS[id].name,yenf(price)); f23Redraw(); }
+function f23Ad(id,ask){ const why=f23CanSell(id); if(why){ toast('Non si può',why); return; } const v=f23Value(f23Mine(id)); ask=Math.max(1000,Math.round(ask/1000)*1000);
+  const ratio=ask/v, wait=ratio<=1?2+Math.random()*4:ratio<=1.08?5+Math.random()*10:ratio<=1.2?14+Math.random()*30:999;
+  f23S().ads[id]={ask,t0:nowAbs(),next:nowAbs()+wait,offer:null}; saveSettings(); toast('Annuncio pubblicato',ratio>1.2?'Prezzo molto alto: difficile che qualcuno chiami':'Ti scrivono nell’app Usato quando arriva un’offerta'); f23Redraw(); }
+function f23Tick(dt){ if(!started) return; const s=f23S();
+  // odometer
+  if(!onFoot&&!inGarage){ const v=Math.hypot(car.vx,car.vy); if(v>0.3) s.odo[CAR.id]=(s.odo[CAR.id]||0)+v*dt/1000*1; }
+  f23S.t=(f23S.t||0)-dt; if(f23S.t>0) return; f23S.t=3;
+  const n=nowAbs(); for(const id in s.ads){ const a=s.ads[id]; if(!S.ownedCars.includes(id)){ delete s.ads[id]; continue; }
+    if(a.offer&&n>a.offer.exp){ a.offer=null; a.next=n+3+Math.random()*8; }
+    if(!a.offer&&n>=a.next){ const v=f23Value(f23Mine(id)); const o=Math.min(a.ask,Math.round(v*(0.96+Math.random()*0.12)/1000)*1000); if(o<a.ask*0.85){ a.next=n+6+Math.random()*12; continue; }
+      a.offer={price:o,exp:n+10,who:['Kenta','Haruka','Sig. Mori','Daichi','Yumi','Ditta Kaze Express'][Math.floor(Math.random()*6)]}; toast('Offerta per la tua '+MODELS[id].name,a.offer.who+' offre '+yenf(o)+' · app Usato'); } } }
+function f23Badge(){ const s=f23S(); return Object.values(s.ads).filter(a=>a.offer).length; }
+/* ---------- UI (phone app and lot menu share it) ---------- */
+let F23tab='buy';
+function f23Bar(p,lab){ const c=p>75?'#3ac070':p>45?'#e0b030':'#e05040'; return `<span class="f23b"><i style="width:${p}%;background:${c}"></i></span><small>${lab} ${p}%</small>`; }
+function f23Card(x,price,btns,extra){ const m=MODELS[x.id], c=f23Cond(x), parts=f23PartsTxt(x.parts), fix=f23Value(Object.assign({},x,{dmg:{},wear:[0,0,0,0],dirt:[0,0,0,0]}));
+  return `<div class="f23c${x.rare?' rare':''}"><div class="f23h"><b>${m.name}</b>${x.rare?' <span class="f23t">RARA</span>':''}${x.lid&&x.lid===f23Deal()?' <span class="f23t deal">AFFARE −25% · fino a mezzanotte</span>':''}<span class="f23p">${yenf(price)}</span></div>
+    <div class="f23s">${m.cat} · ${Math.round(x.km).toLocaleString('it-IT')} km${x.seller?' · venduta da '+x.seller:''}</div>
+    <div class="f23g">${f23Bar(c.body,'Carrozzeria')}${f23Bar(c.eng,'Motore')}${f23Bar(c.tyre,'Gomme')}${f23Bar(c.clean,'Pulizia')}</div>
+    ${parts.length?`<div class="f23s">Pezzi montati: ${parts.join(' · ')}</div>`:'<div class="f23s">Tutta di serie</div>'}
+    <div class="f23s">Nuova ${yenf(f20Price(x.id))} · sistemata varrebbe circa ${yenf(fix)}${extra||''}</div><div class="f23btn">${btns}</div></div>`; }
+function f23HTML(inShop){ const s=f23S(), mk=f23Mk(); let h=inShop?'':'<div class="tel-h">🔧 Usato</div>';
+  h+=`<style>.f23c{background:rgba(255,255,255,.06);border-radius:10px;padding:9px 10px;margin:7px 0}.f23c.rare{outline:1px solid #d4b35a}.f23h{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.f23p{margin-left:auto;font-weight:700}.f23t{font-size:10px;background:#d4b35a;color:#111;border-radius:4px;padding:1px 5px}.f23t.deal{background:#e05040;color:#fff}.f23s{font-size:12px;opacity:.8;margin-top:3px}.f23g{display:grid;grid-template-columns:62px 1fr 62px 1fr;gap:4px 8px;align-items:center;margin:6px 0}.f23b{display:inline-block;width:56px;height:6px;border-radius:3px;background:rgba(127,127,127,.3);position:relative;overflow:hidden}.f23b i{position:absolute;left:0;top:0;bottom:0}.f23g small{font-size:11px;opacity:.85}.f23btn{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center}.f23tabs{display:flex;gap:6px;margin:6px 0}.f23tabs button{flex:1}.f23in{width:110px}</style>`;
+  if(S.freeMode){ return h+'<p class="gnote">In modalità libera tutte le auto sono già tue e i soldi non contano: l’usato non serve.</p>'; }
+  const hot=Object.entries(mk).sort((a,b)=>b[1]-a[1]);
+  const pc=v=>{ const n=Math.round((v-1)*100); return (n>=0?'+':'')+n+'%'; }; h+=`<p class="gnote">Mercato della settimana ${f23Week()+1}: auto ${F23CN[hot[0][0]]} ${pc(hot[0][1])}, ${F23CN[hot[1][0]]} ${pc(hot[1][1])}, ${F23CN[hot[2][0]]} ${pc(hot[2][1])}. Saldo ${yenf(S.money)}${s.st.sold?' · guadagno sulle rivendite '+yenf(s.st.profit):''}</p>`;
+  h+=`<div class="f23tabs">${[['buy','In vendita'],['sell','Vendi'],['ads','Annunci'+(f23Badge()?' ('+f23Badge()+')':'')]].map(([k,n])=>`<button type="button" class="btn${F23tab===k?' pri':''}" data-f23="tab:${k}">${n}</button>`).join('')}</div>`;
+  const atLot=F23Z&&inZoneP(F23Z,onFoot&&!IN22.on?player:car)||IN22.on&&IN22.b&&IN22.b.kind==='usato';
+  if(F23tab==='buy'){ const L=f23Avail(); if(!L.length) h+='<p class="gnote">Venduto tutto: le auto nuove arrivano lunedì.</p>';
+    for(const x of L){ const own=S.ownedCars.includes(x.id), p=f23Price(x);
+      h+=f23Card(x,p,own?`<small>Hai già una ${MODELS[x.id].name}: vendila prima</small>`:`<button type="button" class="btn pri" data-f23="buy:${x.lid}">Compra · consegna a casa</button>${atLot?`<button type="button" class="btn" data-f23="take:${x.lid}">Compra e portala via</button>`:''}`); } }
+  if(F23tab==='sell'){ h+='<p class="gnote">Vendere subito: l’Usato Hoshi paga il 90% del valore. Con un annuncio di solito si prende di più, ma bisogna aspettare un’offerta.</p>';
+    for(const id of S.ownedCars){ const x=f23Mine(id), v=f23Value(x), now=Math.round(v*0.9/1000)*1000, why=f23CanSell(id), ad=s.ads[id];
+      h+=f23Card(x,v,why?`<small>${why}</small>`:ad?`<small>In annuncio a ${yenf(ad.ask)}</small><button type="button" class="btn" data-f23="unad:${id}">Ritira l’annuncio</button>`:`<button type="button" class="btn" data-f23="now:${id}">Vendi subito · ${yenf(now)}</button><input class="f23in" type="number" min="1000" step="10000" value="${Math.round(v*1.05/10000)*10000}" data-f23ask="${id}"><button type="button" class="btn pri" data-f23="ad:${id}">Metti l’annuncio</button>`,s.paid[id]!=null?' · l’hai pagata '+yenf(s.paid[id]):''); } }
+  if(F23tab==='ads'){ const A=Object.entries(s.ads); if(!A.length) h+='<p class="gnote">Nessun annuncio. Mettine uno da «Vendi».</p>';
+    for(const [id,a] of A){ const x=f23Mine(id); h+=f23Card(x,a.ask,a.offer?`<small>${esc(a.offer.who)} offre <b>${yenf(a.offer.price)}</b> (scade tra ${Math.max(0,Math.round(a.offer.exp-nowAbs()))} h)</small><button type="button" class="btn pri" data-f23="acc:${id}">Accetta</button><button type="button" class="btn" data-f23="rej:${id}">Rifiuta</button>`:`<small>Aspetti un’offerta…</small><button type="button" class="btn" data-f23="unad:${id}">Ritira</button>`); } }
+  return h; }
+function f23Redraw(){ try{ if(telOpen&&TEL.app==='usato') telRender(); }catch(e){} try{ if(shopOpen==='f23') renderShop(); }catch(e){} }
+document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-f23]'); if(!b) return; const [a,v]=b.dataset.f23.split(':'); const s=f23S();
+  if(a==='tab'){ F23tab=v; } else if(a==='buy') f23Buy(v,false); else if(a==='take') f23Buy(v,true);
+  else if(a==='now') f23SellNow(v); else if(a==='ad'){ const inp=document.querySelector(`[data-f23ask="${v}"]`); f23Ad(v,parseFloat(inp&&inp.value)||0); }
+  else if(a==='unad'){ delete s.ads[v]; saveSettings(); } else if(a==='acc'){ const ad=s.ads[v]; if(ad&&ad.offer){ const why=f23CanSell(v); if(why){ toast('Non si può',why); return; } f23Close(v,ad.offer.price,'Venduta a '+ad.offer.who); return; } }
+  else if(a==='rej'){ const ad=s.ads[v]; if(ad){ ad.offer=null; ad.next=nowAbs()+4+Math.random()*10; saveSettings(); } }
+  f23Redraw(); });
+/* ---------- the lot: sign, flags, cars on display, office interior ---------- */
+const F23V={built:false,g:null,sig:''};
+function f23Build(){ if(!F23Z) return; const z=F23Z, n=z.front==='n', fy=n?z.y1:z.y0, dir=n?1:-1;
+  const tex=textTex('中古車','Usato Hoshi · auto usate',1024,256,'#ffffff','#2f9a8a'), m=new THREE.MeshStandardMaterial({map:tex,emissive:C(0xffffff),emissiveMap:tex,emissiveIntensity:0.6,roughness:0.5});
+  const sg=new THREE.Mesh(new THREE.PlaneGeometry(7,1.75),m); sg.position.set(z.x,4.6,-(fy-dir*0.6)); sg.rotation.y=n?Math.PI:0; scene.add(sg);
+  for(const s of [-1,1]){ const p=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,4.2,8),new THREE.MeshStandardMaterial({color:0x888888})); p.position.set(z.x+s*3.3,2.1,-(fy-dir*0.6)); scene.add(p); }
+  const cols=[0xe05040,0xf0c030,0x3a7af0,0x3ac070]; for(let i=0;i<8;i++){ const f=new THREE.Mesh(new THREE.PlaneGeometry(0.5,0.4),new THREE.MeshStandardMaterial({color:cols[i%4],side:THREE.DoubleSide})); f.position.set(z.x0+1+i*(z.x1-z.x0-2)/7,3.3,-(fy-dir*0.4)); scene.add(f); }
+  // the office cabin at the back
+  const by=n?z.y0+2:z.y1-2, ob=new THREE.Mesh(new THREE.BoxGeometry(6,3,4),new THREE.MeshStandardMaterial({color:0xe9e4da})); ob.position.set(z.x1-4,1.5,-by); scene.add(ob); addSolid(z.x1-7,z.x1-1,by-2,by+2,'bld');
+  for(const x of f23Slots()) addSolid(x-1.05,x+1.05,(n?z.y0+4.5:z.y1-4.5)-2.4,(n?z.y0+4.5:z.y1-4.5)+2.4,'bld'); }
+function f23Slots(){ const z=F23Z, a=z.x0+3.5, b=z.x1-10; return [a,(a+b)/2,b]; }
+function f23Show(dt){ if(!F23Z) return; F23V.t=(F23V.t||0)-dt; if(F23V.t>0) return; F23V.t=1.5; const ref=onFoot?player:car, near=Math.hypot(ref.x-F23Z.x,ref.y-F23Z.y)<140&&!IN22.on;
+  const L=f23Avail().slice(0,IN22LITE?2:3), sig=near?L.map(x=>x.lid).join(','):'';
+  if(sig===F23V.sig) return; F23V.sig=sig; if(F23V.g){ scene.remove(F23V.g); try{ disposeTree(F23V.g); }catch(e){} F23V.g=null; } if(!near||!L.length) return;
+  const g=new THREE.Group(), z=F23Z, n=z.front==='n', back=n?z.y0+4.5:z.y1-4.5; const SL=f23Slots(); L.forEach((x,i)=>{ try{ const v=mpBuildVisual({car:x.id,paint:0,dents:[]}); scene.remove(v); mpPlace(v,SL[i],back,n?Math.PI/2:-Math.PI/2); g.add(v); }catch(e){} }); scene.add(g); F23V.g=g; }
+function f23Door(D){ if(F23Z) D.push({kind:'usato',name:'Usato Hoshi',zone:{x0:F23Z.x1-7.5,x1:F23Z.x1-0.5,y0:F23Z.y0,y1:F23Z.y1}}); }
+IN22K.usato=function(B,d){ B.room(8,6,2.8,{floor:'#cfc8b8',wall:'#f2efe8'}); B.lights(2); B.sign(0,5.94,2.1,4,0.8,'n','中古車','Usato Hoshi','#ffffff','#2f9a8a',0.5);
+  B.box(-1.5,1.5,3.2,4,0,0.78,'#6a4a2a'); B.person(0,4.6,-Math.PI/2,{top:'camicia',topCol:'#2f9a8a'}); B.box(-3.9,-3.2,1,4.5,0,1.9,'#9a8a7a');
+  if(B.full) for(let i=0;i<3;i++) B.sign(-3.95,1.6+i*1.2,1.5,0.9,0.6,'e','¥','annuncio','#222','#fff6c0',0.1);
+  B.prop(0,2.6,1.7,'Venditore: compra e vendi auto usate',()=>openShop('f23')); };
+function f23Marks(m){ if(F23Z) m.push({x:F23Z.x,y:F23Z.y,c:'#2f9a8a',l:'¥'}); }
 
 function initAudio(){
   if(AC) { if(AC.state==='suspended') AC.resume(); return; }
@@ -9301,6 +9430,7 @@ function frame(now){
   updateHUD(dt);
   dynRes(dt);
   updateAudio(dt);
+  try{ f23Tick(dt); f23Show(dt); }catch(e){ if(!window.__f23e){ window.__f23e=1; console.warn('f23',e); } }
   try{ in22Tick(dt); }catch(e){ if(!window.__i22e){ window.__i22e=1; console.warn('in22',e); } }
   if(!(IN22.on&&IN22.mg)) renderer.render(IN22.on&&IN22.scene?IN22.scene:scene,camera);
 }
@@ -9605,9 +9735,9 @@ function telApp(a,o){ if(TEL.app!==a) TEL.back.push(TEL.app); TEL.app=a; o=o||{}
 function telBack(){ if(PHOTO.on){ photoEnd(); TEL.app=TEL.back.pop()||'home'; $('#tel').hidden=false; telRender(); return; } stopGame(); if(!TEL.back.length){ closeTel(); return; } TEL.app=TEL.back.pop(); telRender(); }
 /* ---------- screens ---------- */
 function avatar(who){ const c=PORTRAITS[who==='me'?'makoto':who]; if(c){ try{ return `<img class="av" src="${c._url||(c._url=c.toDataURL('image/jpeg',0.8))}" alt="">`; }catch(e){} } const ch=CHARS[who]; return `<span class="av" style="background:${ch?ch.col:'#555'}">${ch?ch.name[0]:'?'}</span>`; }
-function telRender(){ if(!telOpen) return; $('#telTime').textContent=clock(world.time); const el=$('#telScr'), P=phoneData(); let h=''; if(TEL.app==='annunci'){ el.innerHTML=annunciHTML(); return; } if(TEL.app==='mercato'){ el.innerHTML=f20HTML(); const F=f20Init(); if(F.list==null&&!F.busy&&!f20Ok()) setTimeout(f20Load,0); return; }
+function telRender(){ if(!telOpen) return; $('#telTime').textContent=clock(world.time); const el=$('#telScr'), P=phoneData(); let h=''; if(TEL.app==='annunci'){ el.innerHTML=annunciHTML(); return; } if(TEL.app==='usato'){ el.innerHTML=f23HTML(false); return; } if(TEL.app==='mercato'){ el.innerHTML=f20HTML(); const F=f20Init(); if(F.list==null&&!F.busy&&!f20Ok()) setTimeout(f20Load,0); return; }
   if(TEL.app==='home'){ const un=Object.values(P.unread).reduce((a,b)=>a+b,0);
-    const apps=[['msg','Messaggi','💬','#2fa860',un],['camera','Fotocamera','📷','#3b4c66',0],['gallery','Galleria','🖼️','#c0573d',0],['games','Giochi','🎮','#6a4bd8',0],['map','Mappa','🗺️','#2f7fd0',0],['annunci','Annunci','📋','#d0822f',0],['mercato','Mercato','🚗','#7a4fd0',F20?F20.badge:0],['yuki','Yuki','💕','#e04c8a',0]].filter(a=>a[0]!=='yuki'||yukiOn());
+    const apps=[['msg','Messaggi','💬','#2fa860',un],['camera','Fotocamera','📷','#3b4c66',0],['gallery','Galleria','🖼️','#c0573d',0],['games','Giochi','🎮','#6a4bd8',0],['map','Mappa','🗺️','#2f7fd0',0],['annunci','Annunci','📋','#d0822f',0],['mercato','Mercato','🚗','#7a4fd0',F20?F20.badge:0],['usato','Usato','🔧','#2f9a8a',f23Badge()],['yuki','Yuki','💕','#e04c8a',0]].filter(a=>a[0]!=='yuki'||yukiOn());
     h=`<div class="tel-wall"><div class="tel-big">${clock(world.time)}</div><div class="tel-date">${WDAY[wday(S.day||0)]} · giorno ${(S.day||0)+1} · ${f17DateTxt()} · ${world.rain>0.3?'Pioggia':world.snow>0.3?'Neve':'Sereno'}</div></div><div class="tel-apps">`+apps.map(([k,n,ic,c,b])=>`<button type="button" class="tel-app" data-tapp="${k}"><span class="ic" style="background:${c}">${ic}${b?`<i>${b}</i>`:''}</span><span>${n}</span></button>`).join('')+'</div>';
     if(story().on&&story().msg){ const m=curMission(); if(m) h+=`<button type="button" class="tel-note" data-tact="story">✉ Nuovo messaggio da ${esc(CHARS[m.from].name.split(' ')[0])} · leggi</button>`; } }
   else if(TEL.app==='msg'){ h='<div class="tel-h">Messaggi</div><div class="tel-list">'+CONTACTS.filter(w=>w!=='yuki'||yukiOn()).map(w=>{ const L=chat(w), last=L[L.length-1], u=P.unread[w]||0;
@@ -10258,7 +10388,7 @@ renderIntroKeys();
 renderGarage($('#introGarage'));
 $('#camChip').textContent=CAMS[cam.mode];
 const fontsReady = (document.fonts && document.fonts.load) ? Promise.race([Promise.all([document.fonts.load('900 64px "Noto Sans JP"','剣テストコース'),document.fonts.load('700 32px "Saira Semi Condensed"'),document.fonts.load('700 64px "Saira Extra Condensed"')]),new Promise(r=>setTimeout(r,2500))]) : Promise.resolve();
-fontsReady.then(()=>{ buildSigns(); buildCitySigns(); collectEnvMats(); try{ j2Build(); }catch(e){ console.warn('j2Build',e); } try{ in22Init(); }catch(e){ console.warn('in22Init',e); } if(CAR.id==='rally'||CAR.id==='formula'||CAR.id==='furgone'||CAR.id==='carro') buildCarVisual(); else if(NEWCARS[CAR.id]){ for(const k in NC_TEX){ NC_TEX[k].dispose(); delete NC_TEX[k]; } buildCarVisual(); } },()=>{ buildSigns(); buildCitySigns(); });
+fontsReady.then(()=>{ buildSigns(); buildCitySigns(); collectEnvMats(); try{ j2Build(); }catch(e){ console.warn('j2Build',e); } try{ in22Init(); }catch(e){ console.warn('in22Init',e); } try{ f23Build(); }catch(e){ console.warn('f23Build',e); } if(CAR.id==='rally'||CAR.id==='formula'||CAR.id==='furgone'||CAR.id==='carro') buildCarVisual(); else if(NEWCARS[CAR.id]){ for(const k in NC_TEX){ NC_TEX[k].dispose(); delete NC_TEX[k]; } buildCarVisual(); } },()=>{ buildSigns(); buildCitySigns(); });
 requestAnimationFrame(frame);
 /* ============================ ONLINE (Firebase: account, salvataggio, classifiche, foto) ============================ */
 const FB_CFG={apiKey:'AIzaSyBeq8V7PG60HQ4mGX_CUCwPtYo7ApzU0Ig',authDomain:'tsurugi-41435.firebaseapp.com',projectId:'tsurugi-41435',storageBucket:'tsurugi-41435.firebasestorage.app',messagingSenderId:'761575154780',appId:'1:761575154780:web:de7c0ab801fed86b2ab299',databaseURL:'https://tsurugi-41435-default-rtdb.europe-west1.firebasedatabase.app'};
