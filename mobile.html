@@ -3289,7 +3289,7 @@ const _m=new THREE.Matrix4(), _q=new THREE.Quaternion(), _p=new THREE.Vector3(),
 function renderTraffic(){
   const cnt={}; for(const k in aiMesh){ cnt[k]=0; }
   let nl=0, nb=0; const N=world.night, blink=Math.floor(performance.now()/180)%2;
-  for(const a of AI){ if(a.mode==='wreck') continue; const ms=aiMesh[a.type]; if(!ms) continue; const i=cnt[a.type]++; if(i>=ms[0].instanceMatrix.count) continue;
+  for(const a of AI){ if(a.mode==='wreck'||a.vis27) continue; const ms=aiMesh[a.type]; if(!ms) continue; const i=cnt[a.type]++; if(i>=ms[0].instanceMatrix.count) continue;
     const y=hAt(a.x,a.y); _q.setFromAxisAngle(_up,a.h); _p.set(a.x,y,-a.y); _s.set(1,1,1); _m.compose(_p,_q,_s);
     ms[0].setMatrixAt(i,_m); ms[1].setMatrixAt(i,_m); _c.set(a.col).convertSRGBToLinear(); ms[0].setColorAt(i,_c);
     if(nl<lampF.instanceMatrix.count){ const c=Math.cos(a.h), s=Math.sin(a.h);
@@ -3625,7 +3625,7 @@ function renderWaypoint(tn){ const chip=$('#wpChip'); const w=started?S.wp:null;
 function navFor(){ const w=S.wp; NAV.for=w; if(!w) return; const r=navSolve(w.x,w.y); NAV.offRoad=r.off>12; return r; }
 function mapMarks(){ const m=[]; if(GASZ) m.push({x:GASZ.x,y:GASZ.y,c:'#3fa3ff',l:'B'}); m.push({x:AKZ.gas.x,y:AKZ.gas.y,c:'#3fa3ff',l:'B'},{x:(AKZ.garage.zone.x0+AKZ.garage.zone.x1)/2,y:AKZ.garage.zone.y1,c:'#f08c3a',l:'G'}); if(DEPOT) m.push({x:DEPOT.x,y:DEPOT.y,c:'#46c98b',l:'D'}); if(GZ) m.push({x:(GZ.zone.x0+GZ.zone.x1)/2,y:(GZ.zone.y0+GZ.zone.y1)/2,c:'#f08c3a',l:'G'});
   if(job&&job.type==='corriere'&&job.phase==='consegna') for(const p of job.parcels) if(!p.done) m.push({x:p.x,y:p.y,c:'#ffb30f',l:'',small:true});
-  lifeMarks(m); try{ j2Marks(m); }catch(e){} try{ in22Marks(m); }catch(e){} try{ f23Marks(m); }catch(e){} try{ f24Marks(m); }catch(e){} try{ f17Marks(m); }catch(e){} try{ f18Marks(m); }catch(e){} try{ f19Marks(m); }catch(e){} raceMarks(m); stationMarks(m); const t=jobTarget(); if(t) m.push({x:t.x,y:t.y,c:'#ffb30f',l:'',main:true}); if(S.wp) m.push({x:S.wp.x,y:S.wp.y,c:'#e04cff',l:'P',wp:true}); return m; }
+  lifeMarks(m); try{ j2Marks(m); }catch(e){} try{ f27Marks(m); }catch(e){} try{ in22Marks(m); }catch(e){} try{ f23Marks(m); }catch(e){} try{ f24Marks(m); }catch(e){} try{ f17Marks(m); }catch(e){} try{ f18Marks(m); }catch(e){} try{ f19Marks(m); }catch(e){} raceMarks(m); stationMarks(m); const t=jobTarget(); if(t) m.push({x:t.x,y:t.y,c:'#ffb30f',l:'',main:true}); if(S.wp) m.push({x:S.wp.x,y:S.wp.y,c:'#e04cff',l:'P',wp:true}); return m; }
 function drawMarks(x,toPx,big){ try{ mpMarks(x,toPx,big); }catch(e){} for(const k of mapMarks()){ let [px,py]=toPx(k.x,k.y); let edge=false;
     if(!big){ const cx=150,cy=150, dx=px-cx, dy=py-cy, lim=140; const s=Math.max(Math.abs(dx),Math.abs(dy))/lim; if(s>1){ if(!k.main&&!k.wp) continue; px=cx+dx/s; py=cy+dy/s; edge=true; } }
     const r=big?(k.l?13:k.main?11:7):(k.l?11:k.main?10:6);
@@ -4254,6 +4254,7 @@ function towCabTick(){ if(CAR.id!=='carro'||!J2.cabLed) return; const on=job&&jo
 
 function lifeInteraction(){
   if(onFoot){ const yi=yukiInteraction(); if(yi) return yi; }
+  try{ const fi=f27Interaction(); if(fi) return fi; }catch(e){}
   { const stn=stationHere(); if(stn && (onFoot||Math.hypot(car.vx,car.vy)<3)) return {t:'Stazione '+stn.name+': treno',fn:()=>{ shopStation=stn.id; openShop('train'); }}; }
   { const fk=raceFlagHere(); if(fk && !race && (onFoot||Math.hypot(car.vx,car.vy)<3)) return {t:'Gare',fn:()=>{ shopFlag=fk; openShop('races'); }}; }
   if(onFoot){ const p=player;
@@ -4278,7 +4279,7 @@ let shopOpen=null, shopFlag=null;
 const KONBINI_ITEMS=[['fiori','Mazzo di fiori (regalo per Yuki)',3000,'Li porti a Yuki',1],['torta','Torta al matcha (regalo per Yuki)',900,'Da regalare a Yuki',1],['onigiri','Onigiri al salmone',150,'Hai mangiato un onigiri'],['bento','Bentō karaage',550,'Pranzo fatto'],['melon','Melonpan',180,'Dolce e croccante'],['tea','Tè verde in bottiglia',150,'Rinfrescante'],['coffee','Caffè in lattina',130,'Sveglio per un altro turno'],['sando','Tamago sando',260,'Il panino all’uovo dei konbini']];
 function openShop(kind){ shopOpen=kind; $('#shop').hidden=false; for(const k in keyState) keyState[k]=false; renderShop(); }
 function closeShop(){ if(shopOpen==='results') endRace(); shopOpen=null; $('#shop').hidden=true; focusGame(); }
-function renderShop(){ const el=$('#shopBody'), t=$('#shopTitle'); const fr=freeMoney(), pr=n=>fr?'gratis':yenf(n); let h=''; if(shopOpen&&shopOpen.startsWith('j2')){ j2Shop(t,el); return; } if(shopOpen&&shopOpen.startsWith('in22:')){ in22Shop(t,el); return; } if(shopOpen==='f23'){ t.textContent='Usato Hoshi · 中古車'; el.innerHTML=f23HTML(true); return; } if(shopOpen==='f18park'){ f18Shop(t,el); return; }
+function renderShop(){ const el=$('#shopBody'), t=$('#shopTitle'); const fr=freeMoney(), pr=n=>fr?'gratis':yenf(n); let h=''; if(shopOpen&&shopOpen.startsWith('j2')){ j2Shop(t,el); return; } if(shopOpen&&shopOpen.startsWith('in22:')){ in22Shop(t,el); return; } if(shopOpen&&shopOpen.startsWith('f27')){ f27Shop(t,el); return; } if(shopOpen==='f23'){ t.textContent='Usato Hoshi · 中古車'; el.innerHTML=f23HTML(true); return; } if(shopOpen==='f18park'){ f18Shop(t,el); return; }
   if(shopOpen==='results'){ t.textContent='Risultati · '+race.def.name; el.innerHTML=resultsHTML()+f19ResHTML(); return; }
   if(shopOpen==='train'){ t.textContent='Treno · '+STATIONS.find(s=>s.id===shopStation).name; el.innerHTML=trainHTML(); return; }
   if(shopOpen==='races'){ t.textContent='Gare'; el.innerHTML=raceListHTML(shopFlag); return; }
@@ -8984,6 +8985,149 @@ document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closes
   try{ telRender(); }catch(e){} });
 function f26Click(k){ if(k==='f26party'){ f26Party(); return; } if(k==='f26tel'){ closeShop(); if(openTel()) telApp('yuki'); return; } }
 
+/* ============================ FASE 27: raduni notturni ============================ */
+const F27={vis:null,rv:null,raid:null,boast:0,col:0,ann:-1,res:-1};
+const F27POOL=['hayate','hayate','gt90','gt90','rally','hatch','roadster','muscle','supercar','hinotori','classic','gtr72','gt2000','s8','kei','pickup'];
+const F27NAMES=['Takumi','Keisuke','Mako','Sayuki','Shingo','Kyōko','Daiki','Rin','Haruto','Yui','Sōta','Mio','Ren','Hina','Kaito','Aoi','Yūto','Nanami','Itsuki','Saki'];
+const F27CREW=['Night Kids','Red Suns','Minato Lowriders','Kiri Ghosts','Wangan Owls','Purple Shadow','Team Tanuki','Yumoto Steam','Hoshi Street','Midnight Club'];
+const F27COL=['#e0103a','#f4f4f2','#111316','#1a4fd0','#f0c020','#2fb860','#ff6a00','#7a2be2','#00b0c0','#c0c4c8','#ff4fa0','#4a5a3a'];
+const F27SP=[
+ {id:'porto',n:'Molo di Minato',c:()=>({x:335,y:-735}),slots:()=>{ const L=[]; for(let i=0;i<5;i++){ L.push({x:328+i*3.2,y:-729.5,h:-Math.PI/2}); L.push({x:328+i*3.2,y:-741.5,h:Math.PI/2}); } return L; },ch:['drag','sprint']},
+ {id:'city',n:'Parcheggio di Hoshigaoka',c:()=>({x:226.5,y:-97}),slots:()=>{ const L=[]; for(let i=0;i<5;i++){ L.push({x:217,y:-104+i*3.2,h:0}); L.push({x:236,y:-104+i*3.2,h:Math.PI}); } return L; },ch:['drag','sprint']},
+ {id:'kiri',n:'Vetta del Kiri',c:()=>{ const i=KIRI.N-16; return {x:KIRI.px[i],y:KIRI.py[i]}; },slots:()=>{ const R=KIRI, L=[]; for(let i=R.N-27;i<=R.N-6;i+=3){ const o=R.hwA[i]-1.6; L.push({x:R.px[i]+R.nx[i]*o,y:R.py[i]+R.ny[i]*o,h:Math.atan2(R.ty[i],R.tx[i])}); } return L; },ch:['kiri']},
+ {id:'yumoto',n:'Piazzale di Yumoto',c:()=>({x:1158,y:-168}),slots:()=>{ const L=[]; for(let i=0;i<6;i++){ L.push({x:1150+i*3.2,y:-162.5,h:Math.PI/2}); L.push({x:1150+i*3.2,y:-176,h:-Math.PI/2}); } return L; },ch:['yumoto']}];
+const F27CH={drag:{n:'Drag 400 m',id:'r27drag'},sprint:{n:'Sprint in città',id:'r27sprint'},kiri:{n:'Discesa del Kiri',id:'r27kiri'},yumoto:{n:'Salita da Yumoto al passo',id:'r27yumo'}};
+RACES.push({id:'r27drag',type:'drag',name:'Sfida al raduno · drag',desc:'',fee:0,prize:[0],flag:'_r27',legal:true},
+ {id:'r27sprint',type:'sprint',name:'Sfida al raduno · sprint',desc:'',fee:0,prize:[0],opp:1,flag:'_r27',legal:true},
+ {id:'r27kiri',type:'touge',name:'Sfida al raduno · discesa del Kiri',desc:'',fee:0,prize:[0],opp:1,flag:'_r27',legal:true,route:'kiri',dir:-1},
+ {id:'r27yumo',type:'touge',name:'Sfida al raduno · salita da Yumoto',desc:'',fee:0,prize:[0],opp:1,flag:'_r27',legal:true,route:'yub',dir:-1});
+TG.push(
+ {id:'mt1',g:4,n:'Notte di raduno',d:'Partecipa a un raduno notturno',goal:1,v:()=>f27S().st.meets,p:10,r:{}},
+ {id:'mtcar',g:3,n:'Auto della notte',d:'Vinci il voto del raduno con la tua auto',goal:1,v:()=>f27S().st.notte,p:25,r:{title:'Re del raduno'}},
+ {id:'mtvote',g:3,n:'Occhio clinico',d:'Vota l’auto vincitrice di 3 raduni',goal:3,v:()=>f27S().st.votes,p:15,r:{}},
+ {id:'mtch',g:0,n:'Sfide di mezzanotte',d:'Vinci 10 sfide ai raduni',goal:10,v:()=>f27S().st.won,p:30,r:{title:'Re della notte'}},
+ {id:'mtbuy',g:3,n:'Affare al raduno',d:'Compra un’auto a un raduno',goal:1,v:()=>f27S().st.bought,p:15,r:{}},
+ {id:'mtraid',g:1,n:'Tutti a casa',d:'Allontanati in tempo da un controllo della polizia al raduno',goal:1,v:()=>f27S().st.esc,p:10,r:{}});
+
+function f27S(){ S.f27=S.f27||{}; const s=S.f27; s.st=s.st||{meets:0,notte:0,votes:0,won:0,bought:0,esc:0}; return s; }
+function f27Key(){ return world.time<5?(S.day||0)-1:(S.day||0); }
+function f27Active(){ return world.time>=22||world.time<3; }
+function f27Night(){ const s=f27S(), k=f27Key(); if(!s.n||s.n.k!==k) s.n={k,voted:-1,ch:{},sold:{},off:{},res:null,seen:false,over:false,raided:false}; if(!s.n.cars) f27Gen(s.n); return s.n; }
+function f27Spot(n){ return F27SP[((n||f27Night()).k%F27SP.length+F27SP.length)%F27SP.length]; }
+function f27Gen(N){ const r=a21Rng(4271+N.k*389), sp=F27SP[(N.k%F27SP.length+F27SP.length)%F27SP.length], pick=a=>a[Math.floor(r()*a.length)%a.length];
+  const n=IN22LITE?5:8, cars=[]; const names=F27NAMES.slice();
+  for(let i=0;i<n;i++){ const id=pick(F27POOL), m=MODELS[id]; if(!m) continue; const nm=names.splice(Math.floor(r()*names.length),1)[0];
+    const cos={color:r()<0.75?pick(F27COL):undefined,finish:pick(['lucida','metal','opaca','perla']),rim:pick(['cinque','multi','canale','pieni','serie']),rimCol:pick(COSMETIC_DEF.rimCol)[0],rimSize:Math.floor(r()*4),kit:r()<0.55?(r()<0.45?2:1):0,wing:r()<0.5?1+Math.floor(r()*3):0,tint:Math.floor(r()*3),livery:r()<0.35?1+Math.floor(r()*3):0};
+    if(!cos.color) delete cos.color;
+    const parts=f23Tune(id,r,2+Math.floor(r()*5)); const np=Object.keys(parts).length;
+    const st=carStats(m), cv=Math.round(st.cv*(1+0.07*np));
+    const score=cos.kit*1.8+cos.wing*1.1+(cos.rim!=='serie'?1:0)+cos.rimSize*0.5+(cos.livery?1.2:0)+(cos.finish!=='lucida'?0.6:0)+cos.tint*0.3+np*0.45+(m.vintage||id==='classic'?1.6:0)+(id==='supercar'||id==='hinotori'?1.2:0)+r()*2.2;
+    const sale=r()<0.3?Math.round((f20Price(id)*0.8+f23PartsVal(parts)*0.7)/1000)*1000:0;
+    const ch=r()<0.45?{t:pick(sp.ch),stake:Math.round((8000+r()*32000)/1000)*1000}:null;
+    cars.push({id,owner:nm,crew:pick(F27CREW),cos,parts,cv,score,sale,ch,km:Math.round((15000+r()*120000)/100)*100}); }
+  N.cars=cars; N.voters=30+Math.floor(r()*40); N.raidAt=r()<0.3?23.5+r()*2.5:-1; }
+function f27Pos(x,y){ return Math.hypot(x-f27Spot().c().x,y-f27Spot().c().y); }
+function f27MyScore(){ const t=tuneOf(CAR.id), c=t.cos||{}, np=Object.keys(t.parts||{}).filter(k=>t.parts[k]).length, m=CAR;
+  const kit={0:0,1:1,2:2}[c.kit||0]||0; return kit*1.8+(c.wing||0)*1.1+(c.rim&&c.rim!=='serie'?1:0)+(c.rimSize||0)*0.5+(c.livery?1.2:0)+(c.finish&&c.finish!=='lucida'?0.6:0)+(c.tint||0)*0.3+(c.sticker?0.5:0)+np*0.45+(m.vintage||CAR.id==='classic'?1.6:0)+(CAR.id==='supercar'||CAR.id==='hinotori'?1.2:0)+1.1; }
+function f27MyIn(){ return CAR.id!=='formula'&&CAR.id!=='carro'&&f27Pos(car.x,car.y)<40&&Math.hypot(car.vx,car.vy)<1; }
+function f27Results(){ const N=f27Night(); if(N.res) return N.res; const r=a21Rng(9001+N.k*17); const L=N.cars.map((c,i)=>({i,name:MODELS[c.id].name,who:c.owner,s:c.score}));
+  const me=f27MyIn(); if(me) L.push({i:-2,name:CAR.name,who:'tu',s:f27MyScore()});
+  const w=L.map(x=>Math.exp(x.s*0.75)*(0.8+r()*0.4)), tot=w.reduce((a,b)=>a+b,0); L.forEach((x,j)=>{ x.v=Math.round(N.voters*w[j]/tot)+(N.voted===x.i?1:0); });
+  L.sort((a,b)=>b.v-a.v); N.res={L,me}; return N.res; }
+function f27Award(){ const N=f27Night(), s=f27S(); if(N.paid) return; N.paid=true; const R=f27Results(), top=R.L[0]; let msg=[];
+  if(top.i===-2){ s.st.notte++; earn(50000); addRep(6); msg.push('La tua '+CAR.name+' è l’auto della notte! +¥ 50.000'); try{ if(yukiOn()&&(yk().state==='car'||yk().state==='follow')){ relAdd(4); setTimeout(()=>ySay('Hai vinto! Ero sicura che la tua fosse la più bella.'),1500); } }catch(e){} }
+  else msg.push('Auto della notte: '+top.name+' di '+top.who+' ('+top.v+' voti)');
+  if(N.voted>=0&&top.i===N.voted){ s.st.votes++; earn(10000); addRep(2); msg.push('Avevi votato la vincitrice: +¥ 10.000'); }
+  toast('Premiazione del raduno',msg.join(' · ')); saveSettings(); }
+
+/* ---------- 3D: the cars, a few people, simple collisions ---------- */
+function f27Slots(){ const sp=f27Spot(), L=sp.slots(); return L.filter(s=>{ for(const [a,b] of [[0,0],[2.2,1],[-2.2,1],[2.2,-1],[-2.2,-1]]){ const ch=Math.cos(s.h), sh=Math.sin(s.h), x=s.x+a*ch-b*sh, y=s.y+a*sh+b*ch; if(solidAt(x,y)||areaSolidAt(x,y)) return false; } return true; }); }
+function f27Drop(){ const V=F27.vis; if(!V) return; scene.remove(V.g); try{ disposeTree(V.g); }catch(e){} F27.vis=null; }
+function f27Vis(dt){ const N=f27Night(), sp=f27Spot(N), ref=onFoot?player:car, d=f27Pos(ref.x,ref.y);
+  const want=!IN22.on&&(world.time>=21.5||world.time<3)&&!N.over&&d<320;
+  if(!want){ if(F27.vis&&(d>420||N.over||!(world.time>=21.5||world.time<3.2))) f27Drop(); return; }
+  if(!F27.vis||F27.vis.k!==N.k){ f27Drop(); const g=new THREE.Group(); scene.add(g); const sl=f27Slots(); F27.vis={k:N.k,g,sl,i:0,t:0,cars:[],ppl:0}; }
+  const V=F27.vis; V.t-=dt; if(V.t>0) return; V.t=0.35;
+  const n=Math.min(N.cars.length,V.sl.length);
+  if(V.i<n){ const i=V.i++, c=N.cars[i], s=V.sl[i]; if(N.sold[i]){ V.cars[i]=null; return; } try{ const v=mpBuildVisual({car:c.id,paint:0,cos:c.cos,dents:[]}); scene.remove(v); mpPlace(v,s.x,s.y,s.h); V.g.add(v); V.cars[i]={v,s,half:MODELS[c.id].half}; }catch(e){ V.cars[i]=null; } return; }
+  if(V.ppl<(IN22LITE?1:3)&&V.sl.length){ const k=V.ppl++, s=V.sl[(k*3+1)%V.sl.length]; try{ const look={top:['felpa','giacca','camicia'][k%3],topCol:['#222','#a03a2a','#2a4a8a'][k%3],hair:['corti','coda','lunghi'][k%3]}; const p=mpBuildPerson(look); if(p){ scene.remove(p); const ch=Math.cos(s.h), sh=Math.sin(s.h), x=s.x+ch*3.4+(k-1)*0.6, y=s.y+sh*3.4; p.position.set(x,hAt(x,y),-y); p.rotation.y=s.h+Math.PI; V.g.add(p); } }catch(e){} } }
+function f27Collide(){ const V=F27.vis; if(!V) return; const ref=onFoot?player:car; if(f27Pos(ref.x,ref.y)>45) return;
+  for(const C of V.cars){ if(!C||!C.v.visible) continue; const s=C.s, ch=Math.cos(s.h), sh=Math.sin(s.h), hl=C.half[0]+0.05, hw=C.half[1]+0.05;
+    const pts=onFoot?[[player.x,player.y,0.35]]:(()=>{ const a=Math.cos(car.h), b=Math.sin(car.h), L=CAR.half[0], W=CAR.half[1]; return [[car.x,car.y,0],[car.x+a*L-b*W,car.y+b*L+a*W,0],[car.x+a*L+b*W,car.y+b*L-a*W,0],[car.x-a*L-b*W,car.y-b*L+a*W,0],[car.x-a*L+b*W,car.y-b*L-a*W,0]]; })();
+    for(const [px,py,r] of pts){ const dx=px-s.x, dy=py-s.y, lx=dx*ch+dy*sh, ly=-dx*sh+dy*ch; const ex=hl+r-Math.abs(lx), ey=hw+r-Math.abs(ly); if(ex<=0||ey<=0) continue;
+      let nx,ny,pen; if(ex<ey){ nx=Math.sign(lx||1)*ch; ny=Math.sign(lx||1)*sh; pen=ex; } else { nx=-Math.sign(ly||1)*sh; ny=Math.sign(ly||1)*ch; pen=ey; }
+      if(onFoot){ player.x+=nx*pen; player.y+=ny*pen; }
+      else { car.x+=nx*pen; car.y+=ny*pen; const vn=car.vx*nx+car.vy*ny; if(vn<0){ car.vx-=vn*nx*1.3; car.vy-=vn*ny*1.3; if(-vn>2&&performance.now()-F27.col>800){ F27.col=performance.now(); try{ impact(-vn,0,0,nx,ny); }catch(e){} } } } } } }
+
+/* ---------- tick: notices, presence, results, police, showing off, races ---------- */
+function f27Tick(dt){ if(!started) return; const s=f27S(), N=f27Night(), sp=f27Spot(N), t=world.time, ref=onFoot?player:car;
+  try{ f27Vis(dt); f27Collide(); }catch(e){ if(!window.__f27v){ window.__f27v=1; console.warn('f27 vis',e); } }
+  if(t>=21&&t<22&&F27.ann!==N.k&&s.ann!==N.k){ F27.ann=N.k; s.ann=N.k; phonePush('ryu','Stanotte c’è raduno: '+sp.n+', dalle 22 alle 3. Porta qualcosa di bello. (Rd sulla mappa)'); }
+  const near=f27Pos(ref.x,ref.y)<70&&!IN22.on;
+  if(f27Active()&&near&&!N.over&&!N.seen){ N.seen=true; s.st.meets++; toast('Raduno · '+sp.n,N.cars.length+' auto modificate. Avvicinati a un’auto (G) per la scheda, il voto, le sfide e le vendite. Premiazione alle 2:00'); saveSettings(); }
+  if(!N.over&&!N.paid&&t>=2&&t<3&&f27Pos(ref.x,ref.y)<200) f27Award();
+  if(!N.over&&!N.raided&&N.raidAt>0&&f27Active()&&f27Pos(ref.x,ref.y)<150){ const tt=t<5?t+24:t; if(tt>=N.raidAt) f27Raid(); }
+  if(F27.raid){ F27.raid.t-=dt; if(F27.raid.t<=0) f27RaidEnd(); }
+  // showing off near the cars
+  if(near&&f27Active()&&!N.over&&!onFoot&&!race&&f27Pos(car.x,car.y)<45){ const sp2=Math.hypot(car.vx,car.vy), yaw=Math.abs(car.r||0); if(sp2>9||(yaw>1.1&&sp2>3)) F27.boast+=dt; else F27.boast=Math.max(0,F27.boast-dt*0.5);
+    if(F27.boast>2.2&&!N.boasted){ N.boasted=true; toast('Raduno','«Ehi, piano! Così arriva la polizia.»'); try{ if(yukiPassenger()){ relAdd(-2); ySay('Smettila di fare lo sbruffone, ci guardano tutti.'); } }catch(e){} if(!N.raided&&Math.random()<0.35) f27Raid(); } }
+  // challenge races
+  if(race&&race.def&&String(race.def.id).startsWith('r27')){ if(F27.rv&&F27.rv.a) mpPlace(F27.rv.v,F27.rv.a.x,F27.rv.a.y,F27.rv.a.h);
+    if(race.result&&!race._f27){ race._f27=1; const won=race.result.pos===1; const i=F27.rv?F27.rv.i:-1; if(i>=0&&N.cars[i]) N.ch[i]=won?'w':'l'; if(won){ s.st.won++; addRep(3); try{ if(yukiOn()&&yk().state==='car'){ relAdd(3); } }catch(e){} } saveSettings(); } }
+  else if(F27.rv){ scene.remove(F27.rv.v); try{ disposeTree(F27.rv.v); }catch(e){} const V=F27.vis; if(V&&V.cars[F27.rv.i]) V.cars[F27.rv.i].v.visible=true; F27.rv=null; } }
+function f27Raid(){ const N=f27Night(); if(N.raided) return; N.raided=true; const ref=onFoot?player:car; if(f27Pos(ref.x,ref.y)>150){ N.over=true; return; }
+  F27.raid={t:20}; toast('🚨 Polizia!','Controllo al raduno: tutti scappano. Allontanati entro 20 secondi'); try{ sirenBlip&&sirenBlip(); }catch(e){}
+  setTimeout(()=>{ N.over=true; f27Drop(); saveSettings(); },5000); }
+function f27RaidEnd(){ F27.raid=null; const ref=onFoot?player:car, s=f27S(); if(f27Pos(ref.x,ref.y)>70){ s.st.esc++; toast('Scampato','Te ne sei andato in tempo'); saveSettings(); return; }
+  const t=tuneOf(CAR.id), np=Object.keys(t.parts||{}).filter(k=>t.parts[k]).length, c=t.cos||{}, mods=np+(c.kit===2?2:c.kit?1:0)+((c.wing||0)>=2?1:0);
+  if(mods>=3){ addFine('Raduno con auto troppo modificata',8000+mods*4000,1); toast('Multa','Auto troppo modificata al raduno: '+mods+' modifiche contestate'); }
+  else toast('Controllo','Documenti in regola: puoi andare. «E a quest’ora andate a dormire.»'); }
+
+/* ---------- interaction and the card ---------- */
+function f27Near(){ const V=F27.vis; if(!V||!onFoot) return -1; let b=-1, bd=3.2; V.cars.forEach((C,i)=>{ if(!C||!C.v.visible) return; const d=Math.hypot(player.x-C.s.x,player.y-C.s.y); if(d<bd){ bd=d; b=i; } }); return b; }
+function f27Interaction(){ if(!F27.vis||!f27Active()) return null; const N=f27Night(); if(N.over) return null; const i=f27Near();
+  if(i>=0){ const c=N.cars[i]; return {t:'Guarda: '+MODELS[c.id].name+' di '+c.owner,fn:()=>openShop('f27:'+i)}; }
+  const ref=onFoot?player:car; if(f27Pos(ref.x,ref.y)<30&&(onFoot||Math.hypot(car.vx,car.vy)<1)) return {t:'Raduno: auto e voti',fn:()=>openShop('f27')}; return null; }
+function f27Cos(c){ const D=COSMETIC_DEF, f=(k,v)=>{ const o=D[k].find(o=>o[0]===v); return o?o[1]:v; }; const L=[];
+  if(c.kit) L.push(f('kit',c.kit)); if(c.wing) L.push('ala: '+f('wing',c.wing)); if(c.rim&&c.rim!=='serie') L.push('cerchi '+f('rim',c.rim)+(c.rimSize?' '+f('rimSize',c.rimSize):'')+' '+f('rimCol',c.rimCol).toLowerCase()); if(c.livery) L.push('livrea '+f('livery',c.livery).toLowerCase()); if(c.finish&&c.finish!=='lucida') L.push('vernice '+f('finish',c.finish).toLowerCase()); if(c.tint) L.push('vetri '+f('tint',c.tint).toLowerCase());
+  return L.join(' · ')||'estetica di serie'; }
+function f27Shop(t,el){ const N=f27Night(), sp=f27Spot(N), k=shopOpen.split(':')[1], fr=freeMoney(); let h='';
+  if(k==null){ t.textContent='Raduno · '+sp.n; const R=(world.time>=2&&world.time<5)?f27Results():null;
+    h+=`<p class="gnote">${N.cars.length} auto · ${N.voters} persone al voto · premiazione alle 2:00. ${f27MyIn()?'<b>La tua '+esc(CAR.name)+' partecipa</b> (lasciala parcheggiata qui).':'Parcheggia la tua auto qui (ferma) per partecipare anche tu.'}${N.voted>=0?' Il tuo voto: '+esc(MODELS[N.cars[N.voted].id].name)+' di '+esc(N.cars[N.voted].owner)+'.':''}</p>`;
+    if(R) h+='<div class="sect">Classifica</div><div class="jobs">'+R.L.slice(0,5).map((x,j)=>`<div class="jobcard"><div><div class="t">${j+1}. ${esc(x.name)}${x.i===-2?' (tu)':''}</div><div class="d">di ${esc(x.who)} · ${x.v} voti</div></div></div>`).join('')+'</div>';
+    h+='<div class="sect">Le auto</div><div class="jobs">'+N.cars.map((c,i)=>`<div class="jobcard"><div><div class="t">${esc(MODELS[c.id].name)}${N.sold[i]?' · venduta':''}</div><div class="d">${esc(c.owner)} · ${esc(c.crew)} · ${c.cv} CV${c.sale&&!N.sold[i]?' · in vendita':''}${c.ch&&!N.ch[i]?' · lancia una sfida':''}</div></div><button class="btn" type="button" data-f27="card:${i}">Scheda</button></div>`).join('')+'</div>';
+    el.innerHTML=h; return; }
+  const i=+k, c=N.cars[i]; if(!c){ closeShop(); return; } const m=MODELS[c.id]; t.textContent=m.name+' · '+c.owner;
+  h+=`<div class="lic"><div><span>Proprietario</span><b>${esc(c.owner)}</b></div><div><span>Team</span><b>${esc(c.crew)}</b></div><div><span>Potenza</span><b>${c.cv} CV</b></div><div><span>Km</span><b>${c.km.toLocaleString('it-IT')}</b></div></div>`;
+  h+=`<p class="gnote"><b>Modifiche:</b> ${esc(f23PartsTxt(c.parts)||'motore di serie')}</p><p class="gnote"><b>Estetica:</b> ${esc(f27Cos(c.cos))}</p>`;
+  const B=[];
+  if(N.voted<0&&!(world.time>=2&&world.time<5)) B.push(`<button class="btn pri" type="button" data-f27="vote:${i}">Vota quest’auto</button>`);
+  if(c.ch&&!N.ch[i]&&!N.sold[i]) B.push(`<button class="btn" type="button" data-f27="ch:${i}">Sfida: ${F27CH[c.ch.t].n} · posta ${fr?'gratis':yenf(c.ch.stake)}</button>`);
+  else if(c.ch&&N.ch[i]) B.push(`<span class="gnote">Sfida ${N.ch[i]==='w'?'vinta ✔':'persa'}</span>`);
+  if(c.sale&&!N.sold[i]){ B.push(`<button class="btn" type="button" data-f27="buy:${i}">Compra · ${fr?'gratis':yenf(c.sale)}</button>`); if(!N.off[i]) B.push(`<button class="btn" type="button" data-f27="off:${i}">Offri ${yenf(Math.round(c.sale*0.85/1000)*1000)}</button>`); }
+  h+=`<div class="btns">${B.join('')}</div>${c.sale&&!N.sold[i]?'<p class="gnote">L’auto in vendita arriva con tutte le modifiche e l’estetica, nel parcheggio di casa.</p>':''}<div class="btns"><button class="btn" type="button" data-f27="list">Tutte le auto</button></div>`;
+  el.innerHTML=h; }
+function f27Buy(i,price){ const N=f27Night(), c=N.cars[i]; if(!c||N.sold[i]) return; if(S.freeMode){ toast('Modalità libera','Tutte le auto sono già tue'); return; }
+  if(S.ownedCars.includes(c.id)){ toast('Ne hai già una','Vendi prima la tua '+MODELS[c.id].name+': ognuno può tenerne una per modello'); return; }
+  if(!spend(price)) return; S.ownedCars.push(c.id); S.carState=S.carState||{}; S.carState[c.id]={dmg:{front:0,rear:0,left:0,right:0,engine:0,pull:0},wear:[0.2,0.2,0.25,0.25],susp:[0,0,0,0],fuel:Math.round(MODELS[c.id].fuelMax*0.4),dents:[]};
+  S.tune=S.tune||{}; S.tune[c.id]={parts:Object.assign({},c.parts),cos:Object.assign({},c.cos)}; try{ f23S().odo[c.id]=c.km; f23S().paid[c.id]=price; }catch(e){}
+  N.sold[i]=1; f27S().st.bought++; const V=F27.vis; if(V&&V.cars[i]) V.cars[i].v.visible=false; saveSettings(); toast('Comprata: '+MODELS[c.id].name,yenf(price)+' · '+c.owner+' te la porta nel parcheggio di casa'); }
+function f27Challenge(i){ const N=f27Night(), c=N.cars[i]; if(!c||!c.ch||N.ch[i]||N.sold[i]||race) return; if(onFoot&&Math.hypot(player.x-car.x,player.y-car.y)>40){ toast('Prendi la tua auto','La sfida si fa con la tua macchina: torna all’auto'); return; }
+  if(CAR.id==='formula'){ toast('Non con la monoposto','Prendi un’auto stradale'); return; }
+  const def=RACES.find(r=>r.id===F27CH[c.ch.t].id); def.fee=c.ch.stake; def.prize=[c.ch.stake*2]; def.name='Sfida con '+c.owner+' · '+F27CH[c.ch.t].n;
+  if(c.ch.t==='drag') def.strip=f27Spot(N).id==='porto'?{x:30,y:-715,dx:1,dy:0}:undefined;
+  closeShop(); startRace(def.id); if(!race||race.def!==def) return;
+  const a=race.racers[0]; if(!a) return; a.name=c.owner; const me=carStats(CAR), op=carStats(MODELS[c.id]); const k=clamp((c.cv/op.kg)/(me.cv/me.kg),0.55,1.7);
+  a.st.acc*=k; a.st.vtop*=clamp(Math.pow(k,0.35),0.85,1.25); a.st.mu*=clamp(op.grip/me.grip,0.85,1.15);
+  try{ const v=mpBuildVisual({car:c.id,paint:0,cos:c.cos,dents:[]}); a.vis27=true; F27.rv={v,a,i}; mpPlace(v,a.x,a.y,a.h); const V=F27.vis; if(V&&V.cars[i]) V.cars[i].v.visible=false; }catch(e){} }
+document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-f27]'); if(!b) return; const [a,x]=b.dataset.f27.split(':'), i=+x, N=f27Night();
+  if(a==='card'){ shopOpen='f27:'+i; renderShop(); return; } if(a==='list'){ shopOpen='f27'; renderShop(); return; }
+  if(a==='vote'){ if(N.voted<0){ N.voted=i; toast('Voto dato','Hai votato la '+MODELS[N.cars[i].id].name+' di '+N.cars[i].owner); saveSettings(); } renderShop(); return; }
+  if(a==='ch'){ f27Challenge(i); return; }
+  if(a==='buy'){ f27Buy(i,N.cars[i].sale); renderShop(); return; }
+  if(a==='off'){ const c=N.cars[i]; N.off[i]=1; const p=Math.round(c.sale*0.85/1000)*1000; if(a21Rng(N.k*7+i*13)()<0.5){ toast(c.owner,'«Affare fatto.»'); f27Buy(i,p); } else toast(c.owner,'«No, sotto '+yenf(c.sale)+' non scendo.»'); saveSettings(); renderShop(); return; } });
+function f27Marks(m){ const t=world.time; if(!(t>=20||t<3)) return; const N=f27Night(); if(N.over) return; const p=f27Spot(N).c(); m.push({x:p.x,y:p.y,c:'#ff3fa8',l:'Rd'}); }
+
 function initAudio(){
   if(AC) { if(AC.state==='suspended') AC.resume(); return; }
   try{ AC=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ return; }
@@ -9050,6 +9194,7 @@ function updateAudio(dt){
     au.sg.gain.setTargetAtTime(d<300?clamp(1-d/300,0,1)*0.09:0,t,0.1); au.sir.frequency.setTargetAtTime(760+380*(0.5+0.5*Math.sin(t*TAU*0.32)),t,0.05); }
   au.master.gain.setTargetAtTime(paused?0:S.volume,t,0.05);
   try{ drvWhine25(dt); }catch(e){}
+  try{ f27Tick(dt); }catch(e){ if(!window.__f27e){ window.__f27e=1; console.warn('f27',e); } }
   try{ tgTick(dt); }catch(e){ if(!window.__tge){ window.__tge=1; console.warn('tg',e); } }
   try{ a21Tick(dt); }catch(e){ if(!window.__a21e){ window.__a21e=1; console.warn('a21',e); } }
 }
@@ -9513,7 +9658,7 @@ let mapTouch='wp';
 function mapHints(){ const tp=cheatOn('tp'); if(!tp) mapTouch='wp'; const b=$('#tpMode'); b.hidden=!tp; b.textContent=mapTouch==='tp'?'⚡':'📍'; b.classList.toggle('wpon',mapTouch==='wp'); $('#wpClear').hidden=!S.wp; const hi=$('#tpHint'); hi.hidden=!tp; hi.textContent=mapTouch==='tp'?'Tocco = teletrasporto. Premi ⚡ per passare a «segna punto».':'Tocco = segna punto. Premi 📍 per passare al teletrasporto.'; }
 function toggleMap(force){ mapOpen = typeof force==='boolean'?force:!mapOpen; $('#bigmap').hidden=!mapOpen; mapHints(); if(mapOpen){ bmSize(); if(BM.s==null){ BM.s=Math.max(bmMin(),1.2*BM.sz.d); } BM.cx=(onFoot?(IN22.on?IN22.ret.x:player.x):car.x); BM.cy=(onFoot?(IN22.on?IN22.ret.y:player.y):car.y); bmClamp(); renderLegend(); drawBigMap(); } else focusGame(); }
 const BM={cx:null,cy:null,s:null,sel:null,selI:-1,ptrs:new Map(),moved:false,sz:{W:1000,H:760,d:1},pinch:null};
-const LEG=[['me','Tu','#ffb30f','➤'],['P','Punto segnato','#e04cff','P'],['Y','Yuki','#e04c8a','Y'],['dest','Destinazione','#ffb30f','●'],['F','Gare','#eef1f4','F'],['S','Stazioni del treno','#2e8b57','S'],['C','Casa','#c78bff','C'],['M','Concessionaria Mikado','#ff6a5a','M'],['E','Auto d’epoca (Kyūsha)','#ff6a5a','E'],['¥','Auto usate','#2f9a8a','¥'],['G','Garage tuning','#f08c3a','G'],['B','Benzina','#3fa3ff','B'],['L','Lavaggio','#5ad0e0','L'],['Pk','Parcheggi','#1f5fbf','Pk'],['D','Deposito corrieri','#46c98b','D'],['K','Konbini','#ff9ec7','K'],['N','Negozi e locali','#e8a04a','N'],['O','Terme e sauna','#2a8ad0','O'],['H','Hotel e ryokan','#d4b35a','H'],['V','Funivia e belvedere','#9fe0ff','V'],['U','Torre Mikado','#8fb3d9','U'],['R','Soccorso stradale','#ff7a1a','R'],['W','Rivali del Wangan','#ffd34d','W'],['祭','Matsuri','#ff5a7a','祭']];
+const LEG=[['me','Tu','#ffb30f','➤'],['P','Punto segnato','#e04cff','P'],['Y','Yuki','#e04c8a','Y'],['dest','Destinazione','#ffb30f','●'],['F','Gare','#eef1f4','F'],['S','Stazioni del treno','#2e8b57','S'],['C','Casa','#c78bff','C'],['M','Concessionaria Mikado','#ff6a5a','M'],['E','Auto d’epoca (Kyūsha)','#ff6a5a','E'],['¥','Auto usate','#2f9a8a','¥'],['G','Garage tuning','#f08c3a','G'],['B','Benzina','#3fa3ff','B'],['L','Lavaggio','#5ad0e0','L'],['Pk','Parcheggi','#1f5fbf','Pk'],['D','Deposito corrieri','#46c98b','D'],['K','Konbini','#ff9ec7','K'],['N','Negozi e locali','#e8a04a','N'],['O','Terme e sauna','#2a8ad0','O'],['H','Hotel e ryokan','#d4b35a','H'],['V','Funivia e belvedere','#9fe0ff','V'],['U','Torre Mikado','#8fb3d9','U'],['R','Soccorso stradale','#ff7a1a','R'],['W','Rivali del Wangan','#ffd34d','W'],['祭','Matsuri','#ff5a7a','祭'],['Rd','Raduno notturno (22–3)','#ff3fa8','Rd']];
 function bmSize(){ const cv=$('#bigmapCv'), r=cv.getBoundingClientRect?cv.getBoundingClientRect():{}, d=Math.min(2,window.devicePixelRatio||1); const W=Math.max(300,Math.round((r.width||1000)*d)), H=Math.max(240,Math.round((r.height||760)*d)); if(cv.width!==W) cv.width=W; if(cv.height!==H) cv.height=H; BM.sz={W,H,d}; return BM.sz; }
 function bmMin(){ const {W,H}=BM.sz; return Math.min(W/WM.w,H/WM.h)*0.92; }
 function bmFit(){ bmSize(); BM.s=bmMin(); BM.cx=(WM.x0+WM.x1)/2; BM.cy=(WM.y0+WM.y1)/2; }
