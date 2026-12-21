@@ -2906,6 +2906,7 @@ function cosmeticHTML(id){
     h+=`<div class="gpart"><div class="gpt"><b>Alettone</b><span>Le ali più grandi schiacciano l’auto a terra ma frenano in rettilineo</span></div>${chips('wing',COSMETIC_DEF.wing,cos.wing||0)}</div>`;
     h+=`<div class="gpart"><div class="gpt"><b>Vetri oscurati</b><span></span></div>${chips('tint',COSMETIC_DEF.tint,cos.tint||0)}</div>`;
     h+=`<div class="gpart"><div class="gpt"><b>Livrea</b><span>Strisce laterali e numero di gara sulle portiere</span></div>${chips('livery',f17Liv(),cos.livery||0)}<div class="chips"><label class="numpick">Numero <input type="number" id="gNum" min="0" max="99" value="${cos.number!=null?cos.number:8}"></label></div></div>`;
+    { const SL=tgStkList(); h+=`<div class="gpart"><div class="gpt"><b>Adesivi</b><span>${SL.length>1?'Premi del Diario dei traguardi':'Si vincono con il Diario dei traguardi (app Diario nel telefono)'}</span></div>${chips('sticker',SL,cos.sticker||0)}</div>`; }
   } else h+=`<p class="gnote">Sulla monoposto non si montano kit, alettoni, vetri oscurati o livree: restano vernice e cerchi.</p>`;
   return h;
 }
@@ -2922,7 +2923,7 @@ function garageClickUI(e){
   if(b.dataset.part){ const k=b.dataset.part, i=+b.dataset.i, part=TUNE.flatMap(c=>c.parts).find(p=>p.k===k), o=part&&part.opts[i];
     if(i>0 && !partOwned(CAR.id,k,i) && !freeMoney()){ const pp=Math.round((o.p||0)*partDisc()); if(shopBlocked()||!spend(pp)) return; const ow=ownOf(CAR.id); (ow.parts[k]=ow.parts[k]||[]).push(i); toast('Comprato: '+o.n,yenf(pp)); storyEvent('buypart'); }
     t.parts[k]=i; applyTuneLive(); renderGarageUI(); return; }
-  if(b.dataset.cos){ const k=b.dataset.cos; let v=b.dataset.v; if(['rimSize','kit','wing','tint','livery'].includes(k)) v=+v;
+  if(b.dataset.cos){ const k=b.dataset.cos; let v=b.dataset.v; if(['rimSize','kit','wing','tint','livery','sticker'].includes(k)) v=+v; if((k==='livery'&&v>=10)||k==='sticker'){ t.cos[k]=v; applyTuneLive(); renderGarageUI(); return; }
     if(!cosOwned(CAR.id,k,v) && !freeMoney()){ const p=cosPrice(k,v); if(shopBlocked()||!spend(p)) return; ownOf(CAR.id).cos.push(k+':'+v); toast('Comprato',yenf(p)); storyEvent('buypart'); }
     t.cos[k]=v; applyTuneLive(); renderGarageUI(); }
 }
@@ -3735,6 +3736,7 @@ function buildPlayer(){
     const A=new THREE.Group(); A.position.set(0,1.46,s*(0.25*bw+0.03)); g.add(A); box(0.12,0.58,0.11,top,0,-0.29,0,A); const hand=new THREE.Mesh(new THREE.SphereGeometry(0.055,8,6),skin); hand.position.set(0,-0.62,0); A.add(hand); arms.push(A); }
   box(0.24*bw,0.62,0.46*bw,top,0,1.2,0); if(P.top==='giacca'){ box(0.02,0.5,0.06,M('#e9e9e9'),0.125*bw,1.24,0); } if(P.top==='felpa'){ box(0.2,0.12,0.36,top,-0.12,1.5,0); }
   if(P.top==='camicia'){ box(0.01,0.56,0.02,M('#f4f4f4'),0.122*bw,1.2,0); }
+  try{ tgWear(P,g,box,M,top,bw); }catch(e){}
   box(0.1,0.08,0.1,skin,0,1.55,0);
   const head=new THREE.Mesh(new THREE.SphereGeometry(0.125,16,12),skin); head.scale.set(1,1.12,0.92); head.position.set(0,1.69,0); g.add(head);
   const cap=(sc,y)=>{ const h=new THREE.Mesh(new THREE.SphereGeometry(0.133,16,10,0,TAU,0,Math.PI*0.55),hairM); h.scale.set(1,sc,0.97); h.position.set(-0.01,y,0); g.add(h); return h; };
@@ -4016,7 +4018,7 @@ function startShift(){ const sh=shiftOpen(); if(!sh) return; const W=j2S().work,
   W.done=W.done||{}; W.done[sh.st]=1; for(const k in W.done) if(+k<n-24*8) delete W.done[k];
   job={type:'turno',w:W.id,sh,late,f,score:0,n:0}; if(late>0.25) toast('In ritardo di '+Math.round(late*60)+' minuti','La paga di oggi scende');
   if(W.id==='hotel') valetStart(); else if(W.id==='treno') f18TrainStart(true); else { J2.game=mkGame(W.id); openShop('j2game'); } }
-function endShift(score){ if(!job||job.type!=='turno') return; const J=WJ[job.w], sh=job.sh, W=j2S().work, wk=j2S().wk;
+function endShift(score){ if(!job||job.type!=='turno') return; try{ tgInc('shift'); }catch(e){} const J=WJ[job.w], sh=job.sh, W=j2S().work, wk=j2S().wk;
   let pay=J.pay*(job.sh.sl[0]===22?1.25:1)*job.f*clamp(0.7+0.5*score,0.6,1.2); pay=Math.round(pay/10)*10; wk.owed+=pay; wk.shifts++;
   const tips=job.tips||0; if(tips) earn(tips);
   if(W){ W.lastEnd=sh.free?nowAbs()+sh.sl[1]:sh.en; }
@@ -4652,7 +4654,7 @@ function completeMission(){ const m=curMission(), st=story(); if(!m) return; st.
     st.msgT=6; saveSettings(); };
   storyQueue.push(()=>{ toast('Missione completata: '+m.title,msg); openDialog(m.outro,go); }); saveSettings(); }
 let storyQueue=[];
-function storyEvent(ev,d){ const st=story(); d=d||{}; phoneEvent(ev,d);
+function storyEvent(ev,d){ try{ tgInc('ev_'+ev); }catch(e){} const st=story(); d=d||{}; phoneEvent(ev,d);
   if(ev==='bust'&&yukiOn()&&yk().date){ const Y=yk(); Y.date=null; Y.state='home'; relAdd(-8); setTimeout(()=>phonePush('yuki','Torno a casa in taxi. Non chiamarmi stasera.'),1500); }
   if(ev==='bust') addRep(-5); if(ev==='ped') addRep(-3); if(ev==='race' && d.why==='done' && (d.pos===1||d.pos==='oro')) addRep(2);
   const m=curMission(); if(!m||!st.active) return; const g=m.goal;
@@ -4775,7 +4777,7 @@ function stationHere(){ const p=onFoot?player:car; return STATIONS.find(s=>Math.
 function fare(a,b){ return 300+300*Math.abs(a.z-b.z)+(a.id==='pista'||b.id==='pista'?0:0); }
 function trainHTML(){ const here=STATIONS.find(s=>s.id===shopStation); let h=`<p class="gnote">Treno con carro per le auto: viaggi tu e la tua ${CAR.name}. Il viaggio dura circa un quarto d’ora di gioco.</p><div class="jobs">`;
   h+=STATIONS.filter(s=>s.id!==shopStation).map(s=>`<div class="jobcard"><div><div class="t">${s.name}</div></div><button class="btn pri" type="button" data-train="${s.id}">${freeMoney()?'gratis':yenf(fare(here,s))}</button></div>`).join('')+'</div>'; return h; }
-function travel(id){ const here=STATIONS.find(s=>s.id===shopStation), to=STATIONS.find(s=>s.id===id); if(!to) return; if(!spend(fare(here,to))) return;
+function travel(id){ const here=STATIONS.find(s=>s.id===shopStation), to=STATIONS.find(s=>s.id===id); if(!to) return; if(!spend(fare(here,to))) return; try{ tgInc('train'); }catch(e){}
   const foot=onFoot; closeShop(); const f=$('#fade'); f.classList.add('on');
   setTimeout(()=>{ setPose(to.x,to.y,to.h); if(foot){ player.x=to.x-Math.sin(to.h)*3; player.y=to.y+Math.cos(to.h)*3; player.h=to.h; footCam.init=false; } cam.init=false; world.time=(world.time+0.25)%24; f.classList.remove('on'); toast('Stazione di '+to.name,'Buon viaggio'); },900); }
 function stationMarks(m){ for(const s of STATIONS) m.push({x:s.x,y:s.y,c:'#2e8b57',l:'S'}); }
@@ -5159,7 +5161,7 @@ function f17Marks(m){ if(!F17) return; if(F17.mOn) m.push({x:1366,y:-745,c:'#ff5
 function f17Chime(){ if(!AC) return; try{ const t0=AC.currentTime, g=AC.createGain(); g.gain.value=0.12*(S.volume==null?1:S.volume); g.connect(AC.destination);
   [880,1320].forEach((f,i)=>{ const o=AC.createOscillator(), e=AC.createGain(); o.type='triangle'; o.frequency.value=f; e.gain.setValueAtTime(0,t0+i*0.09); e.gain.linearRampToValueAtTime(1,t0+i*0.09+0.01); e.gain.exponentialRampToValueAtTime(0.001,t0+i*0.09+0.35); o.connect(e); e.connect(g); o.start(t0+i*0.09); o.stop(t0+i*0.09+0.4); }); }catch(e){} }
 /* ---------- livery prize of the festival race ---------- */
-function f17Liv(){ const l=COSMETIC_DEF.livery.slice(); if(S.f17&&S.f17.hanabi) l.push([4,'Hanabi 🎆']); return l; }
+function f17Liv(){ const l=COSMETIC_DEF.livery.slice(); if(S.f17&&S.f17.hanabi) l.push([4,'Hanabi 🎆']); try{ l.push(...tgLivList()); }catch(e){} return l; }
 function f17HanabiTex(){ if(F17.htex) return F17.htex; const cv=document.createElement('canvas'); cv.width=1024; cv.height=256; const x=cv.getContext('2d');
   const g=x.createLinearGradient(0,0,1024,0); g.addColorStop(0,'rgba(10,14,40,0)'); g.addColorStop(0.15,'rgba(10,14,40,0.85)'); g.addColorStop(0.85,'rgba(10,14,40,0.85)'); g.addColorStop(1,'rgba(10,14,40,0)'); x.fillStyle=g; x.fillRect(0,40,1024,176);
   let sd=7; const rr=()=>{ sd=(sd*16807)%2147483647; return sd/2147483647; };
@@ -5168,7 +5170,7 @@ function f17HanabiTex(){ if(F17.htex) return F17.htex; const cv=document.createE
   x.fillStyle='#f4e6c8'; x.font='700 64px serif'; x.textAlign='center'; x.fillText('花火',940,150);
   const t=new THREE.CanvasTexture(cv); t.encoding=THREE.sRGBEncoding; F17.htex=t; return t; }
 function f17Hanabi(L,mid,k){ const mm=new THREE.MeshStandardMaterial({map:f17HanabiTex(),transparent:true,roughness:0.45,metalness:0.1});
-  for(const s of [1,-1]){ const d=new THREE.Mesh(new THREE.PlaneGeometry(L*0.8,L*0.2),mm); d.position.set(mid,k.sill+0.4,s*(k.hw+0.04)); d.rotation.y=s>0?0:Math.PI; if(s<0) d.scale.x=-1; bodyGroup.add(d); } }
+  for(const s of [1,-1]){ const d=new THREE.Mesh(new THREE.PlaneGeometry(L*0.8,L*0.2),mm); d.position.set(mid,k.sill+0.4,s*(k.hw+0.04)); d.rotation.y=s>0?0:Math.PI; bodyGroup.add(d); } }
 
 /* ---------- update ---------- */
 function f17Update(dt){ if(!started) return;
@@ -7446,7 +7448,9 @@ function addCosmetics(){
     for(const s of [1,-1]) addMesh(new THREE.BoxGeometry(big?0.6:0.42,big?0.42:0.26,0.025),blackM,k.wx,k.top+hgt-0.05,s*span/2); }
   const c=paintM.color, lum=0.2126*c.r+0.7152*c.g+0.0722*c.b;
   if(cos.livery===1||cos.livery===3){ const lc=lum>0.35?blackM:whiteM; for(const s of [1,-1]) for(const dy of [0,0.12]) addMesh(new THREE.BoxGeometry(L*0.78,0.05,0.01),lc,mid,k.sill+0.22+dy,s*(k.hw+0.035)); }
+  if(cos.sticker) try{ tgStk(cos.sticker,L,mid,k); }catch(e){}
   if(cos.livery===4){ f17Hanabi(L,mid,k); }
+  else if(cos.livery>=10){ tgLiv(cos.livery,L,mid,k); }
   else if(cos.livery>=2){ const tex=decalTex(String(cos.number!=null?cos.number:8),'#ffffff','#111418'); const mm=new THREE.MeshStandardMaterial({map:tex,transparent:true,roughness:0.5});
     for(const s of [1,-1]){ const d=new THREE.Mesh(new THREE.PlaneGeometry(0.5,0.5),mm); d.position.set(mid-0.1,k.sill+0.45,s*(k.hw+0.04)); d.rotation.y=s>0?0:Math.PI; bodyGroup.add(d); } }
 }
@@ -7928,7 +7932,7 @@ casa(B,d){ B.room(10,9,2.7,{floor:'#b48a5a',wall:'#efe8dc',front:false}); B.ligh
   // bed, wardrobe, desk + PC
   B.box(1.8,4.9,6.2,8.9,0,0.5,'#e9e4da'); B.box(1.8,4.9,8.5,8.9,0.5,0.9,'#c9b89a'); B.box(2.0,3.0,6.4,7.0,0.5,0.62,'#ffffff',false);
   B.box(-4.95,-4.2,6.8,8.8,0,2.1,'#8a6a4a'); B.box(-1.4,0.4,8.3,8.95,0,0.75,'#6a4a2a'); B.box(-0.9,-0.1,8.6,8.7,0.75,1.25,B.mat('#101820',{emissive:C(0x2a5aa0),emissiveIntensity:0.6}),false);
-  in22Plush(B,-1.8,1.2,0.2);
+  in22Plush(B,-1.8,1.2,0.2); if(!d.visit) try{ tgHome(B,0.6,4.4); }catch(e){}
   if(d.visit){ B.prop(0,4,2,'Contratto d’affitto',()=>openShop('trasloco')); return; }
   B.prop(3.2,7.2,1.6,'Letto: dormi fino alle 7:00',()=>in22Sleep());
   B.prop(-4.1,7.8,1.3,'Armadio: cambia vestiti',()=>in22Wardrobe());
@@ -7943,7 +7947,7 @@ machiya(B,d){ B.room(9,10,2.6,{floor:'#c9b98a',wall:'#efe4cf',ceil:'#8a6a4a',fro
   B.box(2.4,4.45,7.6,9.95,0,0.15,'#6a4a2a'); B.sign(3.4,9.9,1.5,0.8,1.4,'n','掛軸','','#222','#e8dcc0',0.1);
   B.box(-1,1,4.6,5.8,0,0.35,'#5a3a1a'); B.box(-3.8,-1.8,7.4,9.6,0,0.12,'#f2efe8'); B.box(-3.8,-1.8,9.3,9.6,0.12,0.3,'#ffffff');
   B.box(-4.45,-3.7,1.4,3.6,0,1.9,'#7a5a3a');
-  in22Plush(B,3.6,1.0,0.2);
+  in22Plush(B,3.6,1.0,0.2); if(!d.visit) try{ tgHome(B,-2.9,0.6); }catch(e){}
   if(d.visit){ B.prop(0,5,2,'Contratto d’affitto',()=>openShop('trasloco')); return; }
   B.prop(-2.8,8.4,1.5,'Futon: dormi fino alle 7:00',()=>in22Sleep()); B.prop(-4,2.5,1.3,'Cassapanca: cambia vestiti',()=>in22Wardrobe());
   B.prop(0,5.2,1.4,'Tavolino: le tue auto e l’affitto',()=>openShop('casa')); B.prop(3.4,8.6,1.4,'Tokonoma',()=>toast('Tokonoma','Un rotolo con scritto 「道」, la via'));
@@ -8456,7 +8460,7 @@ let F24SM=null; function f24SteamMat(){ if(F24SM) return F24SM; const cv=documen
 function f24Bath(out){ if(!spend(out?900:600)) return; const f=$('#fade'); f.classList.add('on'); setTimeout(()=>{ const old=world.time; world.time=(world.time+1)%24; if(world.time<old) newDay(); f.classList.remove('on');
   f24S().baths=(f24S().baths||0)+1; toast(out?'Rotenburo':'Vasca interna',out?'Un’ora nell’acqua calda guardando le montagne. Che relax!':'Un’ora a mollo: ti senti come nuovo'); saveSettings(); },900); }
 function f24Sauna(){ if(!spend(500)) return; const f=$('#fade'); f.classList.add('on'); setTimeout(()=>{ const old=world.time; world.time=(world.time+0.5)%24; if(world.time<old) newDay(); f.classList.remove('on'); f24S().sauna=(f24S().sauna||0)+1; toast('Sauna','Mezz’ora a 85 °C, poi un tuffo nella vasca fredda: rinato!'); saveSettings(); },900); }
-function f24Sleep(){ if(!spend(12000)) return; const f=$('#fade'); f.classList.add('on'); setTimeout(()=>{ const crosses=world.time>=7; world.time=7; if(crosses) newDay(); saveCarState(); saveSettings(); f.classList.remove('on'); toast('Buongiorno dal Kirinoya','Colazione giapponese in camera · partita salvata'); },900); }
+function f24Sleep(){ if(!spend(12000)) return; f24S().ryokan=(f24S().ryokan||0)+1; const f=$('#fade'); f.classList.add('on'); setTimeout(()=>{ const crosses=world.time>=7; world.time=7; if(crosses) newDay(); saveCarState(); saveSettings(); f.classList.remove('on'); toast('Buongiorno dal Kirinoya','Colazione giapponese in camera · partita salvata'); },900); }
 /* ---------- the town in 3D ---------- */
 function f24Build(){ const grp=new THREE.Group(); (AKG.grp||scene).add(grp); F24.g=grp; const T=YU24, lite=IN22LITE;
   const M=(c,o)=>new THREE.MeshStandardMaterial(Object.assign({color:C(c),roughness:0.85},o||{}));
@@ -8619,6 +8623,167 @@ function drvWhine25(dt){ if(!AC||typeof A21==='undefined'||!A21.ready) return; i
   DW25.o.frequency.setTargetAtTime(f,t,0.03); DW25.f.frequency.setTargetAtTime(f,t,0.03);
   DW25.g.gain.setTargetAtTime(on&&!onFoot?Math.min(0.045,0.004+sp*0.0009)*(0.5+0.5*ld)*(CAR.drvConv?1.4:0.8):0,t,0.08); }
 
+/* ============================ FASE 25: DIARIO DEI TRAGUARDI (1.26) ============================ */
+function tgS(){ S.tg=S.tg||{}; const s=S.tg; s.c=s.c||{}; s.done=s.done||{}; s.vis=s.vis||{}; return s; }
+function tgInc(k,n){ const c=tgS().c; c[k]=(c[k]||0)+(n==null?1:n); }
+function tgMax(k,v){ const c=tgS().c; if(v>(c[k]||0)) c[k]=v; }
+const tgC=k=>tgS().c[k]||0, tgT=id=>(S.trophies||{})[id]||0, tgWon=ids=>ids.filter(i=>tgT(i)===1).length, tgGolds=()=>Object.values(S.trophies||{}).filter(v=>v===1).length;
+const tgVis=()=>Object.keys(tgS().vis).length;
+// rewards: liv = livery id (10+), stk = sticker id, top/hat = clothes, title, home = item for the house
+const TG_LIV={10:'Re del Kiri',11:'Notte del Wangan',12:'Onsen ♨',13:'Sakura',14:'Drift King',15:'Campione',16:'Akatsuki',17:'Yumoto'};
+const TG_STK={1:'Tsurugi',2:'Wakaba 初心者',3:'Kaze 風',4:'♨ Sauna',5:'Tanuki',6:'Mikado Motors',7:'Usato Hoshi',8:'Matsuri 祭',9:'Dragone 龍',10:'Fulmine'};
+const TG_TOP={tuta:'Tuta da gara',yukata:'Yukata',club:'Giubbotto del club'}, TG_HAT={casco:'Casco',fascia:'Fascia hachimaki',visiera:'Visiera da pilota'};
+const TG_HOME={coppa:'Coppa d’oro',poster:'Poster del Kiri',modello:'Modellino della tua prima auto',neko:'Maneki-neko',kokeshi:'Bambola kokeshi',bandiera:'Bandierina di Yumoto',targa:'Targa del diario',peluche:'Peluche gigante'};
+const TG_GR=['Gare','Guida','Lavori','Auto','Vita','Mondo'];
+const TG=[
+ // Gare
+ {id:'r1',g:0,n:'Prima vittoria',d:'Vinci una gara qualsiasi',goal:1,v:()=>(S.stats||{}).wins||0,p:10,r:{stk:1}},
+ {id:'r10',g:0,n:'Vincente',d:'Vinci 10 gare',goal:10,v:()=>(S.stats||{}).wins||0,p:25,r:{liv:15}},
+ {id:'r50',g:0,n:'Campione di Tsurugi',d:'Vinci 50 gare',goal:50,v:()=>(S.stats||{}).wins||0,p:60,r:{title:'Campione di Tsurugi'}},
+ {id:'gold5',g:0,n:'Cinque ori',d:'Primo posto in 5 gare diverse',goal:5,v:tgGolds,p:25,r:{top:'tuta'}},
+ {id:'gold15',g:0,n:'Bacheca piena',d:'Primo posto in 15 gare diverse',goal:15,v:tgGolds,p:50,r:{home:'coppa'}},
+ {id:'kiri',g:0,n:'Re del Kiri',d:'Vinci discesa, cronoscalata e drift del Kiri',goal:3,v:()=>tgWon(['kdown','kup','kdrift']),p:40,r:{liv:10,title:'Signore dei tornanti'}},
+ {id:'aka',g:0,n:'Le notti di Akatsuki',d:'Vinci le 4 gare di Akatsuki',goal:4,v:()=>tgWon(['akwangan','akriver','aknight','akdrift']),p:40,r:{liv:16}},
+ {id:'yum',g:0,n:'Il passo di Yumoto',d:'Vinci salita, Notte a Yumoto e drift dei tornanti',goal:3,v:()=>tgWon(['ymup','ymdown','ymdrift']),p:40,r:{liv:17}},
+ {id:'touge',g:0,n:'Battaglie al Kiri',d:'Vinci 3 battle a turni al Kiri',goal:3,v:()=>{ try{ return Object.values(f19S().tw).filter(Boolean).length; }catch(e){ return 0; } },p:30,r:{hat:'visiera'}},
+ {id:'wangan',g:0,n:'Re del Wangan',d:'Batti i 5 rivali del Wangan',goal:5,v:()=>{ try{ return Object.values(f19S().wan).filter(Boolean).length; }catch(e){ return 0; } },p:50,r:{liv:11,title:'Re del Wangan'}},
+ {id:'hanabi',g:0,n:'Sotto i fuochi',d:'Vinci la Notte del matsuri',goal:1,v:()=>S.f17&&S.f17.hanabi?1:0,p:30,r:{stk:8}},
+ {id:'drag',g:0,n:'Quattrocento metri',d:'Vinci un drag (in pista o al porto)',goal:1,v:()=>tgWon(['drag','portdrag']),p:15,r:{stk:10}},
+ // Guida
+ {id:'km100',g:1,n:'Neopatentato',d:'Percorri 100 km',goal:100,v:()=>tgC('km'),p:10,r:{stk:2}},
+ {id:'km1k',g:1,n:'Mille chilometri',d:'Percorri 1.000 km',goal:1000,v:()=>tgC('km'),p:30,r:{liv:13}},
+ {id:'km10k',g:1,n:'Giro del Giappone',d:'Percorri 10.000 km',goal:10000,v:()=>tgC('km'),p:80,r:{title:'Viaggiatore instancabile'}},
+ {id:'v250',g:1,n:'Duecentocinquanta',d:'Supera i 250 km/h',goal:250,v:()=>tgC('vmax'),p:20,r:{stk:3}},
+ {id:'v300',g:1,n:'Trecento',d:'Supera i 300 km/h',goal:300,v:()=>tgC('vmax'),p:40,r:{hat:'casco'}},
+ {id:'drift3',g:1,n:'Di traverso',d:'Tieni una derapata per 3 secondi',goal:3,v:()=>tgC('drift'),p:15,r:{stk:9}},
+ {id:'drift8',g:1,n:'Drift King',d:'Tieni una derapata per 8 secondi',goal:8,v:()=>tgC('drift'),p:40,r:{liv:14,title:'Mago del drift'}},
+ {id:'snow',g:1,n:'Catene montate',d:'Percorri 5 km sulla neve con le catene',goal:5,v:()=>tgC('snowKm'),p:20,r:{home:'bandiera'}},
+ {id:'night',g:1,n:'Gufo',d:'Guida 50 km di notte',goal:50,v:()=>tgC('nightKm'),p:20,r:{}},
+ // Lavori
+ {id:'shift10',g:2,n:'Lavoratore',d:'Completa 10 turni di lavoro',goal:10,v:()=>tgC('shift'),p:20,r:{top:'club'}},
+ {id:'del25',g:2,n:'Corriere',d:'Fai 25 consegne',goal:25,v:()=>(S.stats||{}).deliveries||0,p:20,r:{}},
+ {id:'ride25',g:2,n:'Tassista',d:'Porta 25 clienti col taxi',goal:25,v:()=>(S.stats||{}).rides||0,p:20,r:{}},
+ {id:'mech10',g:2,n:'Mani sporche',d:'Ripara 10 auto come meccanico',goal:10,v:()=>(S.j2&&S.j2.mech&&S.j2.mech.jobs)||0,p:25,r:{}},
+ {id:'jobs100',g:2,n:'Instancabile',d:'100 lavori in tutto (turni, consegne, corse, riparazioni)',goal:100,v:()=>tgC('shift')+((S.stats||{}).deliveries||0)+((S.stats||{}).rides||0)+((S.j2&&S.j2.mech&&S.j2.mech.jobs)||0),p:60,r:{title:'Autista instancabile'}},
+ {id:'rich',g:2,n:'Primo milione',d:'Guadagna ¥ 1.000.000 lavorando e correndo',goal:1000000,v:()=>(S.stats||{}).earned||0,p:30,r:{home:'neko'}},
+ {id:'rich10',g:2,n:'Benestante',d:'Guadagna ¥ 10.000.000',goal:10000000,v:()=>(S.stats||{}).earned||0,p:60,r:{home:'targa'}},
+ // Auto
+ {id:'cars3',g:3,n:'Garage',d:'Possiedi 3 auto',goal:3,v:()=>(S.ownedCars||[]).length,p:15,r:{home:'modello'}},
+ {id:'cars8',g:3,n:'Collezionista',d:'Possiedi 8 auto',goal:8,v:()=>(S.ownedCars||[]).length,p:40,r:{stk:6,title:'Collezionista'}},
+ {id:'swap',g:3,n:'Cuore nuovo',d:'Cambia il motore a un’auto',goal:1,v:()=>Object.values(S.swap||{}).filter(Boolean).length,p:20,r:{}},
+ {id:'conv',g:3,n:'Trazione nuova',d:'Converti la trazione di un’auto',goal:1,v:()=>Object.values(S.setup||{}).filter(d=>d&&d.cur&&d.cur.drv!=null).length,p:15,r:{}},
+ {id:'cv500',g:3,n:'Cinquecento cavalli',d:'Prepara un’auto con almeno 500 CV',goal:500,v:()=>tgC('cv'),p:30,r:{}},
+ {id:'used',g:3,n:'Compravendita',d:'Rivendi con guadagno un’auto comprata all’usato',goal:1,v:()=>(S.f23&&S.f23.st&&S.f23.st.profit>0)?1:0,p:25,r:{stk:7}},
+ {id:'used3',g:3,n:'Commerciante',d:'Vendi 3 auto all’usato',goal:3,v:()=>(S.f23&&S.f23.st&&S.f23.st.sold)||0,p:35,r:{title:'Commerciante'}},
+ // Vita
+ {id:'bath',g:4,n:'Primo bagno',d:'Fai un bagno alle terme di Yumoto',goal:1,v:()=>(S.f24&&S.f24.baths)||0,p:10,r:{}},
+ {id:'bath10',g:4,n:'Amico delle terme',d:'10 bagni alle terme',goal:10,v:()=>(S.f24&&S.f24.baths)||0,p:30,r:{liv:12,title:'Amico delle terme'}},
+ {id:'sauna',g:4,n:'Ottantacinque gradi',d:'Entra in sauna',goal:1,v:()=>(S.f24&&S.f24.sauna)||0,p:10,r:{stk:4}},
+ {id:'ryokan',g:4,n:'Notte al ryokan',d:'Dormi al Ryokan Kirinoya',goal:1,v:()=>(S.f24&&S.f24.ryokan)||0,p:15,r:{top:'yukata'}},
+ {id:'kara',g:4,n:'Voce d’oro',d:'Fai almeno il 90% al karaoke',goal:90,v:()=>Math.max(0,...Object.values((S.mg22&&S.mg22.kara)||{}).concat([0])),p:20,r:{hat:'fascia',title:'Maestro del karaoke'}},
+ {id:'plush5',g:4,n:'Mano fortunata',d:'Vinci 5 peluche alla gru',goal:5,v:()=>(S.plush||[]).length,p:20,r:{stk:5,home:'peluche'}},
+ {id:'arcade',g:4,n:'Pilota da sala giochi',d:'Fai 3 km al cabinato di guida',goal:3,v:()=>(S.mg22&&S.mg22.drive)||0,p:15,r:{}},
+ {id:'days30',g:4,n:'Un mese a Tsurugi',d:'Gioca 30 giorni',goal:30,v:()=>S.day||0,p:25,r:{home:'kokeshi'}},
+ {id:'yuki',g:4,n:'Appuntamento',d:'Esci con Yuki 5 volte',goal:5,v:()=>{ try{ return yk().dates||0; }catch(e){ return 0; } },p:20,r:{}},
+ // Mondo
+ {id:'akv',g:5,n:'La città antica',d:'Arriva ad Akatsuki',goal:1,v:()=>tgS().vis.aka?1:0,p:10,r:{}},
+ {id:'yuv',g:5,n:'Il paese delle terme',d:'Arriva a Yumoto',goal:1,v:()=>tgS().vis.yu?1:0,p:10,r:{}},
+ {id:'top',g:5,n:'Sopra le nuvole',d:'Sali al belvedere con la funivia',goal:1,v:()=>tgS().vis.top?1:0,p:15,r:{home:'poster'}},
+ {id:'train5',g:5,n:'Pendolare',d:'Prendi il treno 5 volte',goal:5,v:()=>tgC('train'),p:15,r:{}},
+ {id:'photo10',g:5,n:'Fotografo',d:'Scatta 10 foto',goal:10,v:()=>tgC('ev_photo'),p:15,r:{}},
+ {id:'all',g:5,n:'Viaggiatore',d:'Visita pista, città, porto, Kiri, Suzaku, campagna, Wangan, Akatsuki, Yumoto e belvedere',goal:10,v:()=>['pista','city','port','kiri','suzroad','country','wgs','aka','yu','top'].filter(k=>tgS().vis[k]).length,p:50,r:{title:'Giramondo'}},
+ {id:'lvl10',g:5,n:'Leggenda',d:'Arriva al livello 10 del diario',goal:10,v:()=>tgLevel().lv,p:0,r:{title:'Leggenda di Tsurugi'}}];
+function tgPts(){ let p=0; const d=tgS().done; for(const a of TG) if(d[a.id]) p+=a.p; return p; }
+function tgLevel(){ const p=tgPts(); let lv=1, need=40; let acc=0; while(p>=acc+need&&lv<20){ acc+=need; lv++; need=Math.round(need*1.25); } return {lv,p,into:p-acc,need}; }
+function tgHas(kind,id){ const d=tgS().done; for(const a of TG) if(d[a.id]&&a.r&&a.r[kind]!=null&&String(a.r[kind])===String(id)) return true; return false; }
+function tgRewardTxt(r){ const L=[]; if(r.liv) L.push('livrea «'+TG_LIV[r.liv]+'»'); if(r.stk) L.push('adesivo «'+TG_STK[r.stk]+'»'); if(r.top) L.push(TG_TOP[r.top]); if(r.hat) L.push(TG_HAT[r.hat]); if(r.title) L.push('titolo «'+r.title+'»'); if(r.home) L.push(TG_HOME[r.home]+' a casa'); return L.join(' · '); }
+let TGfirst=true, TGt=0;
+function tgCheck(silent){ const s=tgS(); let n=0; for(const a of TG){ if(s.done[a.id]) continue; let v=0; try{ v=a.v(); }catch(e){} if(v>=a.goal){ s.done[a.id]=Date.now(); n++;
+    if(!silent){ toast('Traguardo: '+a.n,(a.p?'+'+a.p+' punti':'')+(tgRewardTxt(a.r)?' · '+tgRewardTxt(a.r):'')); try{ in22Chime('out'); }catch(e){} } } }
+  if(n) saveSettings(); return n; }
+function tgTick(dt){ if(!started) return; const s=tgS(), c=s.c;
+  if(!onFoot&&!inGarage&&!PHOTO.on){ const v=Math.hypot(car.vx,car.vy), km=v*dt/1000; if(v>0.5&&dt<0.5){ c.km=(c.km||0)+km; if(world.time>=21||world.time<5) c.nightKm=(c.nightKm||0)+km;
+      if(S.f24&&S.f24.chOn&&car.wheels[0]&&car.wheels[0].surf==='neve') c.snowKm=(c.snowKm||0)+km; }
+    if(v*3.6>(c.vmax||0)) c.vmax=Math.round(v*3.6);
+    // drift: the car moves sideways at speed
+    const ang=v>9?Math.abs(Math.atan2(-car.vx*Math.sin(car.h)+car.vy*Math.cos(car.h),car.vx*Math.cos(car.h)+car.vy*Math.sin(car.h))):0;
+    if(ang>0.35&&ang<1.6){ TGt+=dt; if(TGt>(c.drift||0)) c.drift=Math.round(TGt*10)/10; } else TGt=Math.max(0,TGt-dt*3); }
+  // places visited
+  const P=onFoot?player:car; if(!IN22.on){ try{ if(inArea(AKA,P.x,P.y,0)) s.vis.aka=1; if(inArea(YU24,P.x,P.y,0)) s.vis.yu=1; if(inArea(PORT,P.x,P.y,0)) s.vis.port=1; }catch(e){}
+    if(Math.hypot(P.x-1360,P.y-110)<20&&hAt(P.x,P.y)>100) s.vis.top=1; const ra=routeAt(P.x,P.y); if(ra&&ra.R) s.vis[ra.R.id]=1;
+    if(Math.abs(P.x)<260&&P.y>-120&&P.y<140) s.vis.pista=1; if(P.x>-240&&P.x<320&&P.y>-600&&P.y<-80) s.vis.city=1; }
+  tgCheck.t=(tgCheck.t||0)-dt; if(tgCheck.t>0) return; tgCheck.t=2;
+  try{ const pk=engPeak({tq:CAR.torque,lim:CAR.limiter}); tgMax('cv',pk.cv); }catch(e){}
+  if(TGfirst){ TGfirst=false; const n=tgCheck(true); if(n) toast('Diario dei traguardi',n+' traguardi già raggiunti nella tua partita · app Diario nel telefono'); return; }
+  tgCheck(false); }
+/* ---------- phone app ---------- */
+let TGgr=0;
+function tgHTML(){ const s=tgS(), L=tgLevel(); let h=`<div class="tel-h">📔 Diario</div><style>.tgc{background:rgba(255,255,255,.06);border-radius:10px;padding:8px 10px;margin:6px 0}.tgc.ok{outline:1px solid #d4b35a}.tgc b{display:block}.tgc small{opacity:.8;display:block}.tgb{height:5px;border-radius:3px;background:rgba(127,127,127,.3);margin:5px 0;overflow:hidden}.tgb i{display:block;height:100%;background:#d4b35a}.tgtabs{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}.tgtabs button{flex:1 1 30%;font-size:12px;padding:5px}.tgr{font-size:11px;color:#d4b35a}</style>`;
+  const done=TG.filter(a=>s.done[a.id]).length;
+  h+=`<p class="gnote">Livello <b>${L.lv}</b> · ${L.p} punti (${L.into}/${L.need} per il prossimo) · ${done}/${TG.length} traguardi</p>`;
+  const titles=TG.filter(a=>s.done[a.id]&&a.r.title).map(a=>a.r.title);
+  h+=`<div class="tgc"><b>Il tuo titolo</b><small>Si vede sotto il tuo nome dagli amici online</small><select data-tgtitle style="width:100%;margin-top:6px"><option value="">Nessuno</option>${titles.map(t=>`<option${s.title===t?' selected':''}>${esc(t)}</option>`).join('')}</select></div>`;
+  h+=`<div class="tgtabs">${TG_GR.map((g,i)=>`<button type="button" class="btn${TGgr===i?' pri':''}" data-tggr="${i}">${g} ${TG.filter(a=>a.g===i&&s.done[a.id]).length}/${TG.filter(a=>a.g===i).length}</button>`).join('')}</div>`;
+  for(const a of TG.filter(a=>a.g===TGgr)){ let v=0; try{ v=a.v(); }catch(e){} const ok=!!s.done[a.id], pc=Math.min(100,Math.round(100*v/a.goal)), fmt=x=>a.goal>=1000?Math.round(x).toLocaleString('it-IT'):(Math.round(x*10)/10);
+    h+=`<div class="tgc${ok?' ok':''}"><b>${ok?'✓ ':''}${a.n}</b><small>${a.d}</small><div class="tgb"><i style="width:${ok?100:pc}%"></i></div><small>${ok?'Fatto':fmt(Math.min(v,a.goal))+' / '+fmt(a.goal)}${a.p?' · '+a.p+' punti':''}</small>${tgRewardTxt(a.r)?`<div class="tgr">Premio: ${tgRewardTxt(a.r)}${ok&&(a.r.liv||a.r.stk)?' (Officina → Estetica)':''}${ok&&(a.r.top||a.r.hat)?' (Opzioni → Personaggio)':''}</div>`:''}</div>`; }
+  return h; }
+document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-tggr]'); if(!b) return; TGgr=+b.dataset.tggr; try{ telRender(); }catch(e2){} });
+document.addEventListener('change',e=>{ const t=e.target.closest&&e.target.closest('[data-tgtitle]'); if(!t) return; tgS().title=t.value; saveSettings(); toast(t.value?'Titolo: '+t.value:'Nessun titolo',''); try{ if(MP.code) mpInfoSync(); }catch(e2){} });
+function tgTitle(){ const t=tgS().title; return t&&TG.some(a=>a.r.title===t&&tgS().done[a.id])?t:''; }
+/* ---------- rewards in the game ---------- */
+function tgLivList(){ const L=[]; for(const k in TG_LIV) if(tgHas('liv',k)) L.push([+k,TG_LIV[k]]); return L; }
+const TGTEX={};
+function tgLivTex(id){ if(TGTEX['l'+id]) return TGTEX['l'+id]; const cv=document.createElement('canvas'); cv.width=1024; cv.height=256; const x=cv.getContext('2d');
+  const band=(a,b)=>{ const g=x.createLinearGradient(0,0,1024,0); g.addColorStop(0,'rgba(0,0,0,0)'); g.addColorStop(0.12,a); g.addColorStop(0.88,b); g.addColorStop(1,'rgba(0,0,0,0)'); x.fillStyle=g; x.fillRect(0,50,1024,156); };
+  const txt=(t,c,f)=>{ x.fillStyle=c; x.font=f||'800 72px sans-serif'; x.textAlign='center'; x.fillText(t,512,158); };
+  if(id==10){ band('rgba(20,20,20,.9)','rgba(60,10,10,.9)'); x.strokeStyle='#e0302a'; x.lineWidth=10; x.beginPath(); for(let i=0;i<9;i++){ x.lineTo(120+i*95,i%2?80:180); } x.stroke(); txt('霧 KIRI','#ffffff'); }
+  else if(id==11){ band('rgba(10,20,60,.9)','rgba(80,20,120,.9)'); x.fillStyle='#ffd34d'; for(let i=0;i<40;i++) x.fillRect(80+i*22,190-(i%5)*12,10,4); txt('WANGAN','#7ae0ff','italic 800 80px sans-serif'); }
+  else if(id==12){ band('rgba(30,70,120,.85)','rgba(30,70,120,.85)'); x.strokeStyle='rgba(255,255,255,.8)'; x.lineWidth=6; for(let k=0;k<5;k++){ x.beginPath(); for(let i=0;i<40;i++) x.lineTo(150+k*160+Math.sin(i*0.6)*14,190-i*3.4); x.stroke(); } txt('♨ ゆ','#ffffff'); }
+  else if(id==13){ band('rgba(255,200,220,.85)','rgba(255,170,200,.85)'); for(let i=0;i<26;i++){ const cx=90+i*34, cy=90+(i*53)%100; x.fillStyle='#ff6fa0'; for(let p=0;p<5;p++){ x.beginPath(); x.arc(cx+Math.cos(p*1.256)*9,cy+Math.sin(p*1.256)*9,7,0,TAU); x.fill(); } } txt('桜','#a01a4a','800 90px serif'); }
+  else if(id==14){ band('rgba(0,0,0,.85)','rgba(0,0,0,.85)'); x.strokeStyle='#ff9a1a'; x.lineWidth=14; for(let i=0;i<6;i++){ x.beginPath(); x.moveTo(100+i*150,210); x.quadraticCurveTo(150+i*150,60,260+i*150,90); x.stroke(); } txt('DRIFT KING','#ffffff','italic 900 78px sans-serif'); }
+  else if(id==15){ band('rgba(200,160,40,.9)','rgba(240,210,90,.9)'); x.fillStyle='#ffffff'; for(let i=0;i<14;i++){ x.beginPath(); const cx=80+i*64, cy=200; x.moveTo(cx,cy-28); x.lineTo(cx+8,cy-8); x.lineTo(cx+28,cy-8); x.lineTo(cx+12,cy+4); x.lineTo(cx+18,cy+24); x.lineTo(cx,cy+12); x.lineTo(cx-18,cy+24); x.lineTo(cx-12,cy+4); x.lineTo(cx-28,cy-8); x.lineTo(cx-8,cy-8); x.fill(); } txt('CAMPIONE','#5a3a00'); }
+  else if(id==16){ band('rgba(120,20,20,.9)','rgba(160,40,20,.9)'); x.strokeStyle='#e8c070'; x.lineWidth=4; for(let i=0;i<8;i++){ x.beginPath(); x.arc(110+i*115,130,46,0,TAU); x.stroke(); } txt('暁 AKATSUKI','#f4e6c8','800 70px serif'); }
+  else { band('rgba(240,244,248,.9)','rgba(200,220,240,.9)'); x.fillStyle='#5a7a9a'; x.beginPath(); x.moveTo(60,210); for(let i=0;i<=20;i++) x.lineTo(60+i*45,210-Math.abs(Math.sin(i*0.8))*110); x.lineTo(960,210); x.fill(); txt('湯元 YUMOTO','#1a3a5a','800 66px serif'); }
+  const t=new THREE.CanvasTexture(cv); t.encoding=THREE.sRGBEncoding; TGTEX['l'+id]=t; return t; }
+function tgLiv(id,L,mid,k){ const mm=new THREE.MeshStandardMaterial({map:tgLivTex(id),transparent:true,roughness:0.45,metalness:0.1});
+  for(const s of [1,-1]){ const d=new THREE.Mesh(new THREE.PlaneGeometry(L*0.8,L*0.2),mm); d.position.set(mid,k.sill+0.4,s*(k.hw+0.04)); d.rotation.y=s>0?0:Math.PI; bodyGroup.add(d); } }
+function tgStkTex(id){ if(TGTEX['s'+id]) return TGTEX['s'+id]; const cv=document.createElement('canvas'); cv.width=cv.height=256; const x=cv.getContext('2d'); x.textAlign='center'; x.textBaseline='middle';
+  const circ=(c)=>{ x.fillStyle=c; x.beginPath(); x.arc(128,128,118,0,TAU); x.fill(); };
+  if(id==1){ circ('#111'); x.fillStyle='#ff3a2a'; x.font='900 64px sans-serif'; x.fillText('剣',128,110); x.fillStyle='#fff'; x.font='800 30px sans-serif'; x.fillText('TSURUGI',128,185); }
+  else if(id==2){ x.fillStyle='#ffd400'; x.beginPath(); x.moveTo(128,20); x.lineTo(236,128); x.lineTo(128,236); x.fill(); x.fillStyle='#1fa04a'; x.beginPath(); x.moveTo(128,20); x.lineTo(20,128); x.lineTo(128,236); x.fill(); }
+  else if(id==3){ circ('#1f6fd0'); x.fillStyle='#fff'; x.font='900 120px serif'; x.fillText('風',128,135); }
+  else if(id==4){ circ('#2a5a8a'); x.fillStyle='#fff'; x.font='900 110px sans-serif'; x.fillText('♨',128,135); }
+  else if(id==5){ circ('#8a6a4a'); x.fillStyle='#3a2a1a'; x.beginPath(); x.ellipse(128,135,70,60,0,0,TAU); x.fill(); x.fillStyle='#f2e6d0'; x.beginPath(); x.ellipse(128,150,40,30,0,0,TAU); x.fill(); x.fillStyle='#111'; x.beginPath(); x.arc(100,120,9,0,TAU); x.arc(156,120,9,0,TAU); x.fill(); }
+  else if(id==6){ x.fillStyle='#ffffff'; x.fillRect(10,70,236,116); x.fillStyle='#1f4e8a'; x.font='900 46px sans-serif'; x.fillText('MIKADO',128,115); x.font='700 26px sans-serif'; x.fillText('MOTORS',128,155); }
+  else if(id==7){ circ('#2f9a8a'); x.fillStyle='#fff'; x.font='900 70px serif'; x.fillText('中古',128,128); }
+  else if(id==8){ circ('#ff5a7a'); x.fillStyle='#fff'; x.font='900 120px serif'; x.fillText('祭',128,135); }
+  else if(id==9){ circ('#1a1a1a'); x.fillStyle='#e0302a'; x.font='900 120px serif'; x.fillText('龍',128,135); }
+  else { x.fillStyle='#ffd400'; x.beginPath(); x.moveTo(150,10); x.lineTo(60,140); x.lineTo(120,140); x.lineTo(90,246); x.lineTo(200,100); x.lineTo(138,100); x.fill(); }
+  const t=new THREE.CanvasTexture(cv); t.encoding=THREE.sRGBEncoding; TGTEX['s'+id]=t; return t; }
+function tgStk(id,L,mid,k){ if(!tgHas('stk',id)) return; const mm=new THREE.MeshStandardMaterial({map:tgStkTex(id),transparent:true,roughness:0.5});
+  for(const s of [1,-1]){ const d=new THREE.Mesh(new THREE.PlaneGeometry(0.42,0.42),mm); d.position.set(mid-L*0.3,k.sill+0.55,s*(k.hw+0.045)); d.rotation.y=s>0?0:Math.PI; bodyGroup.add(d); } }
+function tgStkList(){ const L=[[0,'Nessuno']]; for(const k in TG_STK) if(tgHas('stk',k)) L.push([+k,TG_STK[k]]); return L; }
+// clothes for the drawn character
+function tgTops(){ const L=[]; for(const k in TG_TOP) if(tgHas('top',k)) L.push([k,TG_TOP[k]]); return L; }
+function tgHats(){ const L=[]; for(const k in TG_HAT) if(tgHas('hat',k)) L.push([k,TG_HAT[k]]); return L; }
+function tgWear(P,g,box,M,top,bw){ if(P.top==='tuta'){ box(0.25*bw,0.6,0.47*bw,top,0,1.21,0); box(0.01,0.5,0.06,M('#ffffff'),0.128*bw,1.22,0); for(const s of [1,-1]) box(0.18,0.86,0.17*bw,top,0,0.49,s*0.1*bw); }
+  if(P.top==='yukata'){ box(0.26*bw,0.95,0.48*bw,top,0,1.0,0); box(0.27*bw,0.12,0.49*bw,M('#d8b060'),0,1.08,0); box(0.01,0.5,0.08,M('#f4f4f4'),0.132*bw,1.36,0.03); }
+  if(P.top==='club'){ box(0.25*bw,0.58,0.47*bw,M('#1a1a1a'),0,1.21,0); const t=new THREE.Mesh(new THREE.PlaneGeometry(0.28,0.28),new THREE.MeshBasicMaterial({map:tgStkTex(1),transparent:true})); t.position.set(-0.128*bw,1.3,0); t.rotation.y=-Math.PI/2; g.add(t); }
+  if(P.hat==='casco'){ const c=new THREE.Mesh(new THREE.SphereGeometry(0.17,16,12),M(P.topCol)); c.scale.set(1.05,1.05,1); c.position.set(0,1.7,0); g.add(c); box(0.02,0.08,0.22,M('#1a1a1a'),0.155,1.7,0); }
+  if(P.hat==='fascia'){ const r=new THREE.Mesh(new THREE.TorusGeometry(0.128,0.018,6,18),M('#ffffff')); r.rotation.x=Math.PI/2; r.position.set(0,1.76,0); g.add(r); const d=new THREE.Mesh(new THREE.CircleGeometry(0.03,12),M('#d02020')); d.position.set(0.131,1.76,0); d.rotation.y=Math.PI/2; g.add(d); }
+  if(P.hat==='visiera'){ const c=new THREE.Mesh(new THREE.SphereGeometry(0.14,16,10,0,TAU,0,Math.PI*0.5),M('#e0302a')); c.position.set(0,1.73,0); g.add(c); box(0.2,0.015,0.22,M('#111'),0.16,1.74,0); } }
+// objects at home
+function tgHome(B,x,y){ const has=k=>tgHas('home',k); let i=0; const slot=()=>{ const px=x+(i%4)*0.55, py=y+Math.floor(i/4)*0.55; i++; return [px,py]; };
+  if(!Object.keys(TG_HOME).some(has)) return; B.box(x-0.35,x+2.05,y-0.3,y+0.85,0,0.75,'#5a3a1a',true);
+  if(has('coppa')){ const [px,py]=slot(); B.cyl(px,py,0.06,0.75,0.95,B.mat('#d4b35a',{metalness:0.8,roughness:0.25})); B.ball(px,py,1.02,0.11,B.mat('#e8c860',{metalness:0.8,roughness:0.2})); }
+  if(has('modello')){ const [px,py]=slot(); B.box(px-0.2,px+0.2,py-0.09,py+0.09,0.75,0.86,B.mat('#c0262a',{metalness:0.4,roughness:0.3}),false); }
+  if(has('neko')){ const [px,py]=slot(); B.ball(px,py,0.86,0.11,'#ffffff'); B.ball(px,py,1.02,0.08,'#ffffff'); }
+  if(has('kokeshi')){ const [px,py]=slot(); B.cyl(px,py,0.05,0.75,0.98,'#c03a2a'); B.ball(px,py,1.04,0.07,'#f4e6d0'); }
+  if(has('bandiera')){ const [px,py]=slot(); B.cyl(px,py,0.01,0.75,1.1,'#888'); B.box(px,px+0.25,py-0.01,py+0.01,0.95,1.1,'#2a5a8a',false); }
+  if(has('peluche')){ B.ball(x-0.8,y+0.3,0.35,0.35,'#8a6a4a'); B.ball(x-0.8,y+0.3,0.85,0.22,'#8a6a4a'); }
+  if(has('poster')){ B.sign(B.W/2-0.06,B.D*0.42,1.7,1.1,0.75,'w','霧','Passo Kiri','#ffffff','#2a3a2a',0.2); }
+  if(has('targa')){ B.sign(B.W/2-0.06,B.D*0.42-1.2,1.9,0.9,0.3,'w','Diario di Tsurugi','Livello '+tgLevel().lv,'#2a2a2a','#d4b35a',0.2); } }
+
 function initAudio(){
   if(AC) { if(AC.state==='suspended') AC.resume(); return; }
   try{ AC=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ return; }
@@ -8685,6 +8850,7 @@ function updateAudio(dt){
     au.sg.gain.setTargetAtTime(d<300?clamp(1-d/300,0,1)*0.09:0,t,0.1); au.sir.frequency.setTargetAtTime(760+380*(0.5+0.5*Math.sin(t*TAU*0.32)),t,0.05); }
   au.master.gain.setTargetAtTime(paused?0:S.volume,t,0.05);
   try{ drvWhine25(dt); }catch(e){}
+  try{ tgTick(dt); }catch(e){ if(!window.__tge){ window.__tge=1; console.warn('tg',e); } }
   try{ a21Tick(dt); }catch(e){ if(!window.__a21e){ window.__a21e=1; console.warn('a21',e); } }
 }
 function playHorn(a){ if(!AC||!au) return; const d=Math.hypot(a.x-car.x,a.y-car.y); const k=clamp(1-d/120,0,1); if(k<=0) return; const t=AC.currentTime;
@@ -9449,9 +9615,9 @@ function renderPane(){
     h+=row('Corporatura',sel('build',[['snello','Snella'],['medio','Media'],['robusto','Robusta']]));
     h+=row('Pelle',sw('skin',SKINS.map((c,i)=>[c,'Tono '+(i+1)])));
     h+=row('Capelli',sel('hair',[['corti','Corti'],['lunghi','Lunghi'],['coda','Coda'],['rasati','Rasati'],['nessuno','Nessuno']]))+row('Colore capelli',sw('hairCol',HAIRCOLS));
-    h+=row('Sopra',sel('top',[['giacca','Giacca'],['felpa','Felpa col cappuccio'],['camicia','Camicia'],['maglietta','Maglietta']])+`<input type="color" data-pl="topCol" value="${P.topCol}" aria-label="Colore sopra">`);
+    h+=row('Sopra',sel('top',[['giacca','Giacca'],['felpa','Felpa col cappuccio'],['camicia','Camicia'],['maglietta','Maglietta']].concat(tgTops()))+`<input type="color" data-pl="topCol" value="${P.topCol}" aria-label="Colore sopra">`);
     h+=row('Pantaloni',`<input type="color" data-pl="pants" value="${P.pants}" aria-label="Colore pantaloni">`)+row('Scarpe',`<input type="color" data-pl="shoes" value="${P.shoes}" aria-label="Colore scarpe">`);
-    h+=row('Cappello',sel('hat',[['nessuno','Nessuno'],['cappellino','Cappellino'],['berretto','Berretto di lana']]));
+    h+=row('Cappello',sel('hat',[['nessuno','Nessuno'],['cappellino','Cappellino'],['berretto','Berretto di lana']].concat(tgHats())));
     h+='</div></div><div class="d" style="font-size:12px;color:var(--mute);padding-top:8px">Il personaggio si vede quando scendi dall’auto ('+keyLabel(S.keys.exit[0])+').</div>';
     p.innerHTML=h; drawPlayerPreview($('#plPrev')); return; }
   if(tab==='storia'){ const Y=yk(); p.innerHTML=optRow({k:'yukiOn',t:'Relazione con Yuki',d:'Yuki vive con te alla Residenza Hoshi: uscite, messaggi e foto. Rapporto '+Math.round(Y.rel)+'/100 ('+RELLV[relLevel(Y.rel)][1]+'), '+Y.dates+' uscite.',type:'toggle'})+storyHTML(); return; }
@@ -10017,9 +10183,9 @@ function telApp(a,o){ if(TEL.app!==a) TEL.back.push(TEL.app); TEL.app=a; o=o||{}
 function telBack(){ if(PHOTO.on){ photoEnd(); TEL.app=TEL.back.pop()||'home'; $('#tel').hidden=false; telRender(); return; } stopGame(); if(!TEL.back.length){ closeTel(); return; } TEL.app=TEL.back.pop(); telRender(); }
 /* ---------- screens ---------- */
 function avatar(who){ const c=PORTRAITS[who==='me'?'makoto':who]; if(c){ try{ return `<img class="av" src="${c._url||(c._url=c.toDataURL('image/jpeg',0.8))}" alt="">`; }catch(e){} } const ch=CHARS[who]; return `<span class="av" style="background:${ch?ch.col:'#555'}">${ch?ch.name[0]:'?'}</span>`; }
-function telRender(){ if(!telOpen) return; $('#telTime').textContent=clock(world.time); const el=$('#telScr'), P=phoneData(); let h=''; if(TEL.app==='annunci'){ el.innerHTML=annunciHTML(); return; } if(TEL.app==='usato'){ el.innerHTML=f23HTML(false); return; } if(TEL.app==='mercato'){ el.innerHTML=f20HTML(); const F=f20Init(); if(F.list==null&&!F.busy&&!f20Ok()) setTimeout(f20Load,0); return; }
+function telRender(){ if(!telOpen) return; $('#telTime').textContent=clock(world.time); const el=$('#telScr'), P=phoneData(); let h=''; if(TEL.app==='annunci'){ el.innerHTML=annunciHTML(); return; } if(TEL.app==='usato'){ el.innerHTML=f23HTML(false); return; } if(TEL.app==='diario'){ el.innerHTML=tgHTML(); return; } if(TEL.app==='mercato'){ el.innerHTML=f20HTML(); const F=f20Init(); if(F.list==null&&!F.busy&&!f20Ok()) setTimeout(f20Load,0); return; }
   if(TEL.app==='home'){ const un=Object.values(P.unread).reduce((a,b)=>a+b,0);
-    const apps=[['msg','Messaggi','💬','#2fa860',un],['camera','Fotocamera','📷','#3b4c66',0],['gallery','Galleria','🖼️','#c0573d',0],['games','Giochi','🎮','#6a4bd8',0],['map','Mappa','🗺️','#2f7fd0',0],['annunci','Annunci','📋','#d0822f',0],['mercato','Mercato','🚗','#7a4fd0',F20?F20.badge:0],['usato','Usato','🔧','#2f9a8a',f23Badge()],['yuki','Yuki','💕','#e04c8a',0]].filter(a=>a[0]!=='yuki'||yukiOn());
+    const apps=[['msg','Messaggi','💬','#2fa860',un],['camera','Fotocamera','📷','#3b4c66',0],['gallery','Galleria','🖼️','#c0573d',0],['games','Giochi','🎮','#6a4bd8',0],['map','Mappa','🗺️','#2f7fd0',0],['annunci','Annunci','📋','#d0822f',0],['mercato','Mercato','🚗','#7a4fd0',F20?F20.badge:0],['usato','Usato','🔧','#2f9a8a',f23Badge()],['diario','Diario','📔','#d4b35a',0],['yuki','Yuki','💕','#e04c8a',0]].filter(a=>a[0]!=='yuki'||yukiOn());
     h=`<div class="tel-wall"><div class="tel-big">${clock(world.time)}</div><div class="tel-date">${WDAY[wday(S.day||0)]} · giorno ${(S.day||0)+1} · ${f17DateTxt()} · ${world.rain>0.3?'Pioggia':world.snow>0.3?'Neve':'Sereno'}</div></div><div class="tel-apps">`+apps.map(([k,n,ic,c,b])=>`<button type="button" class="tel-app" data-tapp="${k}"><span class="ic" style="background:${c}">${ic}${b?`<i>${b}</i>`:''}</span><span>${n}</span></button>`).join('')+'</div>';
     if(story().on&&story().msg){ const m=curMission(); if(m) h+=`<button type="button" class="tel-note" data-tact="story">✉ Nuovo messaggio da ${esc(CHARS[m.from].name.split(' ')[0])} · leggi</button>`; } }
   else if(TEL.app==='msg'){ h='<div class="tel-h">Messaggi</div><div class="tel-list">'+CONTACTS.filter(w=>w!=='yuki'||yukiOn()).map(w=>{ const L=chat(w), last=L[L.length-1], u=P.unread[w]||0;
@@ -11044,7 +11210,7 @@ function mpSlot(uid){ const o=mpOrder(); const i=o.indexOf(uid); return i<0?0:i;
 function mpCheat(){ return Object.values(S.cheats||{}).some(Boolean); }
 function mpMe(){ const P=S.player||{}; const t=tuneOf(CAR.id);
   return {name:String(P.name||'Giocatore').slice(0,20),car:CAR.id,cars:(S.ownedCars||[]).slice(0,30),paint:S.paint[CAR.id]||0,cos:t.cos||{},dents:(car.dents||[]).slice(-30).map(d=>d.map(v=>Math.round(v*100)/100)),
-    look:{build:P.build,skin:P.skin,hair:P.hair,hairCol:P.hairCol,top:P.top,topCol:P.topCol,pants:P.pants,shoes:P.shoes,hat:P.hat},cheat:mpCheat()}; }
+    look:{build:P.build,skin:P.skin,hair:P.hair,hairCol:P.hairCol,top:P.top,topCol:P.topCol,pants:P.pants,shoes:P.shoes,hat:P.hat},cheat:mpCheat(),title:(()=>{ try{ return tgTitle(); }catch(e){ return ''; } })()}; }
 function mpCode(){ const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s=''; for(let i=0;i<5;i++) s+=A[Math.floor(Math.random()*A.length)]; return s; }
 
 async function mpCreate(){ if(!ON.user){ toast('Serve l’account','Entra in Opzioni → Online'); return; } if(MP.code) await mpLeave();
@@ -11092,7 +11258,7 @@ function mpSend(){ const f=(input.brake>0.15?1:0)|(ltHeadI()>0.2?2:0)|(LT.high?4
   if(race&&race.mp) st.p=Math.round(race.pS*10)/10;
   if(IN22.on&&IN22.b) st.in=String(IN22.b.name).slice(0,30);
   mpRef('st/'+MP.me).set(st).catch(()=>{}); }
-function mpInfoSync(){ const me=mpMe(); const sig=JSON.stringify([me.name,me.car,(me.cars||[]).join(),me.paint,me.cos,me.dents.length,me.look,me.cheat]); if(sig===MP.infoSig) return; MP.infoSig=sig; mpRef('players/'+MP.me).update(me).catch(()=>{}); }
+function mpInfoSync(){ const me=mpMe(); const sig=JSON.stringify([me.name,me.car,(me.cars||[]).join(),me.paint,me.cos,me.dents.length,me.look,me.cheat,me.title]); if(sig===MP.infoSig) return; MP.infoSig=sig; mpRef('players/'+MP.me).update(me).catch(()=>{}); }
 
 /* ---------- remote players ---------- */
 function mpRem(u){ return MP.rem[u]||(MP.rem[u]={uid:u,buf:[],vis:null,sig:'',label:null,lsig:'',person:null,psig:'',x:0,y:0,h:0,v:0,f:0,spin:0,seen:0,blink:0}); }
@@ -11140,7 +11306,7 @@ function mpRender(dt){ const tr=mpNow()-160;
   for(const u in MP.players){ if(u===MP.me) continue; const info=MP.players[u], R=mpRem(u), slot=mpSlot(u);
     const vsig=JSON.stringify([info.car,info.paint,info.cos,(info.dents||[]).length]);
     if(vsig!==R.sig&&!mpBuildBusy){ mpBuildBusy=true; if(R.vis){ scene.remove(R.vis); disposeTree(R.vis); } R.vis=mpBuildVisual(info); R.sig=vsig; mpBuildBusy=false; }
-    const lsig=(info.name||'')+(info.cheat?' ⚙':'')+slot+(R.inN||''); if(lsig!==R.lsig){ if(R.label){ scene.remove(R.label); disposeTree(R.label); } R.label=mpLabel((info.name||'?')+(info.cheat?' ⚙':'')+(R.inN?' · dentro: '+R.inN:''),MP_COL[slot%4]); R.lsig=lsig; }
+    const lsig=(info.name||'')+(info.cheat?' ⚙':'')+slot+(R.inN||'')+(info.title||''); if(lsig!==R.lsig){ if(R.label){ scene.remove(R.label); disposeTree(R.label); } R.label=mpLabel((info.name||'?')+(info.title?' · '+String(info.title).slice(0,30):'')+(info.cheat?' ⚙':'')+(R.inN?' · dentro: '+R.inN:''),MP_COL[slot%4]); R.lsig=lsig; }
     const q=mpSample(R,tr); const fresh=R.buf.length&&mpNow()-R.buf[R.buf.length-1].k<6000;
     if(!q||!fresh){ if(R.vis) R.vis.visible=false; if(R.label) R.label.visible=false; if(R.person) R.person.visible=false; continue; }
     R.x=q.x; R.y=q.y; R.h=q.h; R.v=q.v; R.f=q.f; R.p=q.p; R.inN=q.in||''; const foot=!!(q.f&32);
