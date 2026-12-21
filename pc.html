@@ -2923,7 +2923,7 @@ function garageClickUI(e){
   if(b.dataset.part){ const k=b.dataset.part, i=+b.dataset.i, part=TUNE.flatMap(c=>c.parts).find(p=>p.k===k), o=part&&part.opts[i];
     if(i>0 && !partOwned(CAR.id,k,i) && !freeMoney()){ const pp=Math.round((o.p||0)*partDisc()); if(shopBlocked()||!spend(pp)) return; const ow=ownOf(CAR.id); (ow.parts[k]=ow.parts[k]||[]).push(i); toast('Comprato: '+o.n,yenf(pp)); storyEvent('buypart'); }
     t.parts[k]=i; applyTuneLive(); renderGarageUI(); return; }
-  if(b.dataset.cos){ const k=b.dataset.cos; let v=b.dataset.v; if(['rimSize','kit','wing','tint','livery','sticker'].includes(k)) v=+v; if((k==='livery'&&v>=10)||k==='sticker'){ t.cos[k]=v; applyTuneLive(); renderGarageUI(); return; }
+  if(b.dataset.cos){ const k=b.dataset.cos; let v=b.dataset.v; if(['rimSize','kit','wing','tint','livery','sticker'].includes(k)) v=+v; if((k==='livery'&&v>=10)||k==='sticker'){ if(k==='livery'&&v===30){ try{ t.cos.club=f28ClubCos(); }catch(e){} } t.cos[k]=v; applyTuneLive(); renderGarageUI(); return; }
     if(!cosOwned(CAR.id,k,v) && !freeMoney()){ const p=cosPrice(k,v); if(shopBlocked()||!spend(p)) return; ownOf(CAR.id).cos.push(k+':'+v); toast('Comprato',yenf(p)); storyEvent('buypart'); }
     t.cos[k]=v; applyTuneLive(); renderGarageUI(); }
 }
@@ -3475,7 +3475,7 @@ function benchHTML(){ const B=S.bench; let h='<div class="sect">Prova prestazion
     if(B.low<28) h+='<div class="d" style="color:var(--mute);padding-top:4px">Prova una qualità più bassa o una risoluzione minore, poi rifai la prova.</div>';
     else if(B.low>=55&&B.q!=='alto') h+='<div class="d" style="color:var(--mute);padding-top:4px">Hai margine: puoi provare una qualità più alta.</div>'; }
   h+='<div class="btns"><button type="button" class="btn pri" data-act="bench"'+(started&&!race&&!inGarage?'':' disabled')+'>'+(B?'Rifai la prova':'Avvia la prova')+'</button></div>'; return h; }
-function newDay(){ S.day=(S.day||0)+1; try{ f18NewDay(); }catch(e){} const L=license(); yukiNewDay(); try{ j2NewDay(); }catch(e){}
+function newDay(){ S.day=(S.day||0)+1; try{ f18NewDay(); }catch(e){} const L=license(); yukiNewDay(); try{ j2NewDay(); }catch(e){} try{ f28NewDay(); }catch(e){ console.warn('f28 day',e); }
   if(!S.offToday && L.points<20 && !suspended()){ L.points=Math.min(20,L.points+2); toast('Giornata pulita','+2 punti patente'); }
   storyEvent('cleanday',{clean:!S.offToday});
   S.offToday=false;
@@ -4655,7 +4655,7 @@ function completeMission(){ const m=curMission(), st=story(); if(!m) return; st.
     st.msgT=6; saveSettings(); };
   storyQueue.push(()=>{ toast('Missione completata: '+m.title,msg); openDialog(m.outro,go); }); saveSettings(); }
 let storyQueue=[];
-function storyEvent(ev,d){ try{ tgInc('ev_'+ev); }catch(e){} const st=story(); d=d||{}; phoneEvent(ev,d);
+function storyEvent(ev,d){ try{ tgInc('ev_'+ev); }catch(e){} try{ f28Event(ev,d||{}); }catch(e){} const st=story(); d=d||{}; phoneEvent(ev,d);
   if(ev==='bust'&&yukiOn()&&yk().date){ const Y=yk(); Y.date=null; Y.state='home'; relAdd(-8); setTimeout(()=>phonePush('yuki','Torno a casa in taxi. Non chiamarmi stasera.'),1500); }
   if(ev==='bust') addRep(-5); if(ev==='ped') addRep(-3); if(ev==='race' && d.why==='done' && (d.pos===1||d.pos==='oro')) addRep(2);
   const m=curMission(); if(!m||!st.active) return; const g=m.goal;
@@ -5162,7 +5162,7 @@ function f17Marks(m){ if(!F17) return; if(F17.mOn) m.push({x:1366,y:-745,c:'#ff5
 function f17Chime(){ if(!AC) return; try{ const t0=AC.currentTime, g=AC.createGain(); g.gain.value=0.12*(S.volume==null?1:S.volume); g.connect(AC.destination);
   [880,1320].forEach((f,i)=>{ const o=AC.createOscillator(), e=AC.createGain(); o.type='triangle'; o.frequency.value=f; e.gain.setValueAtTime(0,t0+i*0.09); e.gain.linearRampToValueAtTime(1,t0+i*0.09+0.01); e.gain.exponentialRampToValueAtTime(0.001,t0+i*0.09+0.35); o.connect(e); e.connect(g); o.start(t0+i*0.09); o.stop(t0+i*0.09+0.4); }); }catch(e){} }
 /* ---------- livery prize of the festival race ---------- */
-function f17Liv(){ const l=COSMETIC_DEF.livery.slice(); if(S.f17&&S.f17.hanabi) l.push([4,'Hanabi 🎆']); try{ l.push(...tgLivList()); }catch(e){} return l; }
+function f17Liv(){ const l=COSMETIC_DEF.livery.slice(); if(S.f17&&S.f17.hanabi) l.push([4,'Hanabi 🎆']); try{ l.push(...tgLivList()); }catch(e){} try{ const c=f28Club(); if(c) l.push([30,'Club '+c.n]); }catch(e){} return l; }
 function f17HanabiTex(){ if(F17.htex) return F17.htex; const cv=document.createElement('canvas'); cv.width=1024; cv.height=256; const x=cv.getContext('2d');
   const g=x.createLinearGradient(0,0,1024,0); g.addColorStop(0,'rgba(10,14,40,0)'); g.addColorStop(0.15,'rgba(10,14,40,0.85)'); g.addColorStop(0.85,'rgba(10,14,40,0.85)'); g.addColorStop(1,'rgba(10,14,40,0)'); x.fillStyle=g; x.fillRect(0,40,1024,176);
   let sd=7; const rr=()=>{ sd=(sd*16807)%2147483647; return sd/2147483647; };
@@ -7451,6 +7451,7 @@ function addCosmetics(){
   if(cos.livery===1||cos.livery===3){ const lc=lum>0.35?blackM:whiteM; for(const s of [1,-1]) for(const dy of [0,0.12]) addMesh(new THREE.BoxGeometry(L*0.78,0.05,0.01),lc,mid,k.sill+0.22+dy,s*(k.hw+0.035)); }
   if(cos.sticker) try{ tgStk(cos.sticker,L,mid,k); }catch(e){}
   if(cos.livery===4){ f17Hanabi(L,mid,k); }
+  else if(cos.livery===30){ f28Liv(cos.club,L,mid,k); }
   else if(cos.livery>=10){ tgLiv(cos.livery,L,mid,k); }
   else if(cos.livery>=2){ const tex=decalTex(String(cos.number!=null?cos.number:8),'#ffffff','#111418'); const mm=new THREE.MeshStandardMaterial({map:tex,transparent:true,roughness:0.5});
     for(const s of [1,-1]){ const d=new THREE.Mesh(new THREE.PlaneGeometry(0.5,0.5),mm); d.position.set(mid-0.1,k.sill+0.45,s*(k.hw+0.04)); d.rotation.y=s>0?0:Math.PI; bodyGroup.add(d); } }
@@ -9035,7 +9036,7 @@ function f27Results(){ const N=f27Night(); if(N.res) return N.res; const r=a21Rn
   const w=L.map(x=>Math.exp(x.s*0.75)*(0.8+r()*0.4)), tot=w.reduce((a,b)=>a+b,0); L.forEach((x,j)=>{ x.v=Math.round(N.voters*w[j]/tot)+(N.voted===x.i?1:0); });
   L.sort((a,b)=>b.v-a.v); N.res={L,me}; return N.res; }
 function f27Award(){ const N=f27Night(), s=f27S(); if(N.paid) return; N.paid=true; const R=f27Results(), top=R.L[0]; let msg=[];
-  if(top.i===-2){ s.st.notte++; earn(50000); addRep(6); msg.push('La tua '+CAR.name+' è l’auto della notte! +¥ 50.000'); try{ if(yukiOn()&&(yk().state==='car'||yk().state==='follow')){ relAdd(4); setTimeout(()=>ySay('Hai vinto! Ero sicura che la tua fosse la più bella.'),1500); } }catch(e){} }
+  if(top.i===-2){ s.st.notte++; earn(50000); try{ f28Notte(); }catch(e){} addRep(6); msg.push('La tua '+CAR.name+' è l’auto della notte! +¥ 50.000'); try{ if(yukiOn()&&(yk().state==='car'||yk().state==='follow')){ relAdd(4); setTimeout(()=>ySay('Hai vinto! Ero sicura che la tua fosse la più bella.'),1500); } }catch(e){} }
   else msg.push('Auto della notte: '+top.name+' di '+top.who+' ('+top.v+' voti)');
   if(N.voted>=0&&top.i===N.voted){ s.st.votes++; earn(10000); addRep(2); msg.push('Avevi votato la vincitrice: +¥ 10.000'); }
   toast('Premiazione del raduno',msg.join(' · ')); saveSettings(); }
@@ -9128,6 +9129,153 @@ document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closes
   if(a==='off'){ const c=N.cars[i]; N.off[i]=1; const p=Math.round(c.sale*0.85/1000)*1000; if(a21Rng(N.k*7+i*13)()<0.5){ toast(c.owner,'«Affare fatto.»'); f27Buy(i,p); } else toast(c.owner,'«No, sotto '+yenf(c.sale)+' non scendo.»'); saveSettings(); renderShop(); return; } });
 function f27Marks(m){ const t=world.time; if(!(t>=20||t<3)) return; const N=f27Night(); if(N.over) return; const p=f27Spot(N).c(); m.push({x:p.x,y:p.y,c:'#ff3fa8',l:'Rd'}); }
 
+document.head.insertAdjacentHTML('beforeend','<style>.f28img{width:100%;border-radius:10px;display:block;margin:6px 0;min-height:40px;background:#222}.f28emo{height:120px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:54px;margin:6px 0}.f28h{display:flex;align-items:center;gap:8px}.f28c{font-size:12px;margin:2px 0}.f28logo{display:inline-flex;align-items:center;justify-content:center;border-radius:10px}.f28p .btn{padding:2px 8px;font-size:11px}</style>');
+/* ============================ FASE 28: social e club ============================ */
+// A) Tsurugi Gram: posts, likes, comments from the characters, followers, small sponsors
+// B) club online with real friends (Firestore: clubs/{code}, members, posts)
+const F28={tab:'feed',clubTab:'membri',club:null,mem:null,posts:null,lb:{},lbSel:null,busy:false,err:'',syncT:20,form:{n:'',c1:'#e0302a',c2:'#111316',l:0,code:''},draftTxt:''};
+const F28LOGO=['🐉','⚡','🦊','🌙','🔥','🗻','🐺','🌸'];
+const F28NPC={kaito:{n:'Kaito_drift',c:'#3a8ad0'},mei:{n:'mei.jdm',c:'#d0503a'},jin:{n:'JIN·S13',c:'#5aa04a'},rina:{n:'rina_wangan',c:'#9a5fe0'},tetsu:{n:'Tetsu Yumoto',c:'#d4a03a'}};
+const F28SP=[{id:'hinode',n:'Benzine Hinode',f:250,w:5000,d:'¥ 5.000 a settimana'},{id:'tanuki',n:'Gomme Tanuki',f:1000,w:9000,d:'¥ 9.000 a settimana'},{id:'neon',n:'Neon Energy',f:3000,w:15000,d:'¥ 15.000 a settimana'},{id:'kaze',n:'Kaze Tuning (Ken)',f:8000,w:25000,d:'¥ 25.000 a settimana'}];
+TG.push(
+ {id:'gram1',g:4,n:'Prima foto',d:'Pubblica il primo post su Tsurugi Gram',goal:1,v:()=>f28S().posted,p:10,r:{}},
+ {id:'gram1k',g:4,n:'Influencer',d:'Arriva a 1.000 follower',goal:1000,v:()=>f28S().fol,p:25,r:{title:'Influencer di Tsurugi'}},
+ {id:'gramsp',g:4,n:'Sponsorizzato',d:'Firma con uno sponsor',goal:1,v:()=>Object.keys(f28S().sp).length,p:15,r:{}},
+ {id:'club1',g:4,n:'Il mio club',d:'Crea un club online o entra in uno',goal:1,v:()=>f28S().clubEver?1:0,p:15,r:{}},
+ {id:'clubtop',g:0,n:'Primo del club',d:'Chiudi una settimana primo nei punti del tuo club',goal:1,v:()=>f28S().clubTop||0,p:25,r:{title:'Capitano del club'}});
+
+function f28S(){ S.f28=S.f28||{}; const s=S.f28; s.fol=s.fol||0; s.posts=s.posts||[]; s.feed=s.feed||[]; s.drafts=s.drafts||[]; s.sp=s.sp||{}; s.posted=s.posted||0; s.wk=s.wk||{k:'',p:0}; s.lk=s.lk||{}; return s; }
+function f28Wk(){ const d=new Date(), t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())); const day=t.getUTCDay()||7; t.setUTCDate(t.getUTCDate()+4-day); const y=t.getUTCFullYear(), w=Math.ceil(((t-Date.UTC(y,0,1))/864e5+1)/7); return y+'-W'+(w<10?'0':'')+w; }
+function f28Pts(n){ const s=f28S(), k=f28Wk(); if(s.wk.k!==k){ if(s.wk.k&&s.wk.top) s.clubTop=(s.clubTop||0)+1; s.wk={k,p:0}; } s.wk.p+=n; }
+function f28Fmt(n){ return n>=10000?(n/1000).toFixed(n>=100000?0:1).replace('.',',')+'k':n.toLocaleString('it-IT'); }
+function f28Who(w){ if(w==='me') return {n:String(S.player.name||'Makoto'),av:avatar('me')}; if(CHARS[w]) return {n:CHARS[w].name.split(' ')[0],av:avatar(w)}; const N=F28NPC[w]||{n:w,c:'#555'}; return {n:N.n,av:`<span class="av" style="background:${N.c}">${esc(N.n[0])}</span>`}; }
+
+/* ---------- moments worth posting ---------- */
+function f28Draft(kind,t,emo,q){ const s=f28S(); if(s.drafts.some(d=>d.t===t)) return; s.drafts.unshift({kind,t,emo,q,d:S.day||0}); s.drafts=s.drafts.slice(0,6); }
+function f28Event(ev,d){ if(ev==='race'&&d.pos===1){ const def=RACES.find(r=>r.id===d.id); f28Pts(3); f28Draft('win','Vinta: '+(def?def.name:'gara')+' 🏁','🏆',1.2+(def&&def.prize?Math.min(1.5,def.prize[0]/100000):0)); }
+  if(ev==='race'&&d.pos>1) f28Pts(1); }
+function f28Notte(){ f28Pts(5); f28Draft('notte','Auto della notte al raduno! La mia '+CAR.name+' 👑','👑',2.2); }
+
+/* ---------- posting and the slow arrival of likes ---------- */
+function f28Post(o){ const s=f28S(), q=o.q||1; const base=40+s.fol*0.18; const like=Math.round(base*q*(0.7+Math.random()*0.6));
+  const p={id:Date.now(),w:'me',t:o.t||'',emo:o.emo||'',pid:o.pid||null,yuki:!!o.yuki,car:CAR.name,d:S.day||0,h:world.time,lk:0,lkT:like,cm:[],cmQ:f28Comments(o),gain:Math.round(like*0.35*(0.6+Math.random()*0.8)),gained:0};
+  s.posts.unshift(p); s.posts=s.posts.slice(0,30); s.posted++; f28Pts(1); saveSettings(); toast('Pubblicato su Tsurugi Gram','I mi piace arriveranno nelle prossime ore'); return p; }
+function f28Comments(o){ const L=[], pick=a=>a[Math.floor(Math.random()*a.length)];
+  if(o.kind==='win'||o.kind==='notte'){ L.push(['ken',pick(['Il motore l’ho fatto io, ricordatelo 😏','Bravo ragazzo!','E adesso cambia l’olio.'])]); L.push(['aiko',pick(['Te l’avevo detto che eri pronto.','Prossima gara: più difficile 😉'])]); if(Math.random()<0.6) L.push(['ryu',pick(['Fortuna.','Non male. La prossima la vinco io.','Ci vediamo stanotte.'])]); }
+  if(o.yuki){ L.push(['yuki',pick(['Questa la metto come sfondo 💕','Sono venuta malissimo! Cancellala! …no, lasciala.','I miei capelli 😭 però bella.'])]); L.push(['aiko','Che carini voi due 🥹']); }
+  if(o.pid&&!o.yuki) L.push([pick(['kaito','mei','jin','rina']),pick(['Che scatto 🔥','Setup?','Quel posto lo conosco!','Pulitissima.','Cerchi?'])]);
+  if(!L.length) L.push([pick(['kaito','mei','jin','rina','tetsu']),pick(['🔥🔥','Leggendario','Grande!','Respect.'])]);
+  if(Math.random()<0.5) L.push([pick(['kaito','mei','jin','rina','tetsu']),pick(['👏','Wow','Dove sei?','Stanotte al raduno?'])]); return L; }
+function f28Tick(dt){ if(!started) return; const s=f28S(); F28.t=(F28.t||0)+dt; if(F28.t<1) return; const k=F28.t; F28.t=0; let ch=false;
+  for(const p of s.posts){ if(p.lk<p.lkT){ const n=Math.max(1,Math.round(p.lkT*0.02*k)); p.lk=Math.min(p.lkT,p.lk+n); const g=Math.round(p.gain*p.lk/p.lkT); if(g>p.gained){ s.fol+=g-p.gained; p.gained=g; } ch=true;
+      if(p.cmQ&&p.cmQ.length&&Math.random()<0.08*k){ p.cm.push(p.cmQ.shift()); } } else if(p.cmQ&&p.cmQ.length){ p.cm.push(p.cmQ.shift()); ch=true; } }
+  if(ch){ f28Spons(); if(telOpen&&TEL.app==='gram'&&F28.tab==='mie'&&(F28.rt=(F28.rt||0)+1)%3===0) telRender(); }
+  try{ f28Sync(dt*1); }catch(e){} }
+function f28Spons(){ const s=f28S(); for(const sp of F28SP) if(s.fol>=sp.f&&!s.sp[sp.id]&&!s.offer){ s.offer=sp.id; phonePush('aiko','Ti ha scritto '+sp.n+': vogliono sponsorizzarti ('+sp.d+' se pubblichi almeno una volta a settimana). Apri Tsurugi Gram → Sponsor.'); break; } }
+function f28NewDay(){ const s=f28S(), d=S.day||0;
+  // the characters post something every day
+  const T=[['ken','Oggi in officina: turbo nuovo per un cliente. Non vi dico chi 🤫','🔧'],['ken','Chi ha lasciato il cric sotto la mia sedia?','🛠️'],['aiko','Iscrizioni aperte per le gare del weekend 🏁','🏁'],['aiko','Allenamento a Suzaku, tempi in calo ⏱️','⏱️'],
+    ['ryu','Stanotte raduno. Venite con qualcosa di bello.','🌙'],['ryu','Il Kiri di notte è un’altra strada.','🗻'],['sora','Lanterne accese ad Akatsuki. Chi corre stasera?','🏮'],['sora','Tè al Kiyo-dera. Pace prima della battaglia.','🍵'],
+    ['yuki','Pausa pranzo con le colleghe 🍱','🍱'],['yuki','Il gatto del vicino ha deciso che il nostro balcone è suo 🐈','🐈'],['yuki','Indovinate chi è in ritardo di nuovo? 🙄','⏰'],
+    ['kaito','Nuove gomme, stesso traverso 💨','💨'],['mei','Ho finito la livrea! Che ne dite?','🎨'],['jin','Tempo nuovo sulla discesa del Kiri 😤','⏱️'],['rina','Wangan alle 3 di notte: nessuno, solo luci.','🌃'],['tetsu','Neve al passo, catene obbligatorie ❄️','❄️']];
+  const r=a21Rng(6100+d*7); for(let i=0;i<3;i++){ const x=T[Math.floor(r()*T.length)]; if(x[0]==='yuki'&&!yukiOn()) continue; s.feed.unshift({id:d*10+i,w:x[0],t:x[1],emo:x[2],d,lk:Math.round(30+r()*400)}); }
+  s.feed=s.feed.slice(0,24);
+  // sponsors pay if you posted in the last week
+  const act=s.posts.some(p=>d-p.d<=7); let tot=0; for(const id in s.sp){ const sp=F28SP.find(x=>x.id===id); if(sp&&d%7===0&&act) tot+=sp.w; } if(tot){ earn(tot); toast('Sponsor','Pagamento settimanale: '+yenf(tot)); }
+  else if(Object.keys(s.sp).length&&d%7===0&&!act) toast('Sponsor','Questa settimana non hai pubblicato niente: niente pagamento'); }
+
+/* ---------- phone app ---------- */
+function f28Card(p){ const W=f28Who(p.w), mine=p.w==='me';
+  const img=p.pid?`<img class="f28img" data-f28pid="${p.pid}" alt="">`:`<div class="f28emo" style="background:linear-gradient(135deg,${mine?'#2a3a5a,#a03a6a':(CHARS[p.w]?CHARS[p.w].col:(F28NPC[p.w]||{}).c||'#444')+',#16181b'})">${p.emo||'📷'}</div>`;
+  const liked=f28S().lk[p.id];
+  return `<div class="tel-card f28p"><div class="f28h">${W.av}<b>${esc(W.n)}</b><span class="mut">· giorno ${p.d+1}</span></div>${img}<p>${esc(p.t)}</p><p class="mut">❤️ ${f28Fmt(p.lk)}${mine?'':` <button type="button" class="btn" data-f28="like:${p.id}">${liked?'❤️ Ti piace':'🤍 Mi piace'}</button>`}</p>${(p.cm||[]).map(c=>`<p class="f28c"><b>${esc(f28Who(c[0]).n)}</b> ${esc(c[1])}</p>`).join('')}</div>`; }
+function f28HTML(){ const s=f28S(), T=F28.tab; let h=`<div class="tel-h">📸 Tsurugi Gram</div><div class="tel-card"><p><b>${esc(String(S.player.name||'Makoto'))}</b> · ${f28Fmt(s.fol)} follower · ${s.posted} post</p></div>`;
+  h+='<div class="tgtabs">'+[['feed','Bacheca'],['mie','I miei'],['sp','Sponsor'],['club','Club']].map(([k,n])=>`<button type="button" class="btn${T===k?' pri':''}" data-f28="tab:${k}">${n}</button>`).join('')+'</div>';
+  if(T==='feed'){ if(s.drafts.length) h+='<div class="tel-card"><p><b>Da pubblicare</b></p>'+s.drafts.map((d,i)=>`<p>${d.emo} ${esc(d.t)} <button type="button" class="btn pri" data-f28="pubd:${i}">Pubblica</button></p>`).join('')+'</div>';
+    h+='<p class="mut">Per pubblicare una foto: Galleria → apri la foto → «Pubblica su Gram».</p>';
+    const all=s.feed.concat(s.posts.slice(0,6)).sort((a,b)=>b.d-a.d||(b.id-a.id)); h+=all.slice(0,20).map(f28Card).join('')||'<p class="mut">Ancora niente: torna domani.</p>'; }
+  else if(T==='mie'){ h+=s.posts.map(f28Card).join('')||'<p class="mut">Non hai ancora pubblicato niente.</p>'; }
+  else if(T==='sp'){ h+='<div class="tel-card"><p>Gli sponsor arrivano con i follower e pagano una volta a settimana (ogni 7 giorni di gioco) se hai pubblicato almeno un post negli ultimi 7 giorni.</p></div>'+F28SP.map(sp=>{ const has=s.sp[sp.id], can=s.fol>=sp.f;
+      return `<div class="tel-card"><p><b>${esc(sp.n)}</b> · ${sp.d}</p><p class="mut">Da ${f28Fmt(sp.f)} follower</p>${has?'<p>✔ Sotto contratto</p>':can?`<button type="button" class="btn pri" data-f28="sign:${sp.id}">Firma</button>`:''}</div>`; }).join(''); }
+  else h+=f28ClubHTML();
+  setTimeout(f28FillImgs,0); return h; }
+function f28FillImgs(){ const L=document.querySelectorAll('img[data-f28pid]'); if(!L.length) return; photoList().then(P=>{ L.forEach(im=>{ const m=P.find(x=>String(x.id)===im.dataset.f28pid); if(m) im.src=m.thumb; else im.replaceWith(Object.assign(document.createElement('div'),{className:'f28emo',textContent:'📷'})); }); }).catch(()=>{}); }
+document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-f28]'); if(!b) return; const [a,x]=b.dataset.f28.split(/:(.*)/s), s=f28S();
+  if(a==='tab'){ F28.tab=x; if(x==='club') f28Load(); }
+  else if(a==='ctab'){ F28.clubTab=x; if(x==='class') f28LoadLb(); }
+  else if(a==='pubd'){ const d=s.drafts.splice(+x,1)[0]; if(d) f28Post(d); }
+  else if(a==='like'){ const id=+x; if(!s.lk[id]){ s.lk[id]=1; const p=s.feed.find(p=>p.id===id); if(p){ p.lk++; if(p.w==='yuki'&&(s.lkY!==(S.day||0))){ s.lkY=S.day||0; try{ relAdd(1); }catch(e){} } } saveSettings(); } }
+  else if(a==='sign'){ s.sp[x]=S.day||0; if(s.offer===x) s.offer=null; addRep(2); toast('Sponsor','Contratto firmato con '+F28SP.find(p=>p.id===x).n); saveSettings(); }
+  else if(a==='cnew') f28Create(); else if(a==='cjoin') f28Join(); else if(a==='cleave') f28Leave(); else if(a==='cref'){ F28.club=null; f28Load(true); }
+  else if(a==='cpost') f28ClubPost(); else if(a==='clogo'){ F28.form.l=+x; } else if(a==='lbsel'){ F28.lbSel=x; f28LoadLb(); }
+  try{ telRender(); }catch(e){} });
+document.addEventListener('input',e=>{ const t=e.target; if(!t.dataset||!t.dataset.f28i) return; F28.form[t.dataset.f28i]=t.value; });
+function f28PublishPhoto(m){ const near=yukiOn()&&m.yuki; f28Post({kind:'photo',t:(m.place?'📍 '+m.place:'')+(near?' · con Yuki 💕':''),pid:m.id,yuki:near,q:near?1.5:1.1}); }
+
+/* ---------- club online ---------- */
+function f28Club(){ return f28S().club||null; }
+function f28On(){ return ON&&ON.user&&ON.db; }
+function f28ClubCos(){ const c=f28Club(); return c?{n:c.n,c1:c.c1,c2:c.c2,l:c.l}:null; }
+function f28Err(e){ const s=String(e&&e.code||e&&e.message||e); return /permission/i.test(s)?'Firebase non permette ancora i club (regole da aggiornare).':/timeout|unavailable|network/i.test(s)?'Connessione assente o lenta: riprova.':'Errore: '+s.slice(0,80); }
+function f28Ref(code){ return ON.db.collection('clubs').doc(code); }
+function f28Code(){ const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s=''; for(let i=0;i<6;i++) s+=A[Math.floor(Math.random()*A.length)]; return s; }
+function f28MemDoc(){ const s=f28S(); return {name:String(S.player.name||'Giocatore').slice(0,24),car:String(CAR.name).slice(0,40),pts:s.wk.k===f28Wk()?s.wk.p:0,wk:f28Wk(),ms:Date.now()}; }
+async function f28Create(){ if(!f28On()||F28.busy) return; const f=F28.form, n=String(f.n||'').trim().slice(0,24); if(n.length<2){ toast('Club','Scrivi un nome di almeno 2 lettere'); return; }
+  F28.busy=true; F28.err=''; try{ const code=f28Code(); await withTimeout(f28Ref(code).set({name:n,c1:f.c1,c2:f.c2,logo:f.l,owner:ON.user.uid,ms:Date.now()}),15000);
+    await withTimeout(f28Ref(code).collection('members').doc(ON.user.uid).set(f28MemDoc()),15000);
+    const s=f28S(); s.club={code,n,c1:f.c1,c2:f.c2,l:f.l,own:true}; s.clubEver=1; saveSettings(); toast('Club creato: '+n,'Codice '+code+': dallo ai tuoi amici'); F28.club=null; f28Load(true); }
+  catch(e){ F28.err=f28Err(e); console.warn('club',e); } F28.busy=false; try{ telRender(); }catch(e){} }
+async function f28Join(){ if(!f28On()||F28.busy) return; const code=String(F28.form.code||'').trim().toUpperCase(); if(code.length!==6){ toast('Club','Il codice ha 6 caratteri'); return; }
+  F28.busy=true; F28.err=''; try{ const d=await withTimeout(f28Ref(code).get(),15000); if(!d.exists){ F28.err='Nessun club con il codice '+code; }
+    else { const c=d.data(); await withTimeout(f28Ref(code).collection('members').doc(ON.user.uid).set(f28MemDoc()),15000); const s=f28S(); s.club={code,n:c.name,c1:c.c1,c2:c.c2,l:c.logo,own:c.owner===ON.user.uid}; s.clubEver=1; saveSettings(); toast('Sei entrato nel club',c.name); F28.club=null; f28Load(true); } }
+  catch(e){ F28.err=f28Err(e); } F28.busy=false; try{ telRender(); }catch(e){} }
+async function f28Leave(){ const c=f28Club(); if(!c) return; if(f28On()){ try{ await withTimeout(f28Ref(c.code).collection('members').doc(ON.user.uid).delete(),15000); }catch(e){ console.warn(e); } }
+  f28S().club=null; F28.club=F28.mem=F28.posts=null; saveSettings(); toast('Club','Sei uscito da '+c.n); try{ telRender(); }catch(e){} }
+async function f28Load(force){ const c=f28Club(); if(!c||!f28On()||F28.busy) return; if(F28.club&&!force&&Date.now()-F28.club.t<60000) return; F28.busy=true; F28.err='';
+  try{ const [d,m,p]=await Promise.all([withTimeout(f28Ref(c.code).get(),15000),withTimeout(f28Ref(c.code).collection('members').get(),15000),withTimeout(f28Ref(c.code).collection('posts').orderBy('ms','desc').limit(20).get(),15000)]);
+    if(!d.exists){ F28.err='Il club non esiste più'; f28S().club=null; }
+    else { const x=d.data(); Object.assign(c,{n:x.name,c1:x.c1,c2:x.c2,l:x.logo,own:x.owner===ON.user.uid}); F28.club={t:Date.now(),owner:x.owner}; F28.mem=m.docs.map(q=>Object.assign({uid:q.id},q.data())); F28.posts=p.docs.map(q=>Object.assign({id:q.id},q.data()));
+      const wk=f28Wk(), L=F28.mem.filter(x=>x.wk===wk).sort((a,b)=>b.pts-a.pts); const s=f28S(); s.wk.top=L.length>1&&L[0].uid===ON.user.uid&&L[0].pts>0; saveSettings(); } }
+  catch(e){ F28.err=f28Err(e); console.warn('club',e); } F28.busy=false; try{ if(telOpen&&TEL.app==='gram') telRender(); }catch(e){} }
+async function f28LoadLb(){ const c=f28Club(); if(!c||!f28On()||!F28.mem) return; const id=F28.lbSel||(F28.lbSel=f28LbRaces()[0].id); if(F28.lb[id]&&Date.now()-F28.lb[id].t<60000) return;
+  try{ const rows=(await Promise.all(F28.mem.slice(0,30).map(m=>withTimeout(ON.db.collection('lb').doc(id).collection('runs').doc(m.uid).get(),15000).then(s=>s.exists?Object.assign({uid:m.uid},s.data()):null).catch(()=>null)))).filter(Boolean).sort((a,b)=>a.v-b.v);
+    F28.lb[id]={t:Date.now(),rows}; }catch(e){ F28.lb[id]={t:Date.now(),rows:[],err:1}; } try{ if(telOpen&&TEL.app==='gram') telRender(); }catch(e){} }
+function f28LbRaces(){ return RACES.filter(r=>r.flag!=='_r27'&&r.type!=='sprint'&&r.type!=='clandestina'&&!r.battle); }
+async function f28ClubPost(){ const c=f28Club(); if(!c||!f28On()||F28.busy) return; const t=String(F28.form.msg||'').trim().slice(0,140); if(!t&&!F28.form.img){ return; }
+  F28.busy=true; try{ const o={uid:ON.user.uid,name:String(S.player.name||'Giocatore').slice(0,24),car:String(CAR.name).slice(0,40),text:t,ms:Date.now()}; if(F28.form.img) o.img=F28.form.img;
+    await withTimeout(f28Ref(c.code).collection('posts').add(o),15000); F28.form.msg=''; F28.form.img=null; f28Pts(0); F28.busy=false; f28Load(true); }
+  catch(e){ F28.err=f28Err(e); F28.busy=false; } try{ telRender(); }catch(e){} }
+async function f28AttachLast(){ try{ const L=await photoList(); const m=L[0]; if(!m){ toast('Club','Nessuna foto nella galleria'); return; } const im=new Image(); im.src=m.thumb; await im.decode(); const cv=document.createElement('canvas'), k=Math.min(1,240/im.width); cv.width=Math.round(im.width*k); cv.height=Math.round(im.height*k); cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height); F28.form.img=cv.toDataURL('image/jpeg',0.7); if(F28.form.img.length>58000) F28.form.img=cv.toDataURL('image/jpeg',0.45); telRender(); }catch(e){ console.warn(e); } }
+function f28Sync(dt){ const c=f28Club(); if(!c||!f28On()) return; F28.syncT-=dt; if(F28.syncT>0) return; F28.syncT=180; f28Ref(c.code).collection('members').doc(ON.user.uid).set(f28MemDoc()).catch(e=>console.warn('club sync',e)); }
+function f28Logo(c,sz){ return `<span class="f28logo" style="width:${sz}px;height:${sz}px;font-size:${Math.round(sz*0.55)}px;background:linear-gradient(135deg,${c.c1},${c.c2})">${F28LOGO[c.l|0]||'🐉'}</span>`; }
+function f28ClubHTML(){ if(!f28On()) return '<div class="tel-card"><p>Per il club online serve l’account: Opzioni → Online → Entra.</p></div>'; const c=f28Club(), f=F28.form; let h=F28.err?`<p class="gnote" style="color:#e05040">${esc(F28.err)}</p>`:'';
+  if(!c){ h+=`<div class="tel-card"><p><b>Crea un club</b></p><p><input data-f28i="n" maxlength="24" placeholder="Nome del club" value="${esc(f.n||'')}"></p><p>Colori <input type="color" data-f28i="c1" value="${f.c1}"> <input type="color" data-f28i="c2" value="${f.c2}"></p><p>${F28LOGO.map((l,i)=>`<button type="button" class="btn${f.l===i?' pri':''}" data-f28="clogo:${i}">${l}</button>`).join('')}</p><button type="button" class="btn pri" data-f28="cnew"${F28.busy?' disabled':''}>Crea</button></div>`;
+    h+=`<div class="tel-card"><p><b>Entra con un codice</b></p><p><input data-f28i="code" maxlength="6" placeholder="Es. K7QX2M" value="${esc(f.code||'')}" style="text-transform:uppercase"></p><button type="button" class="btn pri" data-f28="cjoin"${F28.busy?' disabled':''}>Entra</button></div>`; return h; }
+  if(!F28.club&&!F28.busy) setTimeout(()=>f28Load(),0);
+  h+=`<div class="tel-card"><div class="f28h">${f28Logo(c,40)}<b style="font-size:16px">${esc(c.n)}</b></div><p>Codice: <b style="letter-spacing:2px">${c.code}</b> · dallo agli amici per farli entrare</p><p class="mut">La livrea del club è in Officina → Estetica → Livrea.</p></div>`;
+  h+='<div class="tgtabs">'+[['membri','Membri'],['class','Classifica'],['bach','Bacheca']].map(([k,n])=>`<button type="button" class="btn${F28.clubTab===k?' pri':''}" data-f28="ctab:${k}">${n}</button>`).join('')+'</div>';
+  if(F28.busy&&!F28.mem) return h+'<p class="mut">Carico…</p>';
+  const T=F28.clubTab, wk=f28Wk();
+  if(T==='membri'){ const L=(F28.mem||[]).slice().sort((a,b)=>(b.wk===wk?b.pts:0)-(a.wk===wk?a.pts:0)); h+=`<div class="tel-card"><p class="mut">Punti della settimana ${wk}: gara vinta 3, gara finita 1, auto della notte 5, post 1.</p>`+L.map((m,i)=>`<p>${i+1}. <b>${esc(m.name)}</b>${m.uid===F28.club.owner?' 👑':''} · ${esc(m.car||'')} · <b>${m.wk===wk?m.pts:0}</b> punti</p>`).join('')+'</div>'; }
+  else if(T==='class'){ const R=f28LbRaces(), id=F28.lbSel||R[0].id, d=F28.lb[id]; h+=`<p><select data-f28s="lb">${R.map(r=>`<option value="${r.id}"${r.id===id?' selected':''}>${esc(r.name)}</option>`).join('')}</select></p>`;
+    if(!d){ setTimeout(f28LoadLb,0); h+='<p class="mut">Carico…</p>'; } else h+='<div class="tel-card">'+(d.rows.length?d.rows.map((r,i)=>`<p>${i+1}. <b>${esc(r.name||'?')}</b> · ${esc(r.car||'')} · <b>${lbFmt(RACES.find(x=>x.id===id),r.v)}</b></p>`).join(''):'<p class="mut">Nessun membro ha ancora un tempo qui.</p>')+'</div>'; }
+  else { h+=`<div class="tel-card"><p><input data-f28i="msg" maxlength="140" placeholder="Scrivi al club…" value="${esc(f.msg||'')}"></p>${f.img?`<img class="f28img" src="${f.img}" alt="">`:''}<p><button type="button" class="btn" data-f28="cimg">📷 Allega l’ultima foto</button> <button type="button" class="btn pri" data-f28="cpost"${F28.busy?' disabled':''}>Pubblica</button></p></div>`;
+    h+=(F28.posts||[]).map(p=>`<div class="tel-card"><p><b>${esc(p.name)}</b> <span class="mut">· ${esc(p.car||'')} · ${new Date(p.ms).toLocaleString('it-IT',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</span></p>${p.img&&/^data:image\/jpeg;base64,/.test(p.img)?`<img class="f28img" src="${p.img}" alt="">`:''}${p.text?`<p>${esc(p.text)}</p>`:''}</div>`).join('')||'<p class="mut">Nessun messaggio.</p>'; }
+  h+=`<p><button type="button" class="btn" data-f28="cref">Aggiorna</button> <button type="button" class="btn" data-f28="cleave">Esci dal club</button></p>`; return h; }
+document.addEventListener('change',e=>{ const t=e.target; if(t.dataset&&t.dataset.f28s==='lb'){ F28.lbSel=t.value; f28LoadLb(); try{ telRender(); }catch(e){} } if(t.dataset&&t.dataset.f28i){ F28.form[t.dataset.f28i]=t.value; } });
+document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-f28="cimg"]'); if(b) f28AttachLast(); });
+
+/* ---------- club livery ---------- */
+const F28TEX={};
+function f28LivTex(c){ const key=[c.n,c.c1,c.c2,c.l].join('|'); if(F28TEX[key]) return F28TEX[key]; const cv=document.createElement('canvas'); cv.width=1024; cv.height=256; const x=cv.getContext('2d');
+  const g=x.createLinearGradient(0,0,1024,0); g.addColorStop(0,'rgba(0,0,0,0)'); g.addColorStop(0.1,c.c1); g.addColorStop(0.6,c.c1); g.addColorStop(0.62,c.c2); g.addColorStop(0.92,c.c2); g.addColorStop(1,'rgba(0,0,0,0)'); x.fillStyle=g; x.fillRect(0,60,1024,136);
+  x.fillStyle=c.c2; x.beginPath(); x.moveTo(560,60); x.lineTo(640,60); x.lineTo(600,196); x.lineTo(520,196); x.fill();
+  x.font='110px serif'; x.textAlign='center'; x.textBaseline='middle'; x.fillText(F28LOGO[c.l|0]||'🐉',800,130);
+  x.font='italic 900 64px sans-serif'; x.fillStyle='#ffffff'; x.strokeStyle='rgba(0,0,0,.6)'; x.lineWidth=6; x.strokeText(String(c.n||'').toUpperCase().slice(0,16),330,132); x.fillText(String(c.n||'').toUpperCase().slice(0,16),330,132);
+  const t=new THREE.CanvasTexture(cv); t.encoding=THREE.sRGBEncoding; F28TEX[key]=t; return t; }
+function f28Liv(c,L,mid,k){ if(!c||!c.c1) return; const mm=new THREE.MeshStandardMaterial({map:f28LivTex(c),transparent:true,roughness:0.45,metalness:0.1});
+  for(const s of [1,-1]){ const d=new THREE.Mesh(new THREE.PlaneGeometry(L*0.8,L*0.2),mm); d.position.set(mid,k.sill+0.4,s*(k.hw+0.04)); d.rotation.y=s>0?0:Math.PI; bodyGroup.add(d); } }
+
 function initAudio(){
   if(AC) { if(AC.state==='suspended') AC.resume(); return; }
   try{ AC=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ return; }
@@ -9194,6 +9342,7 @@ function updateAudio(dt){
     au.sg.gain.setTargetAtTime(d<300?clamp(1-d/300,0,1)*0.09:0,t,0.1); au.sir.frequency.setTargetAtTime(760+380*(0.5+0.5*Math.sin(t*TAU*0.32)),t,0.05); }
   au.master.gain.setTargetAtTime(paused?0:S.volume,t,0.05);
   try{ drvWhine25(dt); }catch(e){}
+  try{ f28Tick(dt); }catch(e){ if(!window.__f28e){ window.__f28e=1; console.warn('f28',e); } }
   try{ f27Tick(dt); }catch(e){ if(!window.__f27e){ window.__f27e=1; console.warn('f27',e); } }
   try{ tgTick(dt); }catch(e){ if(!window.__tge){ window.__tge=1; console.warn('tg',e); } }
   try{ a21Tick(dt); }catch(e){ if(!window.__a21e){ window.__a21e=1; console.warn('a21',e); } }
@@ -10530,9 +10679,9 @@ function telApp(a,o){ if(TEL.app!==a) TEL.back.push(TEL.app); TEL.app=a; o=o||{}
 function telBack(){ if(PHOTO.on){ photoEnd(); TEL.app=TEL.back.pop()||'home'; $('#tel').hidden=false; telRender(); return; } stopGame(); if(!TEL.back.length){ closeTel(); return; } TEL.app=TEL.back.pop(); telRender(); }
 /* ---------- screens ---------- */
 function avatar(who){ const c=PORTRAITS[who==='me'?'makoto':who]; if(c){ try{ return `<img class="av" src="${c._url||(c._url=c.toDataURL('image/jpeg',0.8))}" alt="">`; }catch(e){} } const ch=CHARS[who]; return `<span class="av" style="background:${ch?ch.col:'#555'}">${ch?ch.name[0]:'?'}</span>`; }
-function telRender(){ if(!telOpen) return; $('#telTime').textContent=clock(world.time); const el=$('#telScr'), P=phoneData(); let h=''; if(TEL.app==='annunci'){ el.innerHTML=annunciHTML(); return; } if(TEL.app==='usato'){ el.innerHTML=f23HTML(false); return; } if(TEL.app==='diario'){ el.innerHTML=tgHTML(); return; } if(TEL.app==='mercato'){ el.innerHTML=f20HTML(); const F=f20Init(); if(F.list==null&&!F.busy&&!f20Ok()) setTimeout(f20Load,0); return; }
+function telRender(){ if(!telOpen) return; $('#telTime').textContent=clock(world.time); const el=$('#telScr'), P=phoneData(); let h=''; if(TEL.app==='annunci'){ el.innerHTML=annunciHTML(); return; } if(TEL.app==='usato'){ el.innerHTML=f23HTML(false); return; } if(TEL.app==='diario'){ el.innerHTML=tgHTML(); return; } if(TEL.app==='gram'){ el.innerHTML=f28HTML(); return; } if(TEL.app==='mercato'){ el.innerHTML=f20HTML(); const F=f20Init(); if(F.list==null&&!F.busy&&!f20Ok()) setTimeout(f20Load,0); return; }
   if(TEL.app==='home'){ const un=Object.values(P.unread).reduce((a,b)=>a+b,0);
-    const apps=[['msg','Messaggi','💬','#2fa860',un],['camera','Fotocamera','📷','#3b4c66',0],['gallery','Galleria','🖼️','#c0573d',0],['games','Giochi','🎮','#6a4bd8',0],['map','Mappa','🗺️','#2f7fd0',0],['annunci','Annunci','📋','#d0822f',0],['mercato','Mercato','🚗','#7a4fd0',F20?F20.badge:0],['usato','Usato','🔧','#2f9a8a',f23Badge()],['diario','Diario','📔','#d4b35a',0],['yuki','Yuki','💕','#e04c8a',0]].filter(a=>a[0]!=='yuki'||yukiOn());
+    const apps=[['msg','Messaggi','💬','#2fa860',un],['camera','Fotocamera','📷','#3b4c66',0],['gallery','Galleria','🖼️','#c0573d',0],['games','Giochi','🎮','#6a4bd8',0],['map','Mappa','🗺️','#2f7fd0',0],['annunci','Annunci','📋','#d0822f',0],['mercato','Mercato','🚗','#7a4fd0',F20?F20.badge:0],['usato','Usato','🔧','#2f9a8a',f23Badge()],['diario','Diario','📔','#d4b35a',0],['gram','Gram','📸','#c13584',0],['yuki','Yuki','💕','#e04c8a',0]].filter(a=>a[0]!=='yuki'||yukiOn());
     h=`<div class="tel-wall"><div class="tel-big">${clock(world.time)}</div><div class="tel-date">${WDAY[wday(S.day||0)]} · giorno ${(S.day||0)+1} · ${f17DateTxt()} · ${world.rain>0.3?'Pioggia':world.snow>0.3?'Neve':'Sereno'}</div></div><div class="tel-apps">`+apps.map(([k,n,ic,c,b])=>`<button type="button" class="tel-app" data-tapp="${k}"><span class="ic" style="background:${c}">${ic}${b?`<i>${b}</i>`:''}</span><span>${n}</span></button>`).join('')+'</div>';
     if(story().on&&story().msg){ const m=curMission(); if(m) h+=`<button type="button" class="tel-note" data-tact="story">✉ Nuovo messaggio da ${esc(CHARS[m.from].name.split(' ')[0])} · leggi</button>`; } }
   else if(TEL.app==='msg'){ h='<div class="tel-h">Messaggi</div><div class="tel-list">'+CONTACTS.filter(w=>w!=='yuki'||yukiOn()).map(w=>{ const L=chat(w), last=L[L.length-1], u=P.unread[w]||0;
@@ -10547,7 +10696,7 @@ function telRender(){ if(!telOpen) return; $('#telTime').textContent=clock(world
   else if(TEL.app==='yuki0'){ const Y=yk(), lv=relLevel(Y.rel), sch=yukiSchedule();
     h=`<div class="tel-h">${avatar('yuki')} Yuki</div><div class="tel-card"><div class="relbar"><i style="width:${Y.rel}%"></i></div><p><b>${RELLV[lv][1]}</b> · rapporto ${Math.round(Y.rel)}/100</p><p>${Y.date?'È con te: '+DATES[Y.date.dest].name+'.':sch==='work'?'Al lavoro fino alle 17:30.':sch==='sleep'?'Dorme. Torna a casa dalle 7.':'A casa, davanti alla Residenza Hoshi (C sulla mappa).'}</p><p>Uscite insieme: ${Y.dates} · premi delle gare +${Math.round((yukiMult()-1)*100)}%</p><p class="mut">Per uscire con lei vai a casa e parlale, oppure scrivile «usciamo».</p></div><div class="tel-rep"><button type="button" class="btn pri" data-tthread="yuki">Scrivile</button>${!Y.date&&sch==='home'?'<button type="button" class="btn" data-tact="gohome">Portami da lei</button>':''}</div>`; }
   else if(TEL.app==='gallery'){ h='<div class="tel-h">Galleria</div><div class="tel-grid" id="telGrid"><p class="mut">Caricamento…</p></div>'; el.innerHTML=h; photoList().then(list=>{ const g=$('#telGrid'); if(!g) return; g.innerHTML=list.length?list.map(m=>`<button type="button" data-tphoto="${m.id}"><img src="${m.thumb}" alt="Foto ${esc(m.place)}">${m.yuki?'<i>💕</i>':''}</button>`).join(''):'<p class="mut">Nessuna foto. Apri la Fotocamera e scatta!</p>'; }); return; }
-  else if(TEL.app==='photo'){ const m=TEL.photo; h=`<div class="tel-h">${esc(m.place)}</div><div class="tel-view"><img id="telImg" src="${m.thumb}" alt="Foto"><p class="mut">Giorno ${m.day+1} · ${m.h}${m.yuki?' · con Yuki':''}</p></div><div class="tel-rep"><button type="button" class="btn pri" data-tact="dl">Scarica</button>${yukiOn()?'<button type="button" class="btn" data-tact="sendphoto">Invia a Yuki</button>':''}<button type="button" class="btn" data-tact="delphoto">Elimina</button></div>`;
+  else if(TEL.app==='photo'){ const m=TEL.photo; h=`<div class="tel-h">${esc(m.place)}</div><div class="tel-view"><img id="telImg" src="${m.thumb}" alt="Foto"><p class="mut">Giorno ${m.day+1} · ${m.h}${m.yuki?' · con Yuki':''}</p></div><div class="tel-rep"><button type="button" class="btn pri" data-tact="dl">Scarica</button><button type="button" class="btn pri" data-tact="gram">Pubblica su Gram</button>${yukiOn()?'<button type="button" class="btn" data-tact="sendphoto">Invia a Yuki</button>':''}<button type="button" class="btn" data-tact="delphoto">Elimina</button></div>`;
     el.innerHTML=h; photoBlob(m.id).then(b=>{ if(!b) return; const u=URL.createObjectURL(b); const im=$('#telImg'); if(im) im.src=u; }); return; }
   else if(TEL.app==='games'){ const B=P.best;
     h='<div class="tel-h">Giochi</div><div class="tel-list">'+[['rush','Hoshigaoka Rush','Schiva il traffico: tocca a sinistra o a destra',B.rush?'record '+B.rush+' m':'Yuki: '+yk().rushRec+' m'],['memory','Memory Auto','Trova le coppie di auto',B.memory?'record '+B.memory+' mosse':''],['lights','Semaforo','Parti al verde: misura i tuoi riflessi',B.lights?'record '+B.lights+' ms':'']].map(([k,n,d,b])=>`<button type="button" class="tel-row" data-tgame="${k}"><span class="av" style="background:#6a4bd8">${k==='rush'?'🏎️':k==='memory'?'🃏':'🚦'}</span><span class="tx"><b>${n}</b><span>${d}</span></span><span class="tm">${b}</span></button>`).join('')+'</div>'; }
@@ -10562,6 +10711,7 @@ function telClick(e){ const b=e.target.closest('button,a'); if(!b) return; const
   if(d.tgame){ startGame(d.tgame); return; }
   if(d.tact==='story'){ closeTel(); readPhone(); return; }
   if(d.tact==='gohome'){ setWaypoint(HOMEZ.x,HOMEZ.y); closeTel(); toast('Navigatore','Segui la scia fino a casa'); return; }
+  if(d.tact==='gram'){ f28PublishPhoto(TEL.photo); TEL.app='gram'; F28.tab='mie'; telRender(); return; }
   if(d.tact==='sendphoto'){ const m=TEL.photo; TEL.back=['home','msg']; TEL.app='chat'; TEL.thread='yuki'; sendToYuki('',{img:m.thumb,photo:m}); return; }
   if(d.tact==='dl'){ const m=TEL.photo; photoBlob(m.id).then(async b=>{ if(!b) return; const name='tsurugi-'+m.key+'-'+m.id+'.jpg'; const D=await dlCap();
       if(D){ D.save({filename:name,data:b}).then(()=>toast('Foto scaricata',name)).catch(e=>{ if(e&&e.code!=='declined') toast('Download non riuscito','Riprova tra poco'); }); return; }
@@ -11558,7 +11708,7 @@ function mpSlot(uid){ const o=mpOrder(); const i=o.indexOf(uid); return i<0?0:i;
 function mpCheat(){ return Object.values(S.cheats||{}).some(Boolean); }
 function mpMe(){ const P=S.player||{}; const t=tuneOf(CAR.id);
   return {name:String(P.name||'Giocatore').slice(0,20),car:CAR.id,cars:(S.ownedCars||[]).slice(0,30),paint:S.paint[CAR.id]||0,cos:t.cos||{},dents:(car.dents||[]).slice(-30).map(d=>d.map(v=>Math.round(v*100)/100)),
-    look:{build:P.build,skin:P.skin,hair:P.hair,hairCol:P.hairCol,top:P.top,topCol:P.topCol,pants:P.pants,shoes:P.shoes,hat:P.hat},cheat:mpCheat(),title:(()=>{ try{ return tgTitle(); }catch(e){ return ''; } })()}; }
+    look:{build:P.build,skin:P.skin,hair:P.hair,hairCol:P.hairCol,top:P.top,topCol:P.topCol,pants:P.pants,shoes:P.shoes,hat:P.hat},cheat:mpCheat(),title:(()=>{ let t=''; try{ t=tgTitle(); }catch(e){} try{ const c=f28Club(); if(c) t=(t?t+' · ':'')+'['+c.n+']'; }catch(e){} return t; })()}; }
 function mpCode(){ const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s=''; for(let i=0;i<5;i++) s+=A[Math.floor(Math.random()*A.length)]; return s; }
 
 async function mpCreate(){ if(!ON.user){ toast('Serve l’account','Entra in Opzioni → Online'); return; } if(MP.code) await mpLeave();
