@@ -8013,7 +8013,7 @@ fuku(B,d){ B.room(12,9,3.2,{floor:'#e8e8e8',wall:'#ffffff'}); B.lights(2);
   B.sign(0,8.94,2.6,4,0.8,'n','洋服','Fuku · abbigliamento','#ffffff','#1f5f9a',0.5);
   for(const y of [3,5.5]) for(const x of [-3.5,0,3.5]){ B.box(x-1.2,x+1.2,y-0.04,y+0.04,1.5,1.55,'#888',false); if(B.full) for(let i=0;i<6;i++) B.box(x-1.1+i*0.4,x-0.85+i*0.4,y-0.25,y+0.25,0.7,1.5,['#c33','#36c','#3a3','#eee','#222','#fb2'][(i+x|0)&7%6]||'#999',false); B.cols.push({x0:x-1.2,x1:x+1.2,y0:y-0.3,y1:y+0.3}); }
   B.box(4.6,5.95,7.4,8.9,0,2.3,'#cfcfcf'); B.panel(5.94,6.5,1.2,1,1.9,'w',B.mat('#d8e8f0',{metalness:0.9,roughness:0.05}));
-  B.prop(5,7.6,1.5,'Camerino: cambia vestiti',()=>in22Wardrobe()); B.prop(-4.5,1.5,1.2,'Cassa',()=>toast('Fuku','Qui provi e cambi i vestiti quando vuoi')); },
+  B.prop(5,7.6,1.5,'Camerino: cambia vestiti',()=>in22Wardrobe()); B.prop(-4.5,1.5,1.2,'Cassa: regali per Yuki',()=>openShop('in22:fuku')); },
 arcade(B,d){ B.room(16,12,3.4,{floor:'#1a1530',wall:'#2a2040',ceil:'#141020'}); B.lights(3);
   B.sign(0,11.94,2.8,7,1,'n','ゲームセンター','Sala giochi Neon','#ffffff','#7a2ad0',0.9);
   const cab=(x,y,t,col,face)=>{ B.box(x-0.5,x+0.5,y-0.4,y+0.4,0,1.9,col); const cv=document.createElement('canvas'); cv.width=128; cv.height=96; const tx=new THREE.CanvasTexture(cv);
@@ -8050,12 +8050,12 @@ function in22Enter(d){ if(IN22.on) return; if(police&&police.wanted>0){ toast('C
   IN22.scene=sc; IN22.g=B.g; IN22.cols=B.cols; IN22.props=B.props; IN22.wins=B.wins; IN22.anim=B.anim; IN22.W=B.W; IN22.D=B.D; IN22.H=B.H; IN22.doorX=B.dx; IN22.doorW=B.dw; IN22.b=d; IN22.karaPaid=false; IN22.seat=null;
   IN22.ret={x:player.x,y:player.y,h:player.h}; IN22.on=true; IN22.camOk=false;
   player.x=IN22.OX+B.dx; player.y=IN22.OY+Math.min(2.2,B.D*0.3); player.h=Math.PI/2; player.v=0;
-  document.body.classList.add('in22'); in22Chime(d.kind); in22Wins(); }
+  document.body.classList.add('in22'); in22Chime(d.kind); in22Wins(); try{ f26Enter(d); }catch(e){ console.warn('f26 in',e); } }
 function in22Exit(){ if(!IN22.on) return; if(IN22.mg) mg22Close(); const r=IN22.ret; IN22.on=false; IN22.seat=null;
   player.x=r.x; player.y=r.y; player.h=r.h+Math.PI; player.v=0; footCam.init=false; footCam.ok=false;
   if(pMesh&&pMesh.parent!==scene){ scene.add(pMesh); pMesh.visible=true; }
   try{ const I=ch3('makoto'); if(I&&I.root){ I.root.visible=true; } }catch(e){}
-  if(IN22.scene){ try{ disposeTree(IN22.g); }catch(e){} } IN22.scene=null; IN22.g=null; document.body.classList.remove('in22'); in22Chime('out'); }
+  if(IN22.scene){ try{ disposeTree(IN22.g); }catch(e){} } IN22.scene=null; IN22.g=null; document.body.classList.remove('in22'); in22Chime('out'); try{ f26Exit(); }catch(e){} }
 function in22Chime(kind){ try{ if(!AC) return; const t=AC.currentTime, dst=(typeof A21!=='undefined'&&A21.fxB)||AC.destination;
   const tone=(f,t0,d,v)=>{ const o=AC.createOscillator(), g=AC.createGain(); o.type='sine'; o.frequency.value=f; g.gain.setValueAtTime(0,t0); g.gain.linearRampToValueAtTime(v,t0+0.01); g.gain.exponentialRampToValueAtTime(0.0005,t0+d); o.connect(g); g.connect(dst); o.start(t0); o.stop(t0+d+0.05); };
   if(kind==='konbini'||kind==='gasshop'){ [659,523,587,784,784,587,659,523].forEach((f,i)=>tone(f,t+i*0.16,0.5,0.06)); return; }
@@ -8114,10 +8114,10 @@ function in22Tick(dt){ if(!IN22.on) return; IN22.t+=dt; if(Math.floor(IN22.t*2)!
 /* ---------- shop menus for ramen / izakaya ---------- */
 const MENU22={ramen:[['shoyu','Ramen shōyu',900,'Brodo di soia, caldo e saporito'],['tonkotsu','Ramen tonkotsu',1100,'Brodo denso di maiale'],['miso','Ramen al miso',1000,'Il preferito d’inverno'],['gyoza','Gyōza (6 pezzi)',450,'Croccanti sotto, morbidi sopra'],['ramune','Ramune',200,'La bibita con la biglia']],
   izakaya:[['yakitori','Yakitori (5 spiedini)',600,'Pollo alla griglia con salsa tare'],['karaage','Karaage',700,'Pollo fritto, con limone'],['edamame','Edamame',350,'Fagioli di soia salati'],['takoyaki','Takoyaki',550,'Polpette di polpo'],['oolong','Tè oolong freddo',300,'Niente alcol: devi guidare']]};
-function in22Shop(t,el){ const k=shopOpen.slice(5), L=MENU22[k]||[]; const fr=freeMoney(); t.textContent=k==='ramen'?'Ramen Hoshi · らーめん':'Izakaya Tanuki · 居酒屋';
+function in22Shop(t,el){ const k=shopOpen.slice(5), L=MENU22[k]||[]; const fr=freeMoney(); t.textContent=({ramen:'Ramen Hoshi · らーめん',izakaya:'Izakaya Tanuki · 居酒屋',omiyage:'Omiyage · お土産',fuku:'Fuku · regali per Yuki'})[k]||k;
   el.innerHTML=`<p class="gnote">Saldo ${fr?'∞':yenf(S.money)}</p><div class="jobs">`+L.map(([id,n,p,dsc])=>`<div class="jobcard"><div><div class="t">${n}</div><div class="d">${dsc}</div></div><button class="btn" type="button" data-i22buy="${k}:${id}">${fr?'gratis':yenf(p)}</button></div>`).join('')+'</div>'; }
 document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-i22buy]'); if(!b) return; const [k,id]=b.dataset.i22buy.split(':'); const it=(MENU22[k]||[]).find(i=>i[0]===id); if(!it) return;
-  if(spend(it[2])){ S.stats=S.stats||{}; S.stats.snacks=(S.stats.snacks||0)+1; saveSettings(); toast(it[1],'Itadakimasu!'); renderShop(); } });
+  if(spend(it[2])){ if(it[4]){ S.inv=S.inv||{}; S.inv[it[0]]=(S.inv[it[0]]||0)+1; saveSettings(); toast(it[1].replace(/\s*\(.*\)$/,''),'Nella borsa: daglielo quando vedi Yuki'); renderShop(); return; } S.stats=S.stats||{}; S.stats.snacks=(S.stats.snacks||0)+1; saveSettings(); toast(it[1],'Itadakimasu!'); try{ f26Buy(k,it); }catch(e){} renderShop(); } });
 /* ============================ MINIGIOCHI ============================ */
 const MG22={keys:{},best:null};
 function mg22Best(){ S.mg22=S.mg22||{drive:0,rhythm:0,claw:0,kara:{}}; return S.mg22; }
@@ -8199,7 +8199,7 @@ function mgClaw(M,dt){ const s=M.st, x=M.x, W=960, H=600; const t=AC.currentTime
   else if(s.ph==='up'){ s.cy-=180*dt; if(s.grab){ s.grab.x=s.cx; s.grab.y=s.cy+58; } if(s.grab&&s.slip<1&&s.cy<500-420*s.slip){ s.ph='drop'; s.fall=s.grab; s.grab=null; mgTone(220,t,0.2,'triangle',0.05); } if(s.cy<=80){ s.cy=80; s.ph='home'; } }
   else if(s.ph==='drop'){ s.cy-=180*dt; s.fall.y+=300*dt; if(s.fall.y>480){ s.fall.y=480; s.ph='up'; } }
   else if(s.ph==='home'){ s.cx-=260*dt; if(s.grab){ s.grab.x=s.cx; s.grab.y=s.cy+58; } if(s.cx<=120){ s.cx=120; s.ph='end'; M.done=true;
-      if(s.grab){ S.plush=S.plush||[]; S.plush.push(s.grab.k); mg22Best().claw++; s.items.splice(s.items.indexOf(s.grab),1); mg22Msg(`Hai vinto: <b>${s.grab.n}</b>!<br><small>Lo trovi sulla mensola di casa · A per riprovare (¥ 200)</small>`); [784,988,1175].forEach((f,i)=>mgTone(f,t+i*0.12,0.25,'square',0.05)); s.grab=null; }
+      if(s.grab){ S.plush=S.plush||[]; S.plush.push(s.grab.k); mg22Best().claw++; try{ f26Claw(s.grab); }catch(e){} s.items.splice(s.items.indexOf(s.grab),1); mg22Msg(`Hai vinto: <b>${s.grab.n}</b>!<br><small>Lo trovi sulla mensola di casa · A per riprovare (¥ 200)</small>`); [784,988,1175].forEach((f,i)=>mgTone(f,t+i*0.12,0.25,'square',0.05)); s.grab=null; }
       else mg22Msg('Niente questa volta…<br><small>A per riprovare (¥ 200) · Esc per uscire</small>'); } }
   else if(s.ph==='end'&&mgHit('A')){ mg22Close(); mg22Start('claw'); return; }
   // draw
@@ -8251,7 +8251,7 @@ function mgKara(M,dt){ const s=M.st, x=M.x, W=960, H=600;
       if(c&&c.row===r){ c.hit=true; s.hits++; s.judge=Math.abs(c.t-now)<0.08?'Perfetto!':'Bene'; s.jt=0.4; const o=AC.createOscillator(), f=AC.createBiquadFilter(), g=AC.createGain(); o.type='sawtooth'; o.frequency.value=midi(c.p); f.type='bandpass'; f.frequency.value=800; f.Q.value=3; g.gain.setValueAtTime(0,AC.currentTime); g.gain.linearRampToValueAtTime(0.09,AC.currentTime+0.02); g.gain.exponentialRampToValueAtTime(0.0005,AC.currentTime+0.5); o.connect(f); f.connect(g); g.connect(mg22Out()); o.start(); o.stop(AC.currentTime+0.55); }
       else if(c){ c.miss=true; s.judge='Stonato'; s.jt=0.4; } }
     for(const q of s.syl) if(!q.hit&&!q.miss&&now-q.t>0.18) q.miss=true;
-    if(now>s.len){ s.ph='end'; M.done=true; const pc=Math.round(100*s.hits/s.syl.length), B=mg22Best(); B.kara=B.kara||{}; const old=B.kara[s.song.id]||0; let prize='';
+    if(now>s.len){ s.ph='end'; M.done=true; const pc=Math.round(100*s.hits/s.syl.length), B=mg22Best(); try{ f26Kara(pc); }catch(e){} B.kara=B.kara||{}; const old=B.kara[s.song.id]||0; let prize='';
       if(pc>old){ B.kara[s.song.id]=pc; } if(pc>=85&&old<85&&!freeMoney()){ S.money+=3000; prize=' · premio ¥ 3.000'; }
       mg22Msg(`${s.song.t}: <b>${pc}%</b>${pc>=90?' · una star!':pc>=70?' · bravo!':''}${prize}<br><small>A per un’altra canzone · Esc per uscire</small>`); } }
   else if(s.ph==='end'){ if(mgHit('A')){ $('#mgMsg').hidden=true; Object.assign(s,{ph:'pick'}); M.done=false; } }
@@ -8457,7 +8457,7 @@ MENU22.omiyage=[['manju','Onsen manjū (8 pezzi)',900,'Dolcetti al vapore delle 
 function f24Steam(B,x,y,n){ if(!B.full&&n>4) n=4; for(let i=0;i<n;i++){ const s=new THREE.Sprite(f24SteamMat().clone()); s.scale.set(1.2,1.2,1); s.position.set(x+(Math.random()-0.5)*6,0.6,-(y+(Math.random()-0.5)*2)); s.userData.ph=Math.random(); B.g.add(s); B.anim.push({steam:s,cv:null}); } }
 let F24SM=null; function f24SteamMat(){ if(F24SM) return F24SM; const cv=document.createElement('canvas'); cv.width=cv.height=64; const x=cv.getContext('2d'); const g=x.createRadialGradient(32,32,2,32,32,30); g.addColorStop(0,'rgba(255,255,255,.55)'); g.addColorStop(1,'rgba(255,255,255,0)'); x.fillStyle=g; x.fillRect(0,0,64,64);
   F24SM=new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),transparent:true,depthWrite:false,opacity:0.7}); return F24SM; }
-function f24Bath(out){ if(!spend(out?900:600)) return; const f=$('#fade'); f.classList.add('on'); setTimeout(()=>{ const old=world.time; world.time=(world.time+1)%24; if(world.time<old) newDay(); f.classList.remove('on');
+function f24Bath(out){ if(!spend(out?900:600)) return; try{ f26Act('bath'); }catch(e){} const f=$('#fade'); f.classList.add('on'); setTimeout(()=>{ const old=world.time; world.time=(world.time+1)%24; if(world.time<old) newDay(); f.classList.remove('on');
   f24S().baths=(f24S().baths||0)+1; toast(out?'Rotenburo':'Vasca interna',out?'Un’ora nell’acqua calda guardando le montagne. Che relax!':'Un’ora a mollo: ti senti come nuovo'); saveSettings(); },900); }
 function f24Sauna(){ if(!spend(500)) return; const f=$('#fade'); f.classList.add('on'); setTimeout(()=>{ const old=world.time; world.time=(world.time+0.5)%24; if(world.time<old) newDay(); f.classList.remove('on'); f24S().sauna=(f24S().sauna||0)+1; toast('Sauna','Mezz’ora a 85 °C, poi un tuffo nella vasca fredda: rinato!'); saveSettings(); },900); }
 function f24Sleep(){ if(!spend(12000)) return; f24S().ryokan=(f24S().ryokan||0)+1; const f=$('#fade'); f.classList.add('on'); setTimeout(()=>{ const crosses=world.time>=7; world.time=7; if(crosses) newDay(); saveCarState(); saveSettings(); f.classList.remove('on'); toast('Buongiorno dal Kirinoya','Colazione giapponese in camera · partita salvata'); },900); }
@@ -8633,7 +8633,7 @@ const tgVis=()=>Object.keys(tgS().vis).length;
 const TG_LIV={10:'Re del Kiri',11:'Notte del Wangan',12:'Onsen ♨',13:'Sakura',14:'Drift King',15:'Campione',16:'Akatsuki',17:'Yumoto'};
 const TG_STK={1:'Tsurugi',2:'Wakaba 初心者',3:'Kaze 風',4:'♨ Sauna',5:'Tanuki',6:'Mikado Motors',7:'Usato Hoshi',8:'Matsuri 祭',9:'Dragone 龍',10:'Fulmine'};
 const TG_TOP={tuta:'Tuta da gara',yukata:'Yukata',club:'Giubbotto del club'}, TG_HAT={casco:'Casco',fascia:'Fascia hachimaki',visiera:'Visiera da pilota'};
-const TG_HOME={coppa:'Coppa d’oro',poster:'Poster del Kiri',modello:'Modellino della tua prima auto',neko:'Maneki-neko',kokeshi:'Bambola kokeshi',bandiera:'Bandierina di Yumoto',targa:'Targa del diario',peluche:'Peluche gigante'};
+const TG_HOME={coppa:'Coppa d’oro',poster:'Poster del Kiri',modello:'Modellino della tua prima auto',neko:'Maneki-neko',kokeshi:'Bambola kokeshi',bandiera:'Bandierina di Yumoto',targa:'Targa del diario',peluche:'Peluche gigante',foto:'Foto con Yuki incorniciata'};
 const TG_GR=['Gare','Guida','Lavori','Auto','Vita','Mondo'];
 const TG=[
  // Gare
@@ -8681,7 +8681,7 @@ const TG=[
  {id:'sauna',g:4,n:'Ottantacinque gradi',d:'Entra in sauna',goal:1,v:()=>(S.f24&&S.f24.sauna)||0,p:10,r:{stk:4}},
  {id:'ryokan',g:4,n:'Notte al ryokan',d:'Dormi al Ryokan Kirinoya',goal:1,v:()=>(S.f24&&S.f24.ryokan)||0,p:15,r:{top:'yukata'}},
  {id:'kara',g:4,n:'Voce d’oro',d:'Fai almeno il 90% al karaoke',goal:90,v:()=>Math.max(0,...Object.values((S.mg22&&S.mg22.kara)||{}).concat([0])),p:20,r:{hat:'fascia',title:'Maestro del karaoke'}},
- {id:'plush5',g:4,n:'Mano fortunata',d:'Vinci 5 peluche alla gru',goal:5,v:()=>(S.plush||[]).length,p:20,r:{stk:5,home:'peluche'}},
+ {id:'plush5',g:4,n:'Mano fortunata',d:'Vinci 5 peluche alla gru',goal:5,v:()=>(S.plush||[]).length+((S.yuki&&S.yuki.f26&&S.yuki.f26.plushG)||0),p:20,r:{stk:5,home:'peluche'}},
  {id:'arcade',g:4,n:'Pilota da sala giochi',d:'Fai 3 km al cabinato di guida',goal:3,v:()=>(S.mg22&&S.mg22.drive)||0,p:15,r:{}},
  {id:'days30',g:4,n:'Un mese a Tsurugi',d:'Gioca 30 giorni',goal:30,v:()=>S.day||0,p:25,r:{home:'kokeshi'}},
  {id:'yuki',g:4,n:'Appuntamento',d:'Esci con Yuki 5 volte',goal:5,v:()=>{ try{ return yk().dates||0; }catch(e){ return 0; } },p:20,r:{}},
@@ -8782,7 +8782,207 @@ function tgHome(B,x,y){ const has=k=>tgHas('home',k); let i=0; const slot=()=>{ 
   if(has('bandiera')){ const [px,py]=slot(); B.cyl(px,py,0.01,0.75,1.1,'#888'); B.box(px,px+0.25,py-0.01,py+0.01,0.95,1.1,'#2a5a8a',false); }
   if(has('peluche')){ B.ball(x-0.8,y+0.3,0.35,0.35,'#8a6a4a'); B.ball(x-0.8,y+0.3,0.85,0.22,'#8a6a4a'); }
   if(has('poster')){ B.sign(B.W/2-0.06,B.D*0.42,1.7,1.1,0.75,'w','霧','Passo Kiri','#ffffff','#2a3a2a',0.2); }
+  if(has('foto')){ const [px,py]=slot(); B.box(px-0.16,px+0.16,py-0.03,py+0.03,0.75,1.02,'#6a4a2a',false); B.box(px-0.12,px+0.12,py-0.05,py-0.03,0.79,0.98,'#f2c6d2',false); }
   if(has('targa')){ B.sign(B.W/2-0.06,B.D*0.42-1.2,1.9,0.9,0.3,'w','Diario di Tsurugi','Livello '+tgLevel().lv,'#2a2a2a','#d4b35a',0.2); } }
+
+/* ============================ FASE 26: più vita con Yuki ============================ */
+// tastes, birthdays and anniversaries, planned dates, real gifts, memories
+const F26={init:false,in:false,YI:{x:0,y:0,h:0,v:0,ph:0},sel:{dest:'kiri',off:0,h:20},kind:null};
+const F26G={fiori:{n:'Mazzo di fiori',c:'fiori',v:7},torta:{n:'Torta al matcha',c:'dolci',v:4},wagashi:{n:'Scatola di wagashi',c:'dolci',v:5},
+  omamori:{n:'Omamori delle terme',c:'souvenir',v:5},kokeshiY:{n:'Kokeshi dipinta',c:'souvenir',v:6},sciarpa:{n:'Sciarpa di seta',c:'vestiti',v:8},borsa:{n:'Borsa in pelle',c:'vestiti',v:11},
+  orecchini:{n:'Orecchini di perla',c:'gioielli',v:10},collana:{n:'Collana d’argento',c:'gioielli',v:14},peluche:{n:'Peluche della gru',c:'peluche',v:6}};
+const F26C={fiori:'i fiori',dolci:'i dolci',souvenir:'i ricordi di viaggio',vestiti:'i vestiti',gioielli:'i gioielli',peluche:'i peluche'};
+const F26COL=['rosso','bianco','nero','blu','argento','verde','giallo','rosa'];
+const F26TK=[['place','Posto preferito'],['avoid','Posto che non le piace'],['food','Piatto preferito'],['gift','Regali che ama'],['nogift','Regali che non sopporta'],['color','Colore d’auto'],['drive','Come vuole che guidi'],['radio','Stazione radio']];
+KONBINI_ITEMS.push(['wagashi','Scatola di wagashi (regalo per Yuki)',1200,'Dolci giapponesi da regalare a Yuki',1]);
+MENU22.omiyage.push(['omamori','Omamori delle terme (regalo per Yuki)',1500,'Portafortuna ricamato · va nella borsa','souvenir'],['kokeshiY','Kokeshi dipinta per Yuki (regalo)',2500,'Con il suo nome sul retro · va nella borsa','souvenir']);
+MENU22.fuku=[['sciarpa','Sciarpa di seta (regalo per Yuki)',6000,'Fantasia a fiori di ciliegio','vestiti'],['borsa','Borsa in pelle (regalo per Yuki)',15000,'Piccola, color cammello','vestiti'],['orecchini','Orecchini di perla (regalo per Yuki)',12000,'Perle d’acqua dolce','gioielli'],['collana','Collana d’argento (regalo per Yuki)',28000,'Con un ciondolo a forma di stella','gioielli']];
+TG.push(
+ {id:'ykdate10',g:4,n:'Dieci appuntamenti',d:'Esci con Yuki 10 volte',goal:10,v:()=>{ try{ return yk().dates||0; }catch(e){ return 0; } },p:20,r:{}},
+ {id:'ykplaces',g:4,n:'Ovunque con te',d:'Porta Yuki in 10 posti diversi',goal:10,v:()=>Object.keys(f26().places).length,p:25,r:{title:'Inseparabili'}},
+ {id:'ykbday',g:4,n:'Tanti auguri',d:'Festeggia il compleanno di Yuki',goal:1,v:()=>f26().bdayDone,p:20,r:{title:'Fidanzato perfetto'}},
+ {id:'ykanniv',g:4,n:'Un anno insieme',d:'Festeggia il vostro anniversario',goal:1,v:()=>f26().annivDone,p:25,r:{home:'foto'}},
+ {id:'ykgift',g:4,n:'Il regalo perfetto',d:'Regala a Yuki qualcosa che ama in un giorno speciale',goal:1,v:()=>f26().perfect,p:20,r:{title:'Cuore d’oro'}},
+ {id:'yktaste',g:4,n:'Ti conosco',d:'Scopri tutti gli 8 gusti di Yuki',goal:8,v:()=>Object.keys(f26().known).length,p:20,r:{}},
+ {id:'ykduet',g:4,n:'Duetto',d:'Fai almeno l’80% al karaoke insieme a Yuki',goal:80,v:()=>f26().duet,p:15,r:{}},
+ {id:'ykpunct',g:4,n:'Puntuale',d:'Passa a prendere Yuki in orario a 5 appuntamenti fissati',goal:5,v:()=>f26().punct,p:15,r:{}});
+
+function f26(){ const Y=yk(); if(!Y.f26){ Y.f26={seed:(Math.random()*1e9)|0,known:{},places:{},mem:[],gifts:[],cel:null,appt:null,prop:null,plushG:0,perfect:0,duet:0,punct:0,bdayDone:0,annivDone:0}; }
+  const F=Y.f26; if(!F.T) F.T=f26Tastes(F.seed); if(Y.radioFav==null) Y.radioFav=Math.floor(a21Rng(F.seed^77)()*RST.length); return F; }
+function f26Tastes(seed){ const r=a21Rng(seed), pick=a=>a[Math.floor(r()*a.length)%a.length];
+  const place=pick(['kiri','porto','campagna','onsen','belvedere','tempio','karaoke','hanami']); const avoid=pick(['suzaku','pista','konbini','arcade'].filter(k=>k!==place));
+  const foods=[].concat((MENU22.ramen||[]).map(i=>'ramen:'+i[0]),(MENU22.izakaya||[]).map(i=>'izakaya:'+i[0])); const food=pick(foods);
+  const cats=Object.keys(F26C); const gift=pick(cats.filter(c=>c!=='dolci')); const nogift=pick(cats.filter(c=>c!==gift&&c!=='gioielli'));
+  return {place,avoid,food,gift,nogift,color:pick(F26COL),drive:r()<0.68?'tranquilla':'sportiva'}; }
+function f26Mem(t,ic){ const F=f26(); F.mem.push({d:S.day||0,t,ic:ic||'💕'}); while(F.mem.length>40) F.mem.shift(); }
+function f26Food(id){ const [k,i]=(id||':').split(':'); const it=(MENU22[k]||[]).find(x=>x[0]===i); return it?it[1].replace(/\s*\(.*\)$/,''):i; }
+function f26Val(k){ const F=f26(), T=F.T, D=typeof DATES!=='undefined'?DATES:{};
+  return ({place:D[T.place]?D[T.place].name:T.place,avoid:D[T.avoid]?D[T.avoid].name:T.avoid,food:f26Food(T.food)+' ('+(T.food.startsWith('ramen')?'Ramen Hoshi':'Izakaya Tanuki')+')',gift:F26C[T.gift],nogift:F26C[T.nogift],color:'un’auto '+T.color,drive:T.drive==='tranquilla'?'tranquillo, senza strattoni':'sportivo, le piace un po’ di velocità',radio:RST[yk().radioFav]?RST[yk().radioFav].name:'—'})[k]; }
+function f26Line(k){ const v=f26Val(k), T=f26().T;
+  return ({place:'Sai qual è il posto che amo di più? '+v+'. Portami lì, prima o poi.',avoid:'Ti dico la verità: '+v+' non mi fa impazzire. Se possiamo, andiamo altrove.',food:'A cena prendo sempre '+v+'. È il mio piatto preferito.',
+    gift:'Vuoi sapere un segreto? Adoro '+v+'. Non dirlo a nessuno.',nogift:'Ti prego, non regalarmi mai '+v+'. Mai.',color:'Una macchina '+T.color+'… quella sì che mi fa girare la testa.',
+    drive:T.drive==='tranquilla'?'Mi piace quando guidi tranquillo. Mi sento al sicuro.':'Ammettilo: quando ti dico «vai più forte» ti diverti. Anche a me un po’ piace.',radio:'In macchina metti '+v+'. È la mia stazione.'})[k]; }
+function f26Reveal(k,quiet){ const F=f26(); if(F.known[k]) return false; F.known[k]=1; if(!quiet) setTimeout(()=>toast('Hai scoperto un gusto di Yuki',F26TK.find(t=>t[0]===k)[1]+': '+f26Val(k)),600); saveSettings(); return true; }
+function f26TalkReveal(){ const F=f26(); if(Math.random()>0.6) return null; const L=F26TK.map(t=>t[0]).filter(k=>!F.known[k]); if(!L.length) return null; const k=L[Math.floor(Math.random()*L.length)]; f26Reveal(k); return [['yuki',f26Line(k)]]; }
+
+/* ---------- calendar ---------- */
+function f26Year(){ return 4*f17Len(); }
+function f26BdayY(){ return Math.max(1,Math.floor(f17Len()*0.4)); }
+function f26CelOn(day){ const Y=f26Year(), yd=day%Y; if(yd===f26BdayY()) return 'bday'; if(yd===0&&day>0) return 'anniv'; return null; }
+function f26Next(k){ const Y=f26Year(), d=S.day||0, t=k==='bday'?f26BdayY():0; let n=(t-d%Y+Y)%Y; if(k==='anniv'&&d===0) n=Y; return {n,day:d+n}; }
+const F26CN={bday:'il compleanno di Yuki',anniv:'il vostro anniversario'};
+function f26Cel(){ const F=f26(), d=S.day||0, k=f26CelOn(d); if(!k) return null; if(!F.cel||F.cel.day!==d) F.cel={day:d,k,done:false,gift:false}; return F.cel; }
+function f26NewDay(){ const F=f26(), d=S.day||0;
+  if(F.cel&&F.cel.day<d){ const c=F.cel; F.cel=null;
+    if(!c.done){ relAdd(c.k==='bday'?-15:-10); setTimeout(()=>phonePush('yuki',c.k==='bday'?'Ieri era il mio compleanno. Non mi hai nemmeno fatto gli auguri…':'Ieri era il nostro anniversario. Pensavo te ne ricordassi.'),2500); }
+    else setTimeout(()=>phonePush('yuki',c.k==='bday'?'Grazie per ieri. È stato il compleanno più bello degli ultimi anni 💕':'Un altro anno insieme. Grazie di tutto, davvero.'),2500); }
+  for(const k of ['bday','anniv']){ const n=f26Next(k).n;
+    if(n===2) setTimeout(()=>phonePush(k==='bday'?'aiko':'ken',k==='bday'?'Ehi, dopodomani è il compleanno di Yuki! Hai già pensato al regalo? Una torta, una cena, un posto speciale…':'Mi ha detto Yuki che dopodomani è il vostro anniversario. Non fare il solito distratto.'),4000);
+    if(n===1) setTimeout(()=>phonePush('yuki',k==='bday'?'Domani è un giorno speciale… lo sai, vero? 🎂':'Domani è un giorno importante per noi due 😊'),6000);
+    if(n===0){ f26Cel(); setTimeout(()=>phonePush('yuki',k==='bday'?'Oggi compio gli anni! 🎂 Stasera mi porti da qualche parte?':'Buon anniversario, amore 💕 Stasera usciamo?'),3000); } }
+  if(F.appt&&F.appt.day<d){ f26Missed(); } }
+function f26CelDone(how){ const c=f26Cel(); if(!c||c.done) return 0; c.done=true; const F=f26(); if(c.k==='bday') F.bdayDone++; else F.annivDone++;
+  f26Mem((c.k==='bday'?'Compleanno di Yuki':'Anniversario')+' · '+how,c.k==='bday'?'🎂':'💍'); saveSettings(); return c.k==='bday'?10:8; }
+
+/* ---------- planned dates ---------- */
+function f26InfoAt(day){ const v=S.seasonLen||'7', L=f17Len(), fx=SEAS.findIndex(s=>s.k===v), d=day%L, i=fx>=0?fx:Math.floor(day/L)%4; return {k:SEAS[i].k,d,L,p:(d+0.5)/L}; }
+function f26Avail(def,day){ if(!def.when) return true; const I=f26InfoAt(day); return def.when(I); }
+function f26Waiting(){ const A=f26().appt; return !!A&&A.day===(S.day||0)&&world.time>=A.h-0.75&&world.time<A.h+2; }
+function f26Propose(dest,off,h){ const Y=yk(), F=f26(), def=DATES[dest], day=(S.day||0)+off; if(!def) return;
+  const dn=off?'domani':'oggi', msg='Usciamo '+dn+' alle '+clock(h)+'? '+def.name+'.'; phoneMe('yuki',msg);
+  let rep, c=null;
+  if(off===0&&h<world.time+0.4){ rep='Ma è già passata quell’ora, sciocco 😅 Scegline un’altra.'; }
+  else if(!f26Avail(def,day)){ rep=def.whenT?('Quel giorno non c’è: '+def.whenT+'.'):'Quel giorno non si può.'; }
+  else if(h>=8.5&&h<17.5){ c=18.5; rep='Alle '+clock(h)+' sono al lavoro! Facciamo alle 18:30?'; }
+  else if(h>=23||h<7){ c=20; rep='Così tardi? Domani lavoro… facciamo alle 20:00?'; }
+  else if(a21Rng((F.seed^(day*131+Math.round(h*2)))>>>0)()<0.18&&h+1<=22.5){ c=h+1; rep='Alle '+clock(h)+' ho una videochiamata con mia madre. Un’ora dopo, alle '+clock(h+1)+'?'; }
+  else { F.appt={dest,day,h,rem:false}; F.prop=null; rep='Va bene! '+(off?'Domani':'Oggi')+' alle '+clock(h)+'. Passami a prendere a casa 💕'+(def.best(h)?'':' Anche se '+def.name+' è più bello '+def.bestT+'…'); }
+  if(c!=null) F.prop={dest,day,h:c};
+  saveSettings(); yukiTyping(()=>{ phonePush('yuki',rep); try{ telRender(); }catch(e){} }); }
+function f26Accept(){ const F=f26(), P=F.prop; if(!P) return; F.appt={dest:P.dest,day:P.day,h:P.h,rem:false}; F.prop=null; phoneMe('yuki','Va bene, alle '+clock(P.h)+'!'); yukiTyping(()=>phonePush('yuki','Perfetto, ti aspetto a casa 😘')); saveSettings(); }
+function f26Missed(){ const F=f26(), A=F.appt; if(!A) return; F.appt=null; relAdd(-6); setTimeout(()=>phonePush('yuki','Ti ho aspettato fino alle '+clock(Math.min(23.9,A.h+2))+'. Lasciamo perdere, va.'),1500); saveSettings(); }
+function f26ApptTick(){ const F=f26(), A=F.appt, Y=yk(); if(!A) return; const d=S.day||0; if(A.day>d) return; if(A.day<d){ f26Missed(); return; }
+  const t=world.time; if(!A.rem&&t>=A.h-1&&t<A.h){ A.rem=true; phonePush('yuki','Ci vediamo alle '+clock(A.h)+' per '+DATES[A.dest].name+'. Non fare tardi!'); }
+  if(t>=A.h+2){ f26Missed(); return; }
+  if(Y.date||t<A.h-0.75) return; const o=onFoot?player:car; if(!inZoneP(HOMEZ,o)) return; if(!onFoot&&Math.hypot(car.vx,car.vy)>2) return;
+  const late=t-A.h; startDate(A.dest); if(!Y.date) return; F.appt=null; Y.date.appt=true;
+  if(late>0.25){ Y.date.mood=Math.max(10,Y.date.mood-Math.min(35,late*25)); ySay('Sei in ritardo di '+Math.round(late*60)+' minuti… va bene, andiamo.'); }
+  else { F.punct++; ySay('Puntualissimo! Andiamo: '+DATES[A.dest].name+'.'); } saveSettings(); }
+
+/* ---------- new places ---------- */
+function f26Shop(k){ const s=SHOPS22.find(s=>s.kind===k); return s?{x:s.x,y:s.y}:{x:0,y:0}; }
+function f26Init(){ if(F26.init) return; F26.init=true; f26();
+  const on=()=>{ const r=YU24.sp.onsen, n=r.front==='n'; return {x:(r.x0+r.x1)/2,y:n?r.y1+3:r.y0-3}; };
+  const park=()=>{ if(!PARK_TREES.length) return {x:0,y:0}; let x=0,y=0; for(const t of PARK_TREES){ x+=t[0]; y+=t[1]; } return {x:x/PARK_TREES.length,y:y/PARK_TREES.length}; };
+  const tmp=()=>{ const b=AKA.special.temple; return {x:(b.x0+b.x1)/2,y:b.y0-4}; };
+  const omik=()=>{ const L=[['大吉','Daikichi, grande fortuna! «Il viaggio che desideri si avvererà.»'],['吉','Kichi, fortuna. «Chi ti è accanto ti porterà lontano.»'],['小吉','Shōkichi, piccola fortuna. «Piano piano si arriva in cima.»'],['末吉','Suekichi, fortuna in arrivo. «Pazienza in curva, coraggio in rettilineo.»']]; const o=L[Math.floor(Math.random()*L.length)]; return [['yuki','Peschiamo un omikuji? …'+o[0]+'! '+o[1]]]; };
+  Object.assign(DATES,{
+   onsen:{name:'Terme di Yumoto',p:on,best:h=>h>=17||h<1,bestT:'di sera',in:'onsen',arrive:[['yuki','Il vapore, l’odore dello zolfo, le lanterne… sembra di essere in un altro secolo.'],['yuki','Entriamo? Io vado dal lato delle donne, ci vediamo dopo il bagno.']]},
+   belvedere:{name:'Belvedere della funivia',p:()=>({x:F24TOP.x,y:F24TOP.y-6}),wp:()=>({x:F24BASE.x,y:F24BASE.y}),foot:true,best:h=>h>=16.5&&h<19.5,bestT:'al tramonto',arrive:[['yuki','Siamo sopra le nuvole! Guarda, laggiù c’è Yumoto… e là in fondo il mare.'],[ME,'Valeva la funivia?'],['yuki','Valeva tutto. Facciamo una foto qui, ti prego.']]},
+   tempio:{name:'Tempio di Akatsuki',p:tmp,best:h=>h>=18||h<1,bestT:'di sera, con le lanterne',arrive:[['yuki','La pagoda illuminata… è bellissima. Mia nonna mi portava qui da piccola.']],extra:omik},
+   karaoke:{name:'Karaoke Utahime',p:()=>f26Shop('karaoke'),best:h=>h>=19||h<3,bestT:'la sera tardi',in:'karaoke',arrive:[['yuki','Karaoke! Ti avverto: io canto malissimo ma con tantissimo entusiasmo.'],['yuki','Entriamo e facciamo un duetto. Il punteggio conta, eh.']]},
+   arcade:{name:'Sala giochi Neon',p:()=>f26Shop('arcade'),best:()=>true,bestT:'quando vuoi',in:'arcade',arrive:[['yuki','Quella gru dei peluche mi fissa da mesi. Me ne vinci uno?']]},
+   ramen:{name:'Cena al Ramen Hoshi',p:()=>f26Shop('ramen'),best:h=>h>=18&&h<22.5,bestT:'a cena',in:'ramen',arrive:[['yuki','Ho una fame! Entriamo, scegli tu… anzi no, scelgo io.']]},
+   izakaya:{name:'Cena all’Izakaya Tanuki',p:()=>f26Shop('izakaya'),best:h=>h>=19,bestT:'a cena',in:'izakaya',arrive:[['yuki','Un izakaya! Spiedini, birra e chiacchiere. Tu però guidi: per te solo tè.']]},
+   hanami:{name:'Hanami al parco',p:park,when:I=>I.k==='primavera'&&I.p>0.1&&I.p<0.65,whenT:'i ciliegi fioriscono solo a metà primavera',best:h=>h>=18&&h<22,bestT:'di sera (yozakura)',arrive:[['yuki','I ciliegi in fiore… e le lanterne sotto i rami. Si chiama yozakura, lo sapevi?'],['yuki','Sediamoci qui un po’. Non serve dire niente.']]},
+   matsuri:{name:'Matsuri di Akatsuki',p:()=>FLAGS.matsuri,when:I=>I.k==='estate'&&I.d===Math.min(I.L-1,Math.floor(I.L*0.6)),whenT:'il matsuri c’è solo una sera d’estate',best:h=>h>=19&&h<24,bestT:'dopo le 19, con i fuochi',arrive:[['yuki','Le bancarelle, i tamburi, lo yukata… mi vinci un pesciolino rosso?'],['yuki','Restiamo fino ai fuochi d’artificio. Promesso?']]}});
+  DATES.hanami.avail=()=>f26Avail(DATES.hanami,S.day||0); DATES.matsuri.avail=()=>f26Avail(DATES.matsuri,S.day||0)&&world.time<24;
+  saveSettings(); }
+
+/* ---------- hooks into the date ---------- */
+function f26DriveK(){ try{ return f26().T.drive==='sportiva'?0.5:1.25; }catch(e){ return 1; } }
+function f26Arrive(D){ const F=f26(), T=F.T, out={g:0,lines:[]}; const first=!F.places[D.dest]; F.places[D.dest]=1;
+  if(D.dest===T.place){ out.g+=5; out.lines.push(['yuki','È il mio posto preferito… te lo ricordavi!']); f26Reveal('place'); }
+  if(D.dest===T.avoid){ out.g-=4; out.lines.push(['yuki','Mh. Qui non è che mi piaccia tanto, a dire il vero.']); f26Reveal('avoid'); }
+  if(D.appt) out.g+=2;
+  const c=f26Cel(); if(c&&!c.done){ out.g+=f26CelDone(DATES[D.dest].name)+(D.dest===T.place?4:0); out.lines.push(['yuki',c.k==='bday'?'Mi hai portata qui per il mio compleanno… grazie. Davvero.':'Buon anniversario. Non c’era posto migliore per festeggiare.']); }
+  if(first) f26Mem('Prima volta: '+DATES[D.dest].name,'📍');
+  const ex=DATES[D.dest].extra; if(ex) out.lines=out.lines.concat(ex());
+  return out; }
+function f26EndDate(D){ const F=f26(); if(D&&D.t>90&&!F.known.drive&&Math.random()<0.5){ setTimeout(()=>{ ySay(f26Line('drive')); f26Reveal('drive'); },1500); } saveSettings(); }
+function f26Tick(dt){ if(!F26.init) f26Init(); f26Cel(); f26ApptTick(); const Y=yk(), D=Y.date; if(!D) return;
+  if(Y.state==='car'&&!D.col&&typeof paintM!=='undefined'&&paintM){ D.col=true; const n=f26ColName(paintM.color); if(n===f26().T.color){ D.mood=Math.min(100,D.mood+12); setTimeout(()=>ySay('Un’auto '+n+'! Adoro questo colore.'),2500); f26Reveal('color'); } } }
+function f26ColName(c){ const h={}; c.getHSL(h); if(h.l<0.16) return 'nero'; if(h.s<0.16) return h.l>0.72?'bianco':'argento';
+  const H=h.h*360; if(H<15||H>=345) return 'rosso'; if(H<70) return 'giallo'; if(H<170) return 'verde'; if(H<260) return 'blu'; if(H<300) return 'rosa'; return 'rosa'; }
+
+/* ---------- gifts ---------- */
+function f26Inv(it){ if(it==='peluche') return (S.plush||[]).length; return (S.inv||{})[it]||0; }
+function f26Gift(it){ const G=F26G[it]; if(!G||f26Inv(it)<=0) return; const F=f26(), T=F.T, Y=yk(), d=S.day||0;
+  if(it==='peluche'){ S.plush.pop(); F.plushG++; } else S.inv[it]--;
+  const like=T.gift===G.c, hate=T.nogift===G.c, rec=F.gifts.filter(g=>g.c===G.c&&d-g.d<=4).length; let v=G.v*(like?1.8:hate?0.25:1)/(1+0.6*rec);
+  const c=f26Cel(); let lines=[];
+  if(c){ v*=1.5; c.gift=true; }
+  if(like) lines.push(['yuki',G.n+'?! È esattamente quello che volevo!']); else if(hate) lines.push(['yuki','Ah. '+G.n+'. …Grazie, eh.']); else if(it==='fiori') lines.push(['yuki','Dei fiori?! Per me? …Li metto subito in acqua.']); else if(it==='torta') lines.push(['yuki','Torta al matcha! Mi conosci troppo bene.']); else lines.push(['yuki',G.n+'! Che pensiero carino.']);
+  if(rec>0&&!hate) lines.push(['yuki','Però mi vizi troppo… un altro, così presto?']);
+  if(like&&c){ F.perfect++; f26Mem('Il regalo perfetto: '+G.n,'🎁'); lines.push(['yuki','E proprio oggi… sei il migliore.']); if(!c.done) v+=f26CelDone('regalo'); }
+  else if(c&&!c.done&&!hate) lines.push(['yuki','Grazie per esserti ricordato. Stasera però mi porti fuori, vero?']);
+  if(like) f26Reveal('gift'); if(hate) f26Reveal('nogift');
+  F.gifts.push({c:G.c,d}); while(F.gifts.length>20) F.gifts.shift();
+  relAdd(Math.round(v)); closeShop(); openDialog(lines); storyEvent('gift',{it}); saveSettings(); }
+function f26Party(){ const c=f26Cel(); if(!c||c.done||!((S.inv||{}).torta>0)) return; S.inv.torta--; const g=f26CelDone('festa a casa'); relAdd(g+2); closeShop();
+  openDialog(c.k==='bday'?[[ME,'Chiudi gli occhi… ecco. Tanti auguri, Yuki.'],['yuki','Una torta con le candeline! Ma quante ne hai messe?!'],[ME,'Abbastanza. Esprimi un desiderio.'],['yuki','…Fatto. Non te lo dico, se no non si avvera.']]:[[ME,'Buon anniversario.'],['yuki','Una torta per noi due? Sei proprio un tenerone.'],['yuki','A un altro anno insieme. Con meno incidenti, magari.']]); }
+
+/* ---------- inside buildings with her ---------- */
+function f26Enter(d){ const Y=yk(); F26.kind=d.kind; F26.in=false; if(!yukiOn()||Y.state!=='follow') return; const D=Y.date;
+  if(D&&DATES[D.dest]&&DATES[D.dest].in===d.kind&&D.phase!=='there'&&D.phase!=='home'){ D.phase='there'; dateArrive(); }
+  if(d.kind==='onsen'){ setTimeout(()=>ySay('Io vado dal lato delle donne. Ci vediamo dopo il bagno!'),400); return; }
+  F26.in=true; const p=player; Object.assign(F26.YI,{x:p.x+0.7,y:p.y-0.6,h:p.h,v:0,ph:0}); if(!in22Free(F26.YI.x-IN22.OX,F26.YI.y-IN22.OY)){ F26.YI.x=p.x; F26.YI.y=p.y; } }
+function f26Exit(){ const Y=yk(), k=F26.kind; F26.in=false; F26.kind=null; if(Y.state!=='follow') return; const ch=Math.cos(player.h), sh=Math.sin(player.h);
+  YP.x=player.x-ch*1.2+sh*0.8; YP.y=player.y-sh*1.2-ch*0.8; YP.v=0; if(k==='onsen'&&Y.date) setTimeout(()=>ySay(Y.date&&Y.date.bath?'Che bagno… mi sento rinata.':'Non hai fatto il bagno? Peccato, l’acqua era stupenda.'),600); }
+function f26Inside(dt){ if(!F26.in) return; const Y=yk(); if(Y.state!=='follow') return; const I=F26.YI, p=player, ch=Math.cos(p.h), sh=Math.sin(p.h);
+  const tx=p.x-ch*1.0+sh*0.6, ty=p.y-sh*1.0-ch*0.6, dx=tx-I.x, dy=ty-I.y, d=Math.hypot(dx,dy);
+  if(d>7){ I.x=tx; I.y=ty; I.v=0; return; } const want=d>0.5?Math.min(1.8,d*1.4):0; I.v+=(want-I.v)*Math.min(1,dt*6);
+  if(d>0.25){ let a=Math.atan2(dy,dx)-I.h; while(a>Math.PI)a-=TAU; while(a<-Math.PI)a+=TAU; I.h+=a*Math.min(1,dt*7); } else { let a=Math.atan2(p.y-I.y,p.x-I.x)-I.h; while(a>Math.PI)a-=TAU; while(a<-Math.PI)a+=TAU; I.h+=a*Math.min(1,dt*3); }
+  const nx=I.x+Math.cos(I.h)*I.v*dt, ny=I.y+Math.sin(I.h)*I.v*dt, f=(x,y)=>in22Free(x-IN22.OX,y-IN22.OY);
+  if(f(nx,ny)){ I.x=nx; I.y=ny; } else if(f(nx,I.y)) I.x=nx; else if(f(I.x,ny)) I.y=ny; I.ph+=I.v*dt*3.4; }
+function f26RenderIn(I,dt){ const Y=yk(); if(!F26.in||Y.state!=='follow'||!IN22.scene) return false; const P=F26.YI; ch3Place(I,IN22.scene); I.root.visible=true;
+  I.root.position.set(P.x,0,-P.y); I.root.rotation.set(0,P.h,0); ch3Animate(I,P.v>0.15?'walk':'idle',{phase:P.ph,speed:P.v},dt); return true; }
+function f26Act(k){ const Y=yk(), D=Y.date; if(!D) return;
+  if(k==='bath'&&D.dest==='onsen'&&!D.bath){ D.bath=true; relAdd(4); f26Mem('Terme di Yumoto insieme','♨️'); } }
+function f26Kara(pc){ const Y=yk(), D=Y.date; if(!D||!F26.in||F26.kind!=='karaoke') return; const F=f26(); const g=1+Math.round(pc/25); relAdd(g); D.mood=Math.min(100,D.mood+pc/5);
+  if(pc>F.duet) F.duet=pc; if(pc>=80&&!D.duet) f26Mem('Duetto al karaoke: '+pc+'%','🎤'); D.duet=true;
+  toast('Duetto con Yuki',pc>=80?'«Siamo perfetti insieme!» · +'+g+' rapporto':pc>=50?'«Non male! Un’altra?» · +'+g+' rapporto':'«Abbiamo stonato tutti e due, ma che ridere» · +'+g+' rapporto'); }
+function f26Claw(gr){ const Y=yk(), D=Y.date; if(!D||!F26.in||F26.kind!=='arcade'||!S.plush||!S.plush.length) return; const F=f26(); S.plush.pop(); F.plushG++;
+  const v=Math.round(6*(F.T.gift==='peluche'?1.8:1)); relAdd(v); if(F.T.gift==='peluche') f26Reveal('gift',true); if(!D.plush) f26Mem('Il peluche della gru: '+gr.n,'🧸'); D.plush=true;
+  setTimeout(()=>toast('Yuki','«'+gr.n+'! È per me? Lo metto sul cuscino.» · +'+v+' rapporto'),900); }
+function f26Buy(k,it){ const Y=yk(), D=Y.date; if(!D||!F26.in||F26.kind!==k||(k!=='ramen'&&k!=='izakaya')) return; const F=f26(), id=k+':'+it[0];
+  if(id===F.T.food){ if(!D.fav){ D.fav=true; relAdd(3); D.mood=Math.min(100,D.mood+10); } setTimeout(()=>ySay('Il mio preferito! Hai indovinato.'),500); f26Reveal('food'); }
+  if(!D.ate){ D.ate=true; relAdd(2); f26Mem('Cena insieme: '+(k==='ramen'?'Ramen Hoshi':'Izakaya Tanuki'),'🍜'); } }
+
+/* ---------- Yuki: shop extras and phone ---------- */
+function f26GiftBtns(){ return Object.keys(F26G).filter(it=>f26Inv(it)>0).map(it=>`<button class="btn" type="button" data-yk="gift_${it}">Regala: ${F26G[it].n} (${f26Inv(it)})</button>`).join(''); }
+function f26ShopExtra(){ const F=f26(), c=f26Cel(), Y=yk(); let h='';
+  if(c&&!c.done) h+=`<p class="gnote" style="color:#e04c8a"><b>${c.k==='bday'?'🎂 Oggi è il compleanno di Yuki!':'💍 Oggi è il vostro anniversario!'}</b> Festeggia: torta a casa, una cena, un posto speciale o un regalo.${c.gift?' (Il regalo gliel’hai già fatto.)':''}</p>${!Y.date&&(S.inv||{}).torta>0?'<div class="btns"><button class="btn pri" type="button" data-yk="f26party">Festa a casa con la torta</button></div>':''}`;
+  else if(c&&c.done) h+=`<p class="gnote">${c.k==='bday'?'🎂 Compleanno festeggiato.':'💍 Anniversario festeggiato.'}</p>`;
+  if(F.appt){ const A=F.appt; h+=`<p class="gnote">📅 Appuntamento: ${A.day===(S.day||0)?'oggi':'domani'} alle ${clock(A.h)} · ${DATES[A.dest].name}. Passa a prenderla a casa.</p>`; }
+  if(!Y.date) h+='<div class="btns"><button class="btn" type="button" data-yk="f26tel">Fissa un appuntamento · gusti · ricordi</button></div>';
+  return h; }
+function f26Tel(){ const Y=yk(), F=f26(), lv=relLevel(Y.rel), sch=yukiSchedule(), c=f26Cel(), d=S.day||0;
+  const st=Y.date?'È con te: '+DATES[Y.date.dest].name+'.':f26Waiting()?'Ti aspetta a casa per l’appuntamento.':sch==='work'?'Al lavoro fino alle 17:30.':sch==='sleep'?'Dorme. Torna a casa dalle 7.':'A casa, davanti alla Residenza Hoshi (C sulla mappa).';
+  let h=`<div class="tel-h">${avatar('yuki')} Yuki</div><div class="tel-card"><div class="relbar"><i style="width:${Y.rel}%"></i></div><p><b>${RELLV[lv][1]}</b> · rapporto ${Math.round(Y.rel)}/100</p><p>${st}</p><p>Uscite insieme: ${Y.dates} · posti visti: ${Object.keys(F.places).length} · premi delle gare +${Math.round((yukiMult()-1)*100)}%</p></div>`;
+  h+=`<div class="tel-rep"><button type="button" class="btn pri" data-tthread="yuki">Scrivile</button>${!Y.date&&sch==='home'?'<button type="button" class="btn" data-tact="gohome">Portami da lei</button>':''}</div>`;
+  if(c) h+=`<div class="tel-card" style="border-left:3px solid #e04c8a"><p><b>${c.k==='bday'?'🎂 Oggi è il compleanno di Yuki':'💍 Oggi è il vostro anniversario'}</b></p><p>${c.done?'Festeggiato! ✔':'Festeggia entro mezzanotte: torta a casa (konbini), cena, un appuntamento in un posto che ama o un regalo.'}</p></div>`;
+  const nb=f26Next('bday'), na=f26Next('anniv'), dd=n=>n===0?'oggi':n===1?'domani':'tra '+n+' giorni';
+  h+=`<div class="tel-h" style="font-size:13px">Ricorrenze</div><div class="tel-card"><p>🎂 Compleanno di Yuki: <b>${dd(nb.n)}</b> (giorno ${nb.day+1})</p><p>💍 Anniversario: <b>${dd(na.n)}</b> (giorno ${na.day+1})</p><p class="mut">Un anno di gioco dura ${f26Year()} giorni.</p></div>`;
+  h+='<div class="tel-h" style="font-size:13px">Appuntamento</div><div class="tel-card">';
+  if(F.appt){ const A=F.appt; h+=`<p>📅 <b>${A.day===d?'Oggi':'Domani'} alle ${clock(A.h)}</b> · ${DATES[A.dest].name}</p><p class="mut">Passa a prenderla a casa: ha 15 minuti di pazienza, poi si offende un po’.</p><div class="tel-rep"><button type="button" class="btn" data-f26="cancel">Annulla</button></div>`; }
+  else if(F.prop){ const P=F.prop; h+=`<p>Yuki propone: <b>${P.day===d?'oggi':'domani'} alle ${clock(P.h)}</b> · ${DATES[P.dest].name}</p><div class="tel-rep"><button type="button" class="btn pri" data-f26="acc">Va bene</button><button type="button" class="btn" data-f26="rej">No, lascia stare</button></div>`; }
+  else if(Y.date) h+='<p class="mut">Siete già fuori insieme.</p>';
+  else { const s=F26.sel, opts=Object.entries(DATES).map(([k,v])=>`<option value="${k}"${k===s.dest?' selected':''}>${esc(v.name)}${F.known.place&&F.T.place===k?' ♥':''}</option>`).join('');
+    const hrs=[]; for(let x=7;x<=23.5;x+=0.5) hrs.push(`<option value="${x}"${x===s.h?' selected':''}>${clock(x)}</option>`);
+    h+=`<p><select data-f26s="dest">${opts}</select></p><p><select data-f26s="off"><option value="0"${s.off===0?' selected':''}>Oggi</option><option value="1"${s.off===1?' selected':''}>Domani</option></select> <select data-f26s="h">${hrs.join('')}</select></p><p class="mut">${esc(DATES[s.dest]?('Più bello '+DATES[s.dest].bestT+(DATES[s.dest].whenT?' · '+DATES[s.dest].whenT:'')):'')}</p><div class="tel-rep"><button type="button" class="btn pri" data-f26="prop">Proponi a Yuki</button></div>`; }
+  h+='</div><div class="tel-h" style="font-size:13px">Gusti di Yuki</div><div class="tel-card">'+F26TK.map(([k,n])=>`<p>${n}: ${F.known[k]?'<b>'+esc(f26Val(k))+'</b>':'<span class="mut">??? parlale, esci con lei, falle regali</span>'}</p>`).join('')+'</div>';
+  h+='<div class="tel-h" style="font-size:13px">Ricordi</div><div class="tel-card">'+(F.mem.length?F.mem.slice().reverse().map(m=>`<p>${m.ic} ${esc(m.t)} <span class="mut">· giorno ${m.d+1}</span></p>`).join(''):'<p class="mut">Ancora nessun ricordo: uscite insieme!</p>')+'<div class="tel-grid" id="f26alb"></div></div>';
+  setTimeout(()=>{ try{ photoList().then(L=>{ const g=$('#f26alb'); if(!g) return; g.innerHTML=L.filter(m=>m.yuki).slice(0,12).map(m=>`<button type="button" data-tphoto="${m.id}"><img src="${m.thumb}" alt="Foto con Yuki"></button>`).join(''); }); }catch(e){} },0);
+  return h; }
+document.addEventListener('change',e=>{ const s=e.target.closest&&e.target.closest('[data-f26s]'); if(!s) return; const k=s.dataset.f26s; F26.sel[k]=k==='dest'?s.value:+s.value; try{ telRender(); }catch(e){} });
+document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-f26]'); if(!b) return; const a=b.dataset.f26, F=f26();
+  if(a==='prop') f26Propose(F26.sel.dest,F26.sel.off,F26.sel.h);
+  else if(a==='acc') f26Accept();
+  else if(a==='rej'){ F.prop=null; phoneMe('yuki','Facciamo un’altra volta.'); yukiTyping(()=>phonePush('yuki','Ok… 😕')); saveSettings(); }
+  else if(a==='cancel'){ F.appt=null; relAdd(-2); phoneMe('yuki','Scusa, devo annullare l’appuntamento.'); yukiTyping(()=>phonePush('yuki','Uffa. Va bene, sarà per un’altra volta.')); saveSettings(); }
+  try{ telRender(); }catch(e){} });
+function f26Click(k){ if(k==='f26party'){ f26Party(); return; } if(k==='f26tel'){ closeShop(); if(openTel()) telApp('yuki'); return; } }
 
 function initAudio(){
   if(AC) { if(AC.state==='suspended') AC.resume(); return; }
@@ -9999,7 +10199,7 @@ function ySay(t){ toast('Yuki',t); try{ radioDuck(3); }catch(e){} }
 const YP={x:0,y:0,h:0,v:0,phase:0};
 function yukiHomeSpot(){ const z=HOMEZ; const fr=z.front==='n'?z.y1-1.6:z.y0+1.6; return {x:z.x-5,y:fr,h:z.front==='n'?-Math.PI/2:Math.PI/2}; }
 function yukiSchedule(){ const h=world.time; if(h>=23.5||h<7) return 'sleep'; if(h>=8.5&&h<17.5) return 'work'; return 'home'; }
-function yukiVisibleAtHome(){ const Y=yk(); return yukiOn()&&Y.state==='home'&&yukiSchedule()==='home'; }
+function yukiVisibleAtHome(){ const Y=yk(); return yukiOn()&&Y.state==='home'&&(yukiSchedule()==='home'||f26Waiting()); }
 /* ---------- dates ---------- */
 const DATES={
   kiri:{name:'Vetta del Kiri',p:()=>FLAGS.kvetta,best:h=>h>=18||h<5,bestT:'di sera',arrive:[['yuki','Wow… da qui si vede tutta Hoshigaoka. Le luci sembrano stelle cadute per terra.'],[ME,'Te l’avevo detto che valeva la salita.'],['yuki','Restiamo un po’. Facciamo una foto?']]},
@@ -10014,9 +10214,9 @@ function startDate(dest){ const Y=yk(); if(Y.date){ toast('Siete già fuori','Pr
   if(onFoot){ Y.state='follow'; Object.assign(YP,yukiHomeSpot()); YP.v=0; toast('Yuki viene con te','Sali in auto: lei ti segue'); }
   else { Y.state='car'; dateRoute(); }
   closeShop(); saveSettings(); }
-function dateRoute(){ const Y=yk(), D=Y.date; if(!D) return; const p=D.phase==='home'?{x:HOMEZ.x,y:HOMEZ.y}:DATES[D.dest].p(); setWaypoint(p.x,p.y); }
+function dateRoute(){ const Y=yk(), D=Y.date; if(!D) return; const p=D.phase==='home'?{x:HOMEZ.x,y:HOMEZ.y}:(DATES[D.dest].wp||DATES[D.dest].p)(); setWaypoint(p.x,p.y); }
 function endDate(ok){ const Y=yk(), D=Y.date; if(!D) return; Y.date=null; Y.state='home';
-  if(ok){ Y.dates++; relAdd(2); toast('Uscita finita','Yuki è tornata a casa contenta'); }
+  if(ok){ Y.dates++; relAdd(2); try{ f26EndDate(D); }catch(e){} toast('Uscita finita','Yuki è tornata a casa contenta'); }
   if(S.wp) setWaypoint(null); saveSettings(); }
 function dateFail(msg){ const Y=yk(), D=Y.date; if(!D||D.fail) return; D.fail=true; ySay(msg); relAdd(-6); D.phase='home'; dateRoute(); }
 function yukiPassenger(){ const Y=yk(); return yukiOn()&&Y.state==='car'; }
@@ -10025,7 +10225,7 @@ function yukiImpact(vn){ const Y=yk(), D=Y.date; if(!yukiPassenger()||vn<1.5) re
   if(Math.random()<0.8) ySay(['Ahi! Stai attento!','Ma che fai?! Mi hai fatto spaventare!','La macchina… e io? Piano!'][Math.floor(Math.random()*3)]); }
 function yukiOffense(kind){ const D=yk().date; if(yukiPassenger()&&D){ D.mood=Math.max(0,D.mood-(kind==='ped'?40:15)); ySay(kind==='ped'?'Hai preso una persona?! Fermati!':'Era rosso! Non voglio prendere multe con te.'); } }
 const YLINES={good:['Mi piace quando guidi così, tranquillo.','Metti un po’ di musica? Scherzo, sto bene così.','Sai che sei carino quando ti concentri?','Che bella serata.'],bad:['Puoi andare più piano? Mi gira la testa.','Ehm… non siamo in gara.','Se continui così torno a casa in treno.']};
-function updateYuki(dt){ if(!yukiOn()) return; if(IN22.on) return; const Y=yk();
+function updateYuki(dt){ if(!yukiOn()) return; if(IN22.on){ try{ f26Inside(dt); }catch(e){} return; } const Y=yk(); try{ f26Tick(dt); }catch(e){ if(!window.__f26e){ window.__f26e=1; console.warn('f26',e); } }
   // she gets in and out of the car with you
   if(Y.state==='follow'){ const d=Math.hypot(YP.x-car.x,YP.y-car.y);
     if(!onFoot){ if(d>=12) followStep(dt,true); if(d<12&&CAR.id!=='formula'){ Y.state='car'; if(Y.date&&Y.date.phase==='follow'){ Y.date.phase='drive'; dateRoute(); ySay('Allora, dove mi porti?'); } } else if(CAR.id==='formula'&&d<12&&!Y._fw){ Y._fw=true; toast('Yuki','In una monoposto non ci stiamo in due'); } }
@@ -10034,18 +10234,19 @@ function updateYuki(dt){ if(!yukiOn()) return; if(IN22.on) return; const Y=yk();
   const D=Y.date; if(!D) return; D.t+=dt;
   if(D.phase==='drive'||D.phase==='home'){
     if(Y.state==='car'){ const spd=Math.hypot(car.vx,car.vy)*3.6, lim=limitAt(car.x,car.y)||60;
-      let dm=0.4; if(econ.g>0.6) dm-=(econ.g-0.6)*30; if(spd>lim+30) dm-=(spd-lim-30)*0.08; if(police.wanted) dm-=2.5; D.mood=clamp(D.mood+dm*dt,0,100);
+      let dm=0.4; const f26k=f26DriveK(); if(econ.g>0.6) dm-=(econ.g-0.6)*30*f26k; if(spd>lim+30) dm-=(spd-lim-30)*0.08*f26k; if(f26k<1&&spd>lim+15&&spd<lim+60&&econ.g<0.7) dm+=0.25; if(police.wanted) dm-=2.5; D.mood=clamp(D.mood+dm*dt,0,100);
       D.nextLine-=dt; if(D.nextLine<=0){ D.nextLine=35+Math.random()*40; const L=D.mood>55?YLINES.good:YLINES.bad; ySay(L[Math.floor(Math.random()*L.length)]); }
       if(D.mood<15&&D.phase==='drive') dateFail('Basta. Portami a casa, subito.');
       if(D.phase==='drive'){ const p=DATES[D.dest].p(); if(Math.hypot(car.x-p.x,car.y-p.y)<38&&Math.hypot(car.vx,car.vy)<2.5){ D.phase='there'; dateArrive(); } } }
     if(D.phase==='home'&&inZoneP(HOMEZ,onFoot?player:car)&&(onFoot||Math.hypot(car.vx,car.vy)<2)){ if(D.fail){ Y.date=null; Y.state='home'; if(S.wp) setWaypoint(null); toast('Yuki è entrata in casa','Senza salutare…'); saveSettings(); } else endDate(true); } }
+  if((D.phase==='drive'||D.phase==='follow')&&onFoot&&Y.state==='follow'){ const p=DATES[D.dest].p(); if(Math.hypot(player.x-p.x,player.y-p.y)<14){ D.phase='there'; dateArrive(); } }
   if(D.phase==='there'){ const p=DATES[D.dest].p(); const o=onFoot?player:car; if(Math.hypot(o.x-p.x,o.y-p.y)>90){ D.phase='home'; dateRoute(); ySay('Grazie per la serata. Mi riaccompagni a casa?'); } } }
 function seatSideWorld(){ const ch=Math.cos(car.h), sh=Math.sin(car.h), s=CAR.cam.cock[2]>0?1:-1; // +ly is the car's left; the passenger sits opposite the driver
   for(const side of [s,-s]){ const lx=0.2, ly=side*(CAR.half[1]+0.75); const x=car.x+lx*ch-ly*sh, y=car.y+lx*sh+ly*ch; if(!solidAt(x,y)&&!areaSolidAt(x,y)) return {x,y}; } return null; }
 function dateArrive(){ const Y=yk(), D=Y.date, def=DATES[D.dest]; const night=world.time>=18||world.time<5; const best=def.best(world.time);
-  const gain=Math.round(4+D.mood/20+(best?3:0)); relAdd(gain);
+  let gain=Math.round(4+D.mood/20+(best?3:0)); let f26x={g:0,lines:[]}; try{ f26x=f26Arrive(D); }catch(e){} gain=Math.max(1,gain+f26x.g); relAdd(gain);
   storyEvent('date',{dest:D.dest,night,best});
-  openDialog(def.arrive.concat(best?[]:[['yuki','La prossima volta veniamo '+def.bestT+', dev’essere ancora più bello.']]),()=>toast('Appuntamento: '+def.name,'+'+gain+' rapporto · scendete a fare una foto insieme (telefono → Fotocamera → Selfie), poi riaccompagnala a casa')); }
+  openDialog(def.arrive.concat(best?[]:[['yuki','La prossima volta veniamo '+def.bestT+', dev’essere ancora più bello.']]).concat(f26x.lines),()=>toast('Appuntamento: '+def.name,'+'+gain+' rapporto · scendete a fare una foto insieme (telefono → Fotocamera → Selfie), poi riaccompagnala a casa')); }
 function followStep(dt,toCar){ const p=toCar?car:player, ch=Math.cos(p.h), sh=Math.sin(p.h);
   const tx=toCar?car.x:p.x-ch*1.4+sh*0.7, ty=toCar?car.y:p.y-sh*1.4-ch*0.7; let dx=tx-YP.x, dy=ty-YP.y; const d=Math.hypot(dx,dy);
   if(d>35){ YP.x=tx; YP.y=ty; YP.v=0; return; }
@@ -10058,7 +10259,7 @@ function followStep(dt,toCar){ const p=toCar?car:player, ch=Math.cos(p.h), sh=Ma
     if(Math.abs(lx)<ax&&Math.abs(ly)<ay){ if(ax-Math.abs(lx)<ay-Math.abs(ly)) lx=Math.sign(lx||1)*ax; else ly=Math.sign(ly||1)*ay; YP.x=car.x+lx*ch2-ly*sh2; YP.y=car.y+lx*sh2+ly*ch2; } }
   YP.phase+=YP.v*dt*(YP.v>3?2.1:3.4); }
 /* ---------- drawing her ---------- */
-function renderYuki(dt){ const I=ch3('yuki'); if(!I) return; const Y=yk();
+function renderYuki(dt){ const I=ch3('yuki'); if(!I) return; const Y=yk(); if(IN22.on){ if(yukiOn()&&f26RenderIn(I,dt)) return; ch3Detach(I); return; }
   if(!yukiOn()){ ch3Detach(I); return; }
   if(Y.state==='car'){ if(!bodyGroup||CAR.id==='formula'){ ch3Detach(I); return; } ch3Place(I,bodyGroup); const sp=seatPose(I,true); I.root.position.set(sp.x,sp.y,sp.z); I.root.rotation.set(0,0,0); I.root.visible=true;
     const look=Math.sin(I.t*0.21)>0.6?(CAR.cam.cock[2]>0?-0.6:0.6):0; ch3Animate(I,'sit',{lookY:look,ik:seatIK(I,true,sp)},dt); return; }
@@ -10077,21 +10278,22 @@ function yukiShopHTML(){ const Y=yk(), lv=relLevel(Y.rel), D=Y.date, inv=S.inv||
   let h=`<div class="lic"><div><span>Rapporto</span><b style="color:#e04c8a">${'♥'.repeat(Math.round(Y.rel/20))}${'♡'.repeat(5-Math.round(Y.rel/20))} ${Math.round(Y.rel)}</b></div><div><span>Stato</span><b>${RELLV[lv][1]}</b></div><div><span>Uscite</span><b>${Y.dates}</b></div><div><span>Premi gare</span><b>+${Math.round((yukiMult()-1)*100)}%</b></div></div>`;
   if(D){ h+=`<p class="gnote">Siete fuori insieme: ${DATES[D.dest].name}${D.phase==='there'?' (arrivati)':D.phase==='home'?' · ritorno a casa':''}. Umore di Yuki: ${Math.round(D.mood)}%.</p>`;
     h+=`<div class="btns"><button class="btn" type="button" data-yk="talk">Chiacchiera</button>${onFoot?'<button class="btn pri" type="button" data-yk="selfie">Foto insieme</button>':''}<button class="btn" type="button" data-yk="home">Torniamo a casa</button></div>`; return h; }
-  h+=`<div class="btns"><button class="btn" type="button" data-yk="talk">Chiacchiera</button>${onFoot?'<button class="btn" type="button" data-yk="selfie">Foto insieme</button>':''}${inv.fiori?`<button class="btn" type="button" data-yk="gift_fiori">Regala i fiori (${inv.fiori})</button>`:''}${inv.torta?`<button class="btn" type="button" data-yk="gift_torta">Regala la torta (${inv.torta})</button>`:''}</div>`;
-  if(!inv.fiori&&!inv.torta) h+='<p class="gnote">Al konbini trovi fiori e torte da regalarle.</p>';
-  h+='<div class="sect">Usciamo?</div><div class="jobs">'+Object.entries(DATES).map(([k,d])=>{ const ok=d.best(world.time); return `<div class="jobcard"><div><div class="t">${d.name}</div><div class="d">Più bello ${d.bestT}${ok?' · <b style="color:var(--ok)">adesso è il momento giusto</b>':''}</div></div><button class="btn ${ok?'pri':''}" type="button" data-yk="date_${k}">Andiamo</button></div>`; }).join('')+'</div>';
+  h+=`<div class="btns"><button class="btn" type="button" data-yk="talk">Chiacchiera</button>${onFoot?'<button class="btn" type="button" data-yk="selfie">Foto insieme</button>':''}${f26GiftBtns()}</div>`;
+  if(!f26GiftBtns()) h+='<p class="gnote">Regali per lei: fiori, torte e wagashi al konbini, vestiti e gioielli da Fuku, ricordi negli omiyage di Yumoto, peluche alla gru della sala giochi.</p>';
+  h+=f26ShopExtra();
+  h+='<div class="sect">Usciamo?</div><div class="jobs">'+Object.entries(DATES).filter(([k,d])=>!d.avail||d.avail()).map(([k,d])=>{ const ok=d.best(world.time); return `<div class="jobcard"><div><div class="t">${d.name}</div><div class="d">Più bello ${d.bestT}${ok?' · <b style="color:var(--ok)">adesso è il momento giusto</b>':''}</div></div><button class="btn ${ok?'pri':''}" type="button" data-yk="date_${k}">Andiamo</button></div>`; }).join('')+'</div>';
   if(CAR.id==='formula') h+='<p class="gnote">Con la monoposto non c’è posto per lei: prendi un’altra auto dal parcheggio di casa.</p>';
   return h; }
 function yukiClick(k){ const Y=yk();
   if(k==='talk'){ const first=Y.talkDay!==(S.day||0); if(first){ Y.talkDay=S.day||0; Y.talks=0; } Y.talks++; if(Y.talks<=2) relAdd(2); else Y.seen=S.day||0;
     const line=Y.date?[['yuki',Y.date.mood>60?'Sto benissimo. Grazie per avermi portata fuori.':'Possiamo andare un po’ più piano, la prossima volta?']]:[YTALK[Math.floor(Math.random()*YTALK.length)]];
-    closeShop(); openDialog(line); return; }
+    const tl=(!Y.date&&first)?f26TalkReveal():null; closeShop(); openDialog(tl||line); return; }
   if(k==='selfie'){ closeShop(); openTel(); telApp('camera',{selfie:true}); return; }
   if(k==='home'){ const D=Y.date; if(D){ D.phase='home'; dateRoute(); } closeShop(); toast('Si torna a casa','Segui la scia fino alla Residenza Hoshi'); return; }
-  if(k.startsWith('gift_')){ const it=k.slice(5); S.inv[it]--; relAdd(it==='fiori'?7:4); closeShop(); openDialog([['yuki',it==='fiori'?'Dei fiori?! Per me? …Li metto subito in acqua.':'Torta al matcha! Mi conosci troppo bene.']]); storyEvent('gift',{it}); return; }
+  if(k.startsWith('gift_')){ f26Gift(k.slice(5)); return; } if(k.startsWith('f26')){ f26Click(k); return; }
   if(k.startsWith('date_')){ startDate(k.slice(5)); return; } }
 /* ---------- daily bookkeeping ---------- */
-function yukiNewDay(){ if(!yukiOn()) return; const Y=yk(); const gap=(S.day||0)-Y.seen; if(gap>=2){ relAdd(-3); Y.seen=(S.day||0)-1; phonePush('yuki',gap>=3?'Sono tre giorni che non ti fai sentire. Tutto bene?':'Non ti sento da due giorni… mi manchi.'); } }
+function yukiNewDay(){ if(!yukiOn()) return; const Y=yk(); try{ f26NewDay(); }catch(e){ console.warn('f26 day',e); } const gap=(S.day||0)-Y.seen; if(gap>=2){ relAdd(-3); Y.seen=(S.day||0)-1; phonePush('yuki',gap>=3?'Sono tre giorni che non ti fai sentire. Tutto bene?':'Non ti sento da due giorni… mi manchi.'); } }
 // mission chapter 8
 CHAPTERS[8]='Yuki';
 MISSIONS.push(
@@ -10196,7 +10398,8 @@ function telRender(){ if(!telOpen) return; $('#telTime').textContent=clock(world
     if(story().on&&story().msg&&curMission()&&curMission().from===w) h+=`<div class="tel-rep"><button type="button" class="btn pri" data-tact="story">Leggi il messaggio</button></div>`;
     else if(last&&last.r&&last.f!=='me') h+='<div class="tel-rep">'+last.r.map((r,i)=>`<button type="button" class="btn" data-trep="${i}">${esc(r[0])}</button>`).join('')+'</div>';
     if(w==='yuki') h+=`<form class="tel-in" id="telForm"><input type="text" id="telTxt" maxlength="120" placeholder="Scrivi a Yuki…" autocomplete="off"><button type="submit" class="btn pri" aria-label="Invia">➤</button></form><div class="tel-sug">${['Ti amo','Usciamo stasera?','Mi manchi','Dove sei?','Scusa'].map(t=>`<button type="button" data-tsug="${t}">${t}</button>`).join('')}</div>`; }
-  else if(TEL.app==='yuki'){ const Y=yk(), lv=relLevel(Y.rel), sch=yukiSchedule();
+  else if(TEL.app==='yuki'){ if(!F26.init) f26Init(); h=f26Tel(); }
+  else if(TEL.app==='yuki0'){ const Y=yk(), lv=relLevel(Y.rel), sch=yukiSchedule();
     h=`<div class="tel-h">${avatar('yuki')} Yuki</div><div class="tel-card"><div class="relbar"><i style="width:${Y.rel}%"></i></div><p><b>${RELLV[lv][1]}</b> · rapporto ${Math.round(Y.rel)}/100</p><p>${Y.date?'È con te: '+DATES[Y.date.dest].name+'.':sch==='work'?'Al lavoro fino alle 17:30.':sch==='sleep'?'Dorme. Torna a casa dalle 7.':'A casa, davanti alla Residenza Hoshi (C sulla mappa).'}</p><p>Uscite insieme: ${Y.dates} · premi delle gare +${Math.round((yukiMult()-1)*100)}%</p><p class="mut">Per uscire con lei vai a casa e parlale, oppure scrivile «usciamo».</p></div><div class="tel-rep"><button type="button" class="btn pri" data-tthread="yuki">Scrivile</button>${!Y.date&&sch==='home'?'<button type="button" class="btn" data-tact="gohome">Portami da lei</button>':''}</div>`; }
   else if(TEL.app==='gallery'){ h='<div class="tel-h">Galleria</div><div class="tel-grid" id="telGrid"><p class="mut">Caricamento…</p></div>'; el.innerHTML=h; photoList().then(list=>{ const g=$('#telGrid'); if(!g) return; g.innerHTML=list.length?list.map(m=>`<button type="button" data-tphoto="${m.id}"><img src="${m.thumb}" alt="Foto ${esc(m.place)}">${m.yuki?'<i>💕</i>':''}</button>`).join(''):'<p class="mut">Nessuna foto. Apri la Fotocamera e scatta!</p>'; }); return; }
   else if(TEL.app==='photo'){ const m=TEL.photo; h=`<div class="tel-h">${esc(m.place)}</div><div class="tel-view"><img id="telImg" src="${m.thumb}" alt="Foto"><p class="mut">Giorno ${m.day+1} · ${m.h}${m.yuki?' · con Yuki':''}</p></div><div class="tel-rep"><button type="button" class="btn pri" data-tact="dl">Scarica</button>${yukiOn()?'<button type="button" class="btn" data-tact="sendphoto">Invia a Yuki</button>':''}<button type="button" class="btn" data-tact="delphoto">Elimina</button></div>`;
@@ -11169,7 +11372,7 @@ function radioNext(){ if(!started||onFoot) return; if(S.extMusic){ toast('Musica
   let i=rdStation(); i=i>=RST.length-1?-1:i+1; rdSetStation(i); RD.st=-2; if(i<0){ rdStop(); rdTagOff(); } rdYukiReact(i); }
 function rdYukiReact(i){ try{ if(!yukiPassenger()) return; const Y=yk(); if(Y.radioFav==null) Y.radioFav=Math.floor(Math.random()*RST.length);
     if(Date.now()-(RD.yReact||0)<45000) return; RD.yReact=Date.now();
-    if(i===Y.radioFav) ySay(['Adoro questa stazione!','Sì, lascia questa!','Questa è la mia preferita.'][Math.floor(Math.random()*3)]);
+    if(i===Y.radioFav){ try{ f26Reveal('radio'); }catch(e){} } if(i===Y.radioFav) ySay(['Adoro questa stazione!','Sì, lascia questa!','Questa è la mia preferita.'][Math.floor(Math.random()*3)]);
     else if(i===1) ySay('Eurobeat? Non farti venire strane idee sulle curve…'); else if(i<0) ySay('Così si sente solo il motore.'); }catch(e){} }
 function radioTick(dt){ if(!AC||!au) return; rdEnsureBus(); const want=rdWanted(), st=rdStation();
   if(want&&(!RD.gen||RD.gen.stI!==st)) rdStart(st); else if(!want&&RD.gen) rdStop();
